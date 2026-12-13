@@ -191,6 +191,9 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (!input.shift && key === 'k') {
     return { type: 'open-cross-search' };
   }
+  if (!input.shift && key === 'f') {
+    return { type: 'find-in-column' };
+  }
   if (!input.shift && (key === '/' || key === '?')) {
     return { type: 'open-shortcuts-help' };
   }
@@ -895,6 +898,32 @@ ipcMain.handle('session:clear', async (_event, partition: string): Promise<void>
   await targetSession.clearStorageData();
   await targetSession.clearCache();
 });
+
+ipcMain.handle(
+  'session:getCacheSize',
+  async (_event, partition: string): Promise<number> => {
+    if (!partition.startsWith('persist:account-')) {
+      return 0;
+    }
+    try {
+      const targetSession = session.fromPartition(partition);
+      return await targetSession.getCacheSize();
+    } catch {
+      return 0;
+    }
+  }
+);
+
+ipcMain.handle(
+  'session:clearCache',
+  async (_event, partition: string): Promise<void> => {
+    if (!partition.startsWith('persist:account-')) {
+      throw new Error('Invalid partition identifier');
+    }
+    const targetSession = session.fromPartition(partition);
+    await targetSession.clearCache();
+  }
+);
 
 ipcMain.handle('shell:openExternal', async (_event, url: string): Promise<void> => {
   if (isSafeExternalUrl(url)) {

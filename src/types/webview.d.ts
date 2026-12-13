@@ -16,6 +16,13 @@ export interface ElectronWebViewElement extends HTMLElement {
   setAudioMuted: (muted: boolean) => void;
   setZoomFactor: (factor: number) => void;
   getWebContentsId: () => number;
+  findInPage: (
+    text: string,
+    options?: { forward?: boolean; findNext?: boolean; matchCase?: boolean }
+  ) => number;
+  stopFindInPage: (
+    action: 'clearSelection' | 'keepSelection' | 'activateSelection'
+  ) => void;
 }
 
 declare global {

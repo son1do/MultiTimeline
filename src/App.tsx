@@ -139,6 +139,9 @@ export function App() {
     Record<string, number>
   >({});
   const [scrollTopSignal, setScrollTopSignal] = useState(0);
+  const [findSignalByColumn, setFindSignalByColumn] = useState<Record<string, number>>(
+    {}
+  );
   const [isAnyResizing, setIsAnyResizing] = useState(false);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
   const [highlightedColumnId, setHighlightedColumnId] = useState<string | null>(null);
@@ -808,6 +811,18 @@ export function App() {
             setCrossSearchOpen(true);
           }
           break;
+        case 'find-in-column': {
+          const targetCol =
+            visibleColumns.find((c) => c.id === activeColumnId) ?? visibleColumns[0];
+          if (targetCol) {
+            setActiveColumnId(targetCol.id);
+            setFindSignalByColumn((prev) => ({
+              ...prev,
+              [targetCol.id]: (prev[targetCol.id] ?? 0) + 1,
+            }));
+          }
+          break;
+        }
         case 'scroll-all-top':
           setScrollTopSignal((n) => n + 1);
           showToast('全カラムを先頭へ戻しました');
@@ -948,6 +963,12 @@ export function App() {
         return;
       }
 
+      if (!event.shiftKey && key === 'f') {
+        event.preventDefault();
+        executeShortcut({ type: 'find-in-column' });
+        return;
+      }
+
       if (!event.shiftKey && (key === '/' || key === '?')) {
         event.preventDefault();
         executeShortcut({ type: 'open-shortcuts-help' });
@@ -1039,6 +1060,32 @@ export function App() {
         prev,
         prev.columns.map((col) => (col.id === columnId ? { ...col, ...patch } : col))
       );
+    });
+  };
+
+  const handleDuplicateColumn = (columnId: string) => {
+    const source = workspace.columns.find((col) => col.id === columnId);
+    if (!source) {
+      return;
+    }
+    const duplicated: TimelineColumn = {
+      ...source,
+      id: `col_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const idx = prev.columns.findIndex((col) => col.id === columnId);
+      const nextColumns = [...prev.columns];
+      nextColumns.splice(idx >= 0 ? idx + 1 : nextColumns.length, 0, duplicated);
+      return withUpdatedColumns(prev, nextColumns);
+    });
+    setActiveColumnId(duplicated.id);
+    showToast('カラムを複製しました');
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-column-id="${duplicated.id}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
     });
   };
 
@@ -2084,8 +2131,10 @@ export function App() {
               safeReloadSignal={safeReloadSignal}
               onlineRecoverSignal={onlineRecoverSignal}
               scrollTopSignal={scrollTopSignal}
+              findOpenSignal={findSignalByColumn[column.id] ?? 0}
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
+              onDuplicateColumn={handleDuplicateColumn}
               onMoveColumn={handleMoveColumn}
               onRemoveColumn={handleRemoveColumn}
               onResizeStateChange={setIsAnyResizing}

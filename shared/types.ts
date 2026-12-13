@@ -148,6 +148,7 @@ export type AppShortcutAction =
   | { type: 'open-cross-search' }
   | { type: 'open-shortcuts-help' }
   | { type: 'toggle-notification-history' }
+  | { type: 'find-in-column' }
   | { type: 'focus-column'; index: number };
 
 export const MIN_COLUMN_ZOOM = 0.75;
@@ -209,6 +210,8 @@ export interface DesktopBridge {
   exportWorkspace: (state: WorkspaceState) => Promise<boolean>;
   importWorkspace: () => Promise<WorkspaceState | null>;
   clearAccountSession: (partition: string) => Promise<void>;
+  getSessionCacheSize: (partition: string) => Promise<number>;
+  clearSessionCache: (partition: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
   showNotification: (payload: DesktopNotificationPayload) => Promise<void>;
   openQuickPost: (params: {

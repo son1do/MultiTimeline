@@ -5,6 +5,7 @@ import {
   Bell,
   BellOff,
   Check,
+  Eraser,
   LogOut,
   Mail,
   MailX,
@@ -80,6 +81,48 @@ export function AccountManagerDialog({
   const [dmNotificationsEnabled, setDmNotificationsEnabled] = useState(true);
   const [openHomeColumn, setOpenHomeColumn] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
+  const [cacheBytesByAccount, setCacheBytesByAccount] = useState<
+    Record<string, number>
+  >({});
+
+  const formatCacheBytes = (bytes: number): string => {
+    if (!Number.isFinite(bytes) || bytes <= 0) {
+      return '0 KB';
+    }
+    if (bytes < 1024 * 1024) {
+      return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const refreshCacheSizes = async () => {
+    if (!window.desktop) {
+      return;
+    }
+    const desktop = window.desktop;
+    const pairs = await Promise.all(
+      accounts.map(async (acc) => {
+        try {
+          const size = await desktop.getSessionCacheSize(acc.partition);
+          return [acc.id, size] as const;
+        } catch {
+          return [acc.id, 0] as const;
+        }
+      })
+    );
+    const next: Record<string, number> = {};
+    for (const [id, size] of pairs) {
+      next[id] = size;
+    }
+    setCacheBytesByAccount(next);
+  };
+
+  useEffect(() => {
+    if (!open || !window.desktop) {
+      return;
+    }
+    void refreshCacheSizes();
+  }, [open, accounts]);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
@@ -146,6 +189,20 @@ export function AccountManagerDialog({
     setName('');
     setHandle('');
     setInstanceUrl('');
+  };
+
+  const handleClearCacheOnly = async (account: AccountProfile) => {
+    if (!window.desktop) {
+      return;
+    }
+    setBusyAccountId(account.id);
+    try {
+      await window.desktop.clearSessionCache(account.partition);
+      const nextSize = await window.desktop.getSessionCacheSize(account.partition);
+      setCacheBytesByAccount((prev) => ({ ...prev, [account.id]: nextSize }));
+    } finally {
+      setBusyAccountId(null);
+    }
   };
 
   const handleClearSession = async (account: AccountProfile) => {
@@ -376,6 +433,9 @@ export function AccountManagerDialog({
                           {count} col
                           {account.defaultReadOnly ? ' · RO' : ''}
                           {` · 通知:${notifOn ? 'ON' : 'OFF'} / DM:${dmOn ? 'ON' : 'OFF'}`}
+                          {cacheBytesByAccount[account.id] !== undefined
+                            ? ` · キャッシュ ${formatCacheBytes(cacheBytesByAccount[account.id])}`
+                            : ''}
                         </span>
                       </div>
                     </div>
@@ -445,6 +505,16 @@ export function AccountManagerDialog({
                         aria-label={`${account.name}の情報を編集`}
                       >
                         <Pencil size={13} strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={busyAccountId === account.id}
+                        onClick={() => void handleClearCacheOnly(account)}
+                        title="キャッシュのみ削除（ログイン状態は維持）"
+                        aria-label={`${account.name}のキャッシュのみ削除`}
+                      >
+                        <Eraser size={13} strokeWidth={1.75} />
                       </button>
                       <button
                         type="button"

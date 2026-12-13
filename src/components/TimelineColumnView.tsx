@@ -5,7 +5,10 @@ import {
   ArrowRight,
   ArrowUpToLine,
   Bell,
+  ChevronDown,
   ChevronLeft,
+  ChevronUp,
+  Copy,
   ExternalLink,
   GripVertical,
   Lock,
@@ -16,10 +19,12 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Trash2,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import type {
   AccountProfile,
@@ -77,8 +82,10 @@ interface TimelineColumnViewProps {
   safeReloadSignal: number;
   onlineRecoverSignal: number;
   scrollTopSignal: number;
+  findOpenSignal: number;
   onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
+  onDuplicateColumn: (columnId: string) => void;
   onMoveColumn: (columnId: string, direction: -1 | 1) => void;
   onRemoveColumn: (columnId: string) => void;
   onResizeStateChange: (isResizing: boolean) => void;
@@ -224,8 +231,10 @@ export function TimelineColumnView({
   safeReloadSignal,
   onlineRecoverSignal,
   scrollTopSignal,
+  findOpenSignal,
   onFocusColumn,
   onUpdateColumn,
+  onDuplicateColumn,
   onMoveColumn,
   onRemoveColumn,
   onResizeStateChange,
@@ -273,6 +282,14 @@ export function TimelineColumnView({
   const [zoomHudVisible, setZoomHudVisible] = useState(false);
   const [roFlash, setRoFlash] = useState(false);
   const [dotPopover, setDotPopover] = useState<{ x: number; y: number } | null>(null);
+  const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
+  const [findBarOpen, setFindBarOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findResult, setFindResult] = useState<{ active: number; total: number }>({
+    active: 0,
+    total: 0,
+  });
+  const findInputRef = useRef<HTMLInputElement | null>(null);
   const prevReadOnlyForFlashRef = useRef<boolean | null>(null);
   const dotPopoverTimerRef = useRef<number | null>(null);
   const [loadError, setLoadError] = useState<{ code: number; description: string } | null>(
@@ -585,6 +602,20 @@ export function TimelineColumnView({
       void pollUnreadCounts();
     };
 
+    const handleFoundInPage = (event: Event) => {
+      const foundEvent = event as Event & {
+        result?: { activeMatchOrdinal?: number; matches?: number };
+      };
+      const result = foundEvent.result;
+      if (!result) {
+        return;
+      }
+      setFindResult({
+        active: result.activeMatchOrdinal ?? 0,
+        total: result.matches ?? 0,
+      });
+    };
+
     webview.addEventListener('did-start-loading', handleStartLoading);
     webview.addEventListener('did-stop-loading', handleStopLoading);
     webview.addEventListener('did-fail-load', handleDidFailLoad);
@@ -592,6 +623,7 @@ export function TimelineColumnView({
     webview.addEventListener('page-title-updated', handlePageTitleUpdated);
     webview.addEventListener('did-navigate', handleDidNavigate);
     webview.addEventListener('did-navigate-in-page', handleDidNavigate);
+    webview.addEventListener('found-in-page', handleFoundInPage);
 
     const pollTimer = window.setInterval(() => {
       void pollUnreadCounts();
@@ -610,6 +642,7 @@ export function TimelineColumnView({
       webview.removeEventListener('page-title-updated', handlePageTitleUpdated);
       webview.removeEventListener('did-navigate', handleDidNavigate);
       webview.removeEventListener('did-navigate-in-page', handleDidNavigate);
+      webview.removeEventListener('found-in-page', handleFoundInPage);
     };
   }, [isElectronRuntime, column.id, account.id]);
 
@@ -1000,6 +1033,85 @@ export function TimelineColumnView({
     };
   }, [column.id]);
 
+  const runFindInPage = (
+    query: string,
+    options?: { forward?: boolean; findNext?: boolean }
+  ) => {
+    const webview = webviewRef.current;
+    if (!webview || !isElectronRuntime || !isDomReadyRef.current) {
+      return;
+    }
+    const trimmed = query.trim();
+    if (!trimmed) {
+      try {
+        webview.stopFindInPage('clearSelection');
+      } catch {
+        // Ignore
+      }
+      setFindResult({ active: 0, total: 0 });
+      return;
+    }
+    try {
+      webview.findInPage(trimmed, {
+        forward: options?.forward ?? true,
+        findNext: options?.findNext ?? false,
+      });
+    } catch {
+      // Ignore
+    }
+  };
+
+  const closeFindBar = () => {
+    setFindBarOpen(false);
+    setFindResult({ active: 0, total: 0 });
+    const webview = webviewRef.current;
+    if (webview && isElectronRuntime && isDomReadyRef.current) {
+      try {
+        webview.stopFindInPage('clearSelection');
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (findOpenSignal === 0) {
+      return;
+    }
+    setFindBarOpen(true);
+    window.requestAnimationFrame(() => {
+      findInputRef.current?.focus();
+      findInputRef.current?.select();
+    });
+  }, [findOpenSignal]);
+
+  useEffect(() => {
+    if (!headerMenu) {
+      return;
+    }
+    const handleCloseMenu = () => setHeaderMenu(null);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHeaderMenu(null);
+      }
+    };
+    window.addEventListener('pointerdown', handleCloseMenu);
+    window.addEventListener('blur', handleCloseMenu);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handleCloseMenu);
+      window.removeEventListener('blur', handleCloseMenu);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [headerMenu]);
+
+  const handleHeaderContextMenu = (event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    const x = Math.min(Math.max(8, event.clientX), Math.max(8, window.innerWidth - 208));
+    const y = Math.min(Math.max(8, event.clientY), Math.max(8, window.innerHeight - 240));
+    setHeaderMenu({ x, y });
+  };
+
   return (
     <section
       ref={sectionRef}
@@ -1030,7 +1142,7 @@ export function TimelineColumnView({
         style={{ backgroundColor: accent.hex }}
       />
 
-      <header className="column-header">
+      <header className="column-header" onContextMenu={handleHeaderContextMenu}>
         <div className="column-identity">
           <span
             className="column-drag-handle"
@@ -1233,6 +1345,76 @@ export function TimelineColumnView({
       </header>
 
       <div className="column-loading-bar" data-loading={isLoading} />
+
+      {findBarOpen && (
+        <div className="column-find-bar" role="search" aria-label="カラム内テキスト検索">
+          <Search size={12} strokeWidth={1.85} className="column-find-icon" />
+          <input
+            ref={findInputRef}
+            type="text"
+            className="column-find-input"
+            value={findQuery}
+            placeholder="カラム内を検索…"
+            onChange={(e) => {
+              const next = e.target.value;
+              setFindQuery(next);
+              runFindInPage(next, { forward: true, findNext: false });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                closeFindBar();
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                runFindInPage(findQuery, {
+                  forward: !e.shiftKey,
+                  findNext: true,
+                });
+              }
+            }}
+          />
+          {findQuery.trim().length > 0 && (
+            <span className="column-find-count">
+              {findResult.total > 0
+                ? `${findResult.active} / ${findResult.total}`
+                : '0 件'}
+            </span>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={!findQuery.trim()}
+            onClick={() =>
+              runFindInPage(findQuery, { forward: false, findNext: true })
+            }
+            title="前へ (Shift+Enter)"
+            aria-label="前の一致へ"
+          >
+            <ChevronUp size={13} strokeWidth={1.85} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={!findQuery.trim()}
+            onClick={() =>
+              runFindInPage(findQuery, { forward: true, findNext: true })
+            }
+            title="次へ (Enter)"
+            aria-label="次の一致へ"
+          >
+            <ChevronDown size={13} strokeWidth={1.85} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={closeFindBar}
+            title="検索を閉じる (Esc)"
+            aria-label="検索を閉じる"
+          >
+            <X size={13} strokeWidth={1.85} />
+          </button>
+        </div>
+      )}
 
       <div
         className="column-settings-accordion"
@@ -1496,6 +1678,112 @@ export function TimelineColumnView({
         onPointerDown={handleResizePointerDown}
         title="ドラッグしてカラム幅を変更（40px刻みスナップ / Shiftで強制スナップ / Altで自由調整）"
       />
+
+      {headerMenu && (
+        <div
+          className="column-context-menu"
+          style={{ left: `${headerMenu.x}px`, top: `${headerMenu.y}px` }}
+          role="menu"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="column-context-item"
+            role="menuitem"
+            onClick={() => {
+              setHeaderMenu(null);
+              handleReload();
+            }}
+          >
+            <RefreshCw size={12} strokeWidth={1.8} />
+            <span>再読み込み</span>
+          </button>
+          <button
+            type="button"
+            className="column-context-item"
+            role="menuitem"
+            onClick={() => {
+              setHeaderMenu(null);
+              onDuplicateColumn(column.id);
+            }}
+          >
+            <Copy size={12} strokeWidth={1.8} />
+            <span>このカラムを複製</span>
+          </button>
+          <button
+            type="button"
+            className="column-context-item"
+            role="menuitem"
+            onClick={() => {
+              setHeaderMenu(null);
+              setFindBarOpen(true);
+              window.requestAnimationFrame(() => {
+                findInputRef.current?.focus();
+                findInputRef.current?.select();
+              });
+            }}
+          >
+            <Search size={12} strokeWidth={1.8} />
+            <span>カラム内を検索 (Ctrl+F)</span>
+          </button>
+          <button
+            type="button"
+            className="column-context-item"
+            role="menuitem"
+            onClick={() => {
+              setHeaderMenu(null);
+              onUpdateColumn(column.id, { readOnly: !column.readOnly });
+            }}
+          >
+            {column.readOnly ? (
+              <LockOpen size={12} strokeWidth={1.8} />
+            ) : (
+              <Lock size={12} strokeWidth={1.8} />
+            )}
+            <span>
+              {column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="column-context-item"
+            role="menuitem"
+            disabled={zoomFactor === 1}
+            onClick={() => {
+              setHeaderMenu(null);
+              applyZoomFactor(1);
+            }}
+          >
+            <Minimize2 size={12} strokeWidth={1.8} />
+            <span>ズームを 100% に戻す</span>
+          </button>
+          <button
+            type="button"
+            className="column-context-item"
+            role="menuitem"
+            onClick={() => {
+              setHeaderMenu(null);
+              handleOpenExternal();
+            }}
+          >
+            <ExternalLink size={12} strokeWidth={1.8} />
+            <span>外部ブラウザで開く</span>
+          </button>
+          <div className="column-context-divider" role="separator" />
+          <button
+            type="button"
+            className="column-context-item column-context-item-danger"
+            role="menuitem"
+            onClick={() => {
+              setHeaderMenu(null);
+              onRemoveColumn(column.id);
+            }}
+          >
+            <Trash2 size={12} strokeWidth={1.8} />
+            <span>このカラムを削除</span>
+          </button>
+        </div>
+      )}
 
       {dotPopover && (
         <div

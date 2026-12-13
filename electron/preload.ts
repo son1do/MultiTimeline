@@ -17,6 +17,10 @@ const desktopBridge: DesktopBridge = {
   exportWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:export', state),
   importWorkspace: () => ipcRenderer.invoke('workspace:import'),
   clearAccountSession: (partition: string) => ipcRenderer.invoke('session:clear', partition),
+  getSessionCacheSize: (partition: string) =>
+    ipcRenderer.invoke('session:getCacheSize', partition),
+  clearSessionCache: (partition: string) =>
+    ipcRenderer.invoke('session:clearCache', partition),
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   showNotification: (payload: DesktopNotificationPayload) =>
     ipcRenderer.invoke('notification:show', payload),

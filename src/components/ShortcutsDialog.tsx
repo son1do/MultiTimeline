@@ -14,6 +14,7 @@ const SHORTCUT_ITEMS: Array<{ keys: string[]; label: string }> = [
   { keys: ['Ctrl', 'Shift', 'P'], label: 'クイックポスト / クロスポストを開く' },
   { keys: ['Ctrl', 'Shift', 'N'], label: '通知履歴ドロワー（統合インボックス）を開閉' },
   { keys: ['Ctrl', 'K'], label: 'クロスサービス一括検索を開く' },
+  { keys: ['Ctrl', 'F'], label: 'フォーカス中カラム内をテキスト検索' },
   { keys: ['Ctrl', 'N'], label: 'カラム追加ダイアログを開く' },
   { keys: ['Ctrl', 'ホイール'], label: 'カラムのズーム倍率を変更（75%〜130%）' },
   { keys: ['Ctrl', '/'], label: 'このショートカット一覧を表示' },
