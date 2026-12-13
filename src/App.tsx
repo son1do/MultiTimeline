@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AccentColorId,
   AccountProfile,
   ColumnViewKind,
   TimelineColumn,
+  UnreadCounts,
   WorkspaceState,
 } from '../shared/types';
 import {
@@ -25,8 +26,13 @@ export function App() {
   const [reloadSignal, setReloadSignal] = useState(0);
   const [scrollTopSignal, setScrollTopSignal] = useState(0);
   const [isAnyResizing, setIsAnyResizing] = useState(false);
+  const [columnUnreadMap, setColumnUnreadMap] = useState<
+    Record<string, { accountId: string; counts: UnreadCounts }>
+  >({});
 
   const saveTimerRef = useRef<number | null>(null);
+  const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
+  const lastNotifiedAtRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -90,6 +96,89 @@ export function App() {
     return workspace.columns.filter((col) => col.accountId === filterAccountId);
   }, [workspace, filterAccountId]);
 
+  const unreadByAccount = useMemo(() => {
+    const aggregated: Record<string, UnreadCounts> = {};
+    for (const entry of Object.values(columnUnreadMap)) {
+      const current = aggregated[entry.accountId] ?? { notifications: 0, dm: 0 };
+      aggregated[entry.accountId] = {
+        notifications: Math.max(current.notifications, entry.counts.notifications),
+        dm: Math.max(current.dm, entry.counts.dm),
+      };
+    }
+    return aggregated;
+  }, [columnUnreadMap]);
+
+  useEffect(() => {
+    if (!workspace) {
+      return;
+    }
+    const now = Date.now();
+    for (const account of workspace.accounts) {
+      const current = unreadByAccount[account.id];
+      if (!current) {
+        continue;
+      }
+
+      const prev = prevUnreadByAccountRef.current[account.id];
+      prevUnreadByAccountRef.current[account.id] = current;
+
+      if (!prev) {
+        continue;
+      }
+
+      if (account.notificationsEnabled === false) {
+        continue;
+      }
+
+      const notifIncreased = current.notifications > prev.notifications;
+      const dmIncreased = current.dm > prev.dm;
+      if (!notifIncreased && !dmIncreased) {
+        continue;
+      }
+
+      const lastNotified = lastNotifiedAtRef.current[account.id] ?? 0;
+      if (now - lastNotified < 5000) {
+        continue;
+      }
+      lastNotifiedAtRef.current[account.id] = now;
+
+      let title = `[${account.name}] 新着通知`;
+      let body = `未読通知が ${current.notifications} 件あります`;
+      if (notifIncreased && dmIncreased) {
+        title = `[${account.name}] 新着通知・DM`;
+        body = `未読通知 ${current.notifications} 件 / 未読DM ${current.dm} 件`;
+      } else if (dmIncreased) {
+        title = `[${account.name}] 新着DM`;
+        body = `未読DMが ${current.dm} 件あります`;
+      }
+
+      if (window.desktop) {
+        void window.desktop.showNotification({ title, body }).catch(() => {});
+      }
+    }
+  }, [workspace, unreadByAccount]);
+
+  const handleReportUnreadCounts = useCallback(
+    (columnId: string, accountId: string, counts: UnreadCounts) => {
+      setColumnUnreadMap((prev) => {
+        const existing = prev[columnId];
+        if (
+          existing &&
+          existing.accountId === accountId &&
+          existing.counts.notifications === counts.notifications &&
+          existing.counts.dm === counts.dm
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [columnId]: { accountId, counts },
+        };
+      });
+    },
+    []
+  );
+
   if (!workspace) {
     return <div className="app-shell" />;
   }
@@ -126,6 +215,14 @@ export function App() {
   };
 
   const handleRemoveColumn = (columnId: string) => {
+    setColumnUnreadMap((prev) => {
+      if (!(columnId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[columnId];
+      return next;
+    });
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -167,6 +264,7 @@ export function App() {
     handle: string;
     color: AccentColorId;
     defaultReadOnly: boolean;
+    notificationsEnabled: boolean;
     openHomeColumn: boolean;
   }) => {
     const nextAccount = createAccount({
@@ -174,6 +272,7 @@ export function App() {
       handle: payload.handle,
       color: payload.color,
       defaultReadOnly: payload.defaultReadOnly,
+      notificationsEnabled: payload.notificationsEnabled,
     });
     setWorkspace((prev) => {
       if (!prev) {
@@ -244,6 +343,25 @@ export function App() {
     });
   };
 
+  const handleToggleAccountNotifications = (accountId: string) => {
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      return {
+        ...prev,
+        accounts: prev.accounts.map((account) =>
+          account.id === accountId
+            ? {
+                ...account,
+                notificationsEnabled: account.notificationsEnabled === false,
+              }
+            : account
+        ),
+      };
+    });
+  };
+
   const handleToggleTheme = () => {
     setWorkspace((prev) =>
       prev
@@ -256,6 +374,7 @@ export function App() {
     <div className="app-shell">
       <TopBar
         accounts={workspace.accounts}
+        unreadByAccount={unreadByAccount}
         columnCount={workspace.columns.length}
         visibleColumnCount={visibleColumns.length}
         filterAccountId={filterAccountId}
@@ -305,6 +424,7 @@ export function App() {
                 key={column.id}
                 column={column}
                 account={account}
+                unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
                 index={idx}
                 totalCount={visibleColumns.length}
                 reloadSignal={reloadSignal}
@@ -313,6 +433,7 @@ export function App() {
                 onMoveColumn={handleMoveColumn}
                 onRemoveColumn={handleRemoveColumn}
                 onResizeStateChange={setIsAnyResizing}
+                onReportUnreadCounts={handleReportUnreadCounts}
               />
             );
           })
@@ -336,6 +457,7 @@ export function App() {
         onClose={() => setAccountManagerOpen(false)}
         onAddAccount={handleAddAccount}
         onRenameAccount={handleRenameAccount}
+        onToggleNotifications={handleToggleAccountNotifications}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}
       />

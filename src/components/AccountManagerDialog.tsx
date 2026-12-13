@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Bell, BellOff, Check, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { AccentColorId, AccountProfile } from '../../shared/types';
 import { ACCENT_COLORS } from '../../shared/types';
 
@@ -13,9 +13,11 @@ interface AccountManagerDialogProps {
     handle: string;
     color: AccentColorId;
     defaultReadOnly: boolean;
+    notificationsEnabled: boolean;
     openHomeColumn: boolean;
   }) => void;
   onRenameAccount: (accountId: string, nextName: string) => void;
+  onToggleNotifications: (accountId: string) => void;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
 }
@@ -29,6 +31,7 @@ export function AccountManagerDialog({
   onClose,
   onAddAccount,
   onRenameAccount,
+  onToggleNotifications,
   onResetSession,
   onDeleteAccount,
 }: AccountManagerDialogProps) {
@@ -37,6 +40,7 @@ export function AccountManagerDialog({
   const [handle, setHandle] = useState('');
   const [color, setColor] = useState<AccentColorId>('sage');
   const [defaultReadOnly, setDefaultReadOnly] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [openHomeColumn, setOpenHomeColumn] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -53,6 +57,7 @@ export function AccountManagerDialog({
       setName('');
       setHandle('');
       setDefaultReadOnly(false);
+      setNotificationsEnabled(true);
       setOpenHomeColumn(true);
       setEditingAccountId(null);
       setEditingName('');
@@ -80,6 +85,7 @@ export function AccountManagerDialog({
       handle: handle.trim().replace(/^@/, ''),
       color,
       defaultReadOnly,
+      notificationsEnabled,
       openHomeColumn,
     });
     setName('');
@@ -189,7 +195,9 @@ export function AccountManagerDialog({
                             {account.handle ? ` (@${account.handle})` : ''}
                           </span>
                           <span className="account-row-sub">
-                            {count} col{account.defaultReadOnly ? ' · default RO' : ''}
+                            {count} col
+                            {account.defaultReadOnly ? ' · default RO' : ''}
+                            {account.notificationsEnabled === false ? ' · notify OFF' : ' · notify ON'}
                           </span>
                         </div>
                       )}
@@ -220,6 +228,24 @@ export function AccountManagerDialog({
                         </>
                       ) : (
                         <>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            data-active={account.notificationsEnabled !== false}
+                            onClick={() => onToggleNotifications(account.id)}
+                            title={
+                              account.notificationsEnabled !== false
+                                ? 'デスクトップ通知をオフにする'
+                                : 'デスクトップ通知をオンにする'
+                            }
+                            aria-label={`${account.name}のデスクトップ通知を切替`}
+                          >
+                            {account.notificationsEnabled !== false ? (
+                              <Bell size={13} strokeWidth={1.75} />
+                            ) : (
+                              <BellOff size={13} strokeWidth={1.75} />
+                            )}
+                          </button>
                           <button
                             type="button"
                             className="icon-btn"
@@ -321,6 +347,15 @@ export function AccountManagerDialog({
               onChange={(e) => setDefaultReadOnly(e.target.checked)}
             />
             <span>新規カラム作成時にデフォルトで閲覧専用ロックにする</span>
+          </label>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={notificationsEnabled}
+              onChange={(e) => setNotificationsEnabled(e.target.checked)}
+            />
+            <span>新着通知・DMをWindowsデスクトップ通知で受け取る</span>
           </label>
 
           <label className="checkbox-row">

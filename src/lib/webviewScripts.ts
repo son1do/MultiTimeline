@@ -69,3 +69,43 @@ export const READ_ONLY_LOCK_CSS = `
 export const SCROLL_TO_TOP_SCRIPT = `
   window.scrollTo({ top: 0, behavior: 'smooth' });
 `;
+
+export const READ_UNREAD_COUNTS_SCRIPT = `
+(() => {
+  const parseCountFromLink = (selector) => {
+    const link = document.querySelector(selector);
+    if (!link) return 0;
+
+    const ariaNodes = [link, ...link.querySelectorAll('[aria-label]')];
+    for (const node of ariaNodes) {
+      const label = node.getAttribute('aria-label') || '';
+      const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件の未読|unread)/i);
+      if (match) {
+        return Number.parseInt(match[1], 10) || 0;
+      }
+    }
+
+    const badgeCandidates = link.querySelectorAll('div[aria-live="polite"], span');
+    for (const el of badgeCandidates) {
+      const text = (el.textContent || '').trim();
+      if (/^\\d+\\+?$/.test(text)) {
+        return Number.parseInt(text.replace('+', ''), 10) || 0;
+      }
+    }
+    return 0;
+  };
+
+  let notifications = parseCountFromLink('a[data-testid="AppTabBar_Notifications_Link"]');
+  const dm = parseCountFromLink('a[data-testid="AppTabBar_DirectMessage_Link"]');
+
+  if (notifications === 0) {
+    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+    if (titleMatch) {
+      const titleCount = Number.parseInt(titleMatch[1], 10) || 0;
+      notifications = Math.max(0, titleCount - dm);
+    }
+  }
+
+  return { notifications, dm };
+})();
+`;

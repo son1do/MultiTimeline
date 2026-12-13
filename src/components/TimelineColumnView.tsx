@@ -3,10 +3,12 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpToLine,
+  Bell,
   ChevronLeft,
   ExternalLink,
   Lock,
   LockOpen,
+  Mail,
   Minimize2,
   Maximize2,
   RefreshCw,
@@ -18,18 +20,21 @@ import type {
   AutoRefreshInterval,
   ColumnViewKind,
   TimelineColumn,
+  UnreadCounts,
 } from '../../shared/types';
 import { ACCENT_COLORS, VIEW_PRESETS } from '../../shared/types';
 import type { ElectronWebViewElement } from '../types/webview';
 import {
   COMPACT_MODE_CSS,
   READ_ONLY_LOCK_CSS,
+  READ_UNREAD_COUNTS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
 } from '../lib/webviewScripts';
 
 interface TimelineColumnViewProps {
   column: TimelineColumn;
   account: AccountProfile;
+  unreadCounts: UnreadCounts;
   index: number;
   totalCount: number;
   reloadSignal: number;
@@ -38,6 +43,7 @@ interface TimelineColumnViewProps {
   onMoveColumn: (columnId: string, direction: -1 | 1) => void;
   onRemoveColumn: (columnId: string) => void;
   onResizeStateChange: (isResizing: boolean) => void;
+  onReportUnreadCounts: (columnId: string, accountId: string, counts: UnreadCounts) => void;
 }
 
 const MIN_COLUMN_WIDTH = 320;
@@ -68,6 +74,7 @@ function normalizeXUrl(raw: string): string {
 export function TimelineColumnView({
   column,
   account,
+  unreadCounts,
   index,
   totalCount,
   reloadSignal,
@@ -76,6 +83,7 @@ export function TimelineColumnView({
   onMoveColumn,
   onRemoveColumn,
   onResizeStateChange,
+  onReportUnreadCounts,
 }: TimelineColumnViewProps) {
   const webviewRef = useRef<ElectronWebViewElement | null>(null);
   const initialUrlRef = useRef<string>(column.url);
@@ -127,20 +135,55 @@ export function TimelineColumnView({
     setUrlDraft(column.url);
   }, [column.url]);
 
+  const reportUnreadRef = useRef(onReportUnreadCounts);
+  reportUnreadRef.current = onReportUnreadCounts;
+
   useEffect(() => {
     const webview = webviewRef.current;
     if (!webview || !isElectronRuntime) {
       return;
     }
 
+    const pollUnreadCounts = async () => {
+      if (!isDomReadyRef.current) {
+        return;
+      }
+      try {
+        const result = (await webview.executeJavaScript(
+          READ_UNREAD_COUNTS_SCRIPT
+        )) as Partial<UnreadCounts> | null;
+        if (result && typeof result === 'object') {
+          const notifications =
+            typeof result.notifications === 'number' && Number.isFinite(result.notifications)
+              ? Math.max(0, result.notifications)
+              : 0;
+          const dm =
+            typeof result.dm === 'number' && Number.isFinite(result.dm)
+              ? Math.max(0, result.dm)
+              : 0;
+          reportUnreadRef.current(column.id, account.id, { notifications, dm });
+        }
+      } catch {
+        // Ignore transient script errors during navigation
+      }
+    };
+
     const handleStartLoading = () => setIsLoading(true);
-    const handleStopLoading = () => setIsLoading(false);
+    const handleStopLoading = () => {
+      setIsLoading(false);
+      void pollUnreadCounts();
+    };
 
     const handleDomReady = () => {
       isDomReadyRef.current = true;
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
       void syncInjectedStyles(webview, column.compactMode, column.readOnly);
+      void pollUnreadCounts();
+    };
+
+    const handlePageTitleUpdated = () => {
+      void pollUnreadCounts();
     };
 
     const handleDidNavigate = () => {
@@ -152,22 +195,30 @@ export function TimelineColumnView({
       } catch {
         // Ignore if webview not ready
       }
+      void pollUnreadCounts();
     };
 
     webview.addEventListener('did-start-loading', handleStartLoading);
     webview.addEventListener('did-stop-loading', handleStopLoading);
     webview.addEventListener('dom-ready', handleDomReady);
+    webview.addEventListener('page-title-updated', handlePageTitleUpdated);
     webview.addEventListener('did-navigate', handleDidNavigate);
     webview.addEventListener('did-navigate-in-page', handleDidNavigate);
 
+    const pollTimer = window.setInterval(() => {
+      void pollUnreadCounts();
+    }, 8000);
+
     return () => {
+      window.clearInterval(pollTimer);
       webview.removeEventListener('did-start-loading', handleStartLoading);
       webview.removeEventListener('did-stop-loading', handleStopLoading);
       webview.removeEventListener('dom-ready', handleDomReady);
+      webview.removeEventListener('page-title-updated', handlePageTitleUpdated);
       webview.removeEventListener('did-navigate', handleDidNavigate);
       webview.removeEventListener('did-navigate-in-page', handleDidNavigate);
     };
-  }, [isElectronRuntime, column.compactMode, column.readOnly]);
+  }, [isElectronRuntime, column.id, account.id, column.compactMode, column.readOnly]);
 
   useEffect(() => {
     const webview = webviewRef.current;
@@ -315,6 +366,32 @@ export function TimelineColumnView({
             <span className="readonly-tag" title="誤爆防止のため閲覧専用ロック中">
               RO
             </span>
+          )}
+
+          {unreadCounts.notifications > 0 && (
+            <button
+              type="button"
+              className="unread-pill"
+              onClick={() => handleViewChange('notifications')}
+              title={`未読通知 ${unreadCounts.notifications} 件（クリックで通知を表示）`}
+              aria-label={`未読通知 ${unreadCounts.notifications} 件`}
+            >
+              <Bell size={10} strokeWidth={2} />
+              <span>{unreadCounts.notifications > 99 ? '99+' : unreadCounts.notifications}</span>
+            </button>
+          )}
+
+          {unreadCounts.dm > 0 && (
+            <button
+              type="button"
+              className="unread-pill"
+              onClick={() => handleViewChange('messages')}
+              title={`未読DM ${unreadCounts.dm} 件（クリックでDMを表示）`}
+              aria-label={`未読DM ${unreadCounts.dm} 件`}
+            >
+              <Mail size={10} strokeWidth={2} />
+              <span>{unreadCounts.dm > 99 ? '99+' : unreadCounts.dm}</span>
+            </button>
           )}
         </div>
 

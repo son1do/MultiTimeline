@@ -19,6 +19,7 @@ export function createAccount(params: {
   handle?: string;
   color: AccentColorId;
   defaultReadOnly?: boolean;
+  notificationsEnabled?: boolean;
 }): AccountProfile {
   const id = createId('acct');
   return {
@@ -28,6 +29,7 @@ export function createAccount(params: {
     color: params.color,
     partition: `persist:account-${id}`,
     defaultReadOnly: Boolean(params.defaultReadOnly),
+    notificationsEnabled: params.notificationsEnabled ?? true,
     createdAt: Date.now(),
   };
 }

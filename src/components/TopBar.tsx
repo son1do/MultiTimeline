@@ -6,11 +6,12 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
-import type { AccountProfile, ThemeMode } from '../../shared/types';
+import type { AccountProfile, ThemeMode, UnreadCounts } from '../../shared/types';
 import { ACCENT_COLORS } from '../../shared/types';
 
 interface TopBarProps {
   accounts: AccountProfile[];
+  unreadByAccount: Record<string, UnreadCounts>;
   columnCount: number;
   visibleColumnCount: number;
   filterAccountId: string | null;
@@ -25,6 +26,7 @@ interface TopBarProps {
 
 export function TopBar({
   accounts,
+  unreadByAccount,
   columnCount,
   visibleColumnCount,
   filterAccountId,
@@ -55,26 +57,41 @@ export function TopBar({
           >
             すべて
           </button>
-          {accounts.map((account) => (
-            <button
-              key={account.id}
-              type="button"
-              className="account-pill"
-              data-active={filterAccountId === account.id}
-              onClick={() =>
-                onSelectFilterAccount(
-                  filterAccountId === account.id ? null : account.id
-                )
-              }
-              title={account.handle ? `${account.name} (@${account.handle})` : account.name}
-            >
-              <span
-                className="color-dot"
-                style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
-              />
-              <span>{account.name}</span>
-            </button>
-          ))}
+          {accounts.map((account) => {
+            const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
+            const totalUnread = unread.notifications + unread.dm;
+            const titleParts = [
+              account.handle ? `${account.name} (@${account.handle})` : account.name,
+            ];
+            if (totalUnread > 0) {
+              titleParts.push(`通知 ${unread.notifications} / DM ${unread.dm}`);
+            }
+            return (
+              <button
+                key={account.id}
+                type="button"
+                className="account-pill"
+                data-active={filterAccountId === account.id}
+                onClick={() =>
+                  onSelectFilterAccount(
+                    filterAccountId === account.id ? null : account.id
+                  )
+                }
+                title={titleParts.join(' — ')}
+              >
+                <span
+                  className="color-dot"
+                  style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
+                />
+                <span>{account.name}</span>
+                {totalUnread > 0 && (
+                  <span className="account-unread-badge">
+                    {totalUnread > 99 ? '99+' : totalUnread}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
       </div>
 
