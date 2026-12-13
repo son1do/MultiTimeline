@@ -379,6 +379,91 @@ export function getReadUnreadCountsScript(service: ServiceKind): string {
   return GENERIC_READ_UNREAD_COUNTS_SCRIPT;
 }
 
+export const READ_NOTIFICATION_ITEMS_SCRIPT = `
+(() => {
+  const pathname = window.location.pathname || '';
+  const isNotificationPage =
+    pathname.startsWith('/notifications') ||
+    pathname.startsWith('/activity') ||
+    pathname.startsWith('/my/notifications');
+  if (!isNotificationPage) {
+    return null;
+  }
+
+  const classify = (text, isTweetArticle) => {
+    const lower = text.toLowerCase();
+    if (
+      text.includes('いいね') ||
+      lower.includes('liked your') ||
+      lower.includes('liked a post') ||
+      lower.includes('favorited')
+    ) {
+      return 'like';
+    }
+    if (
+      text.includes('リポスト') ||
+      text.includes('リツイート') ||
+      text.includes('ブースト') ||
+      text.includes('リノート') ||
+      lower.includes('reposted') ||
+      lower.includes('retweeted') ||
+      lower.includes('boosted') ||
+      lower.includes('renoted')
+    ) {
+      return 'repost';
+    }
+    if (
+      text.includes('フォローされました') ||
+      text.includes('フォローしました') ||
+      lower.includes('followed you')
+    ) {
+      return 'follow';
+    }
+    if (
+      isTweetArticle ||
+      text.includes('返信') ||
+      text.includes('引用') ||
+      text.includes('メンション') ||
+      lower.includes('replied') ||
+      lower.includes('quoted') ||
+      lower.includes('mentioned')
+    ) {
+      return 'reply';
+    }
+    return 'other';
+  };
+
+  const nodes = document.querySelectorAll(
+    'article[data-testid="notification"], article[data-testid="tweet"], [data-testid^="feedItem-"], article.notification'
+  );
+  const items = [];
+  const seen = new Set();
+
+  for (const node of nodes) {
+    if (items.length >= 8) {
+      break;
+    }
+    const rawText = (node.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (!rawText) {
+      continue;
+    }
+    const id = rawText.slice(0, 84);
+    if (seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    const isTweetArticle = node.getAttribute('data-testid') === 'tweet';
+    items.push({
+      id,
+      category: classify(rawText, isTweetArticle),
+      summary: rawText.slice(0, 90),
+    });
+  }
+
+  return items;
+})();
+`;
+
 export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
 (() => {
   if (window.scrollY > 48) {

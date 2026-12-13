@@ -23,6 +23,7 @@ import type {
   AccountProfile,
   AutoRefreshInterval,
   ColumnViewKind,
+  NotificationFeedItem,
   ServiceKind,
   TimelineColumn,
   UnreadCounts,
@@ -42,6 +43,7 @@ import {
   getCompactModeCss,
   getReadOnlyLockCss,
   getReadUnreadCountsScript,
+  READ_NOTIFICATION_ITEMS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
 } from '../lib/webviewScripts';
 
@@ -67,6 +69,11 @@ interface TimelineColumnViewProps {
   onRemoveColumn: (columnId: string) => void;
   onResizeStateChange: (isResizing: boolean) => void;
   onReportUnreadCounts: (columnId: string, accountId: string, counts: UnreadCounts) => void;
+  onReportNotificationItems: (
+    columnId: string,
+    accountId: string,
+    items: NotificationFeedItem[] | null
+  ) => void;
   onMarkAccountRead: (accountId: string, kind: 'notifications' | 'dm') => void;
   onDragStartColumn: (columnId: string) => void;
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
@@ -206,6 +213,7 @@ export function TimelineColumnView({
   onRemoveColumn,
   onResizeStateChange,
   onReportUnreadCounts,
+  onReportNotificationItems,
   onMarkAccountRead,
   onDragStartColumn,
   onDragOverColumn,
@@ -311,6 +319,8 @@ export function TimelineColumnView({
 
   const reportUnreadRef = useRef(onReportUnreadCounts);
   reportUnreadRef.current = onReportUnreadCounts;
+  const reportNotificationItemsRef = useRef(onReportNotificationItems);
+  reportNotificationItemsRef.current = onReportNotificationItems;
   const markReadRef = useRef(onMarkAccountRead);
   markReadRef.current = onMarkAccountRead;
 
@@ -338,6 +348,17 @@ export function TimelineColumnView({
               ? Math.max(0, result.dm)
               : 0;
           reportUnreadRef.current(column.id, account.id, { notifications, dm });
+        }
+      } catch {
+        // Ignore transient script errors during navigation
+      }
+
+      try {
+        const items = (await webview.executeJavaScript(
+          READ_NOTIFICATION_ITEMS_SCRIPT
+        )) as NotificationFeedItem[] | null;
+        if (items === null || Array.isArray(items)) {
+          reportNotificationItemsRef.current(column.id, account.id, items);
         }
       } catch {
         // Ignore transient script errors during navigation

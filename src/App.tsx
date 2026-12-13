@@ -4,18 +4,30 @@ import type {
   AccountProfile,
   AppShortcutAction,
   ColumnViewKind,
+  NotificationCategory,
+  NotificationFeedItem,
+  NotificationPreferences,
   ServiceKind,
   TimelineColumn,
   UnreadCounts,
   WorkspaceState,
 } from '../shared/types';
 import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
   getAccountService,
   getServiceComposeUrl,
   getServiceSearchUrl,
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../shared/types';
+
+const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
+  reply: '返信・メンション',
+  like: 'いいね',
+  repost: 'リポスト',
+  follow: 'フォロー',
+  other: '新着通知',
+};
 import {
   createAccount,
   createColumn,
@@ -103,6 +115,8 @@ export function App() {
     Record<string, { accountId: string; counts: UnreadCounts }>
   >({});
   const staleBaselineRef = useRef<Record<string, UnreadCounts>>({});
+  const detailNotifColumnsRef = useRef<Record<string, string>>({});
+  const seenNotifIdsByAccountRef = useRef<Record<string, Set<string>>>({});
 
   useEffect(() => {
     let active = true;
@@ -291,11 +305,27 @@ export function App() {
     return aggregated;
   }, [columnUnreadMap]);
 
+  const notificationPreferences = useMemo<NotificationPreferences>(() => {
+    const raw = workspace?.notificationPreferences;
+    if (!raw) {
+      return DEFAULT_NOTIFICATION_PREFERENCES;
+    }
+    return {
+      categories: {
+        ...DEFAULT_NOTIFICATION_PREFERENCES.categories,
+        ...(raw.categories ?? {}),
+      },
+      silentNotifications: Boolean(raw.silentNotifications),
+      silentDm: Boolean(raw.silentDm),
+    };
+  }, [workspace?.notificationPreferences]);
+
   useEffect(() => {
     if (!workspace) {
       return;
     }
     const now = Date.now();
+    const detailActiveAccountIds = new Set(Object.values(detailNotifColumnsRef.current));
     for (const account of workspace.accounts) {
       const current = unreadByAccount[account.id];
       if (!current) {
@@ -309,7 +339,9 @@ export function App() {
         continue;
       }
 
-      const notifEnabled = account.notificationsEnabled !== false;
+      const notifEnabled =
+        account.notificationsEnabled !== false &&
+        !detailActiveAccountIds.has(account.id);
       const dmEnabled =
         (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
 
@@ -327,19 +359,24 @@ export function App() {
 
       let title = `[${account.name}] 新着通知`;
       let body = `未読通知が ${current.notifications} 件あります`;
+      let silent = notificationPreferences.silentNotifications;
       if (notifIncreased && dmIncreased) {
         title = `[${account.name}] 新着通知・DM`;
         body = `未読通知 ${current.notifications} 件 / 未読DM ${current.dm} 件`;
+        silent =
+          notificationPreferences.silentNotifications &&
+          notificationPreferences.silentDm;
       } else if (dmIncreased) {
         title = `[${account.name}] 新着DM`;
         body = `未読DMが ${current.dm} 件あります`;
+        silent = notificationPreferences.silentDm;
       }
 
       if (window.desktop) {
-        void window.desktop.showNotification({ title, body }).catch(() => {});
+        void window.desktop.showNotification({ title, body, silent }).catch(() => {});
       }
     }
-  }, [workspace, unreadByAccount]);
+  }, [workspace, unreadByAccount, notificationPreferences]);
 
   useEffect(() => {
     if (!window.desktop) {
@@ -410,6 +447,101 @@ export function App() {
           [columnId]: { accountId, counts: effectiveCounts },
         };
       });
+    },
+    []
+  );
+
+  const handleReportNotificationItems = useCallback(
+    (
+      columnId: string,
+      accountId: string,
+      items: NotificationFeedItem[] | null
+    ) => {
+      if (items === null) {
+        delete detailNotifColumnsRef.current[columnId];
+        return;
+      }
+
+      detailNotifColumnsRef.current[columnId] = accountId;
+
+      const existingSet = seenNotifIdsByAccountRef.current[accountId];
+      if (!existingSet) {
+        seenNotifIdsByAccountRef.current[accountId] = new Set(
+          items.map((item) => item.id)
+        );
+        return;
+      }
+
+      const freshItems: NotificationFeedItem[] = [];
+      for (const item of items) {
+        if (!existingSet.has(item.id)) {
+          existingSet.add(item.id);
+          freshItems.push(item);
+        }
+      }
+
+      if (existingSet.size > 160) {
+        const trimmed = Array.from(existingSet).slice(-100);
+        seenNotifIdsByAccountRef.current[accountId] = new Set(trimmed);
+      }
+
+      if (freshItems.length === 0) {
+        return;
+      }
+
+      const currentWorkspace = latestWorkspaceRef.current;
+      const account = currentWorkspace?.accounts.find((a) => a.id === accountId);
+      if (!account || account.notificationsEnabled === false) {
+        return;
+      }
+
+      const prefs: NotificationPreferences = {
+        categories: {
+          ...DEFAULT_NOTIFICATION_PREFERENCES.categories,
+          ...(currentWorkspace?.notificationPreferences?.categories ?? {}),
+        },
+        silentNotifications: Boolean(
+          currentWorkspace?.notificationPreferences?.silentNotifications
+        ),
+        silentDm: Boolean(currentWorkspace?.notificationPreferences?.silentDm),
+      };
+
+      const anyCategoryEnabled = Object.values(prefs.categories).some(Boolean);
+      const matched = freshItems.filter((item) => {
+        if (item.category === 'other') {
+          return anyCategoryEnabled;
+        }
+        return prefs.categories[item.category];
+      });
+
+      if (matched.length === 0) {
+        return;
+      }
+
+      const now = Date.now();
+      const lastNotified = lastNotifiedAtRef.current[accountId] ?? 0;
+      if (now - lastNotified < 4000) {
+        return;
+      }
+      lastNotifiedAtRef.current[accountId] = now;
+
+      const first = matched[0];
+      const categoryLabel = NOTIFICATION_CATEGORY_LABELS[first.category];
+      const title =
+        matched.length === 1
+          ? `[${account.name}] ${categoryLabel}`
+          : `[${account.name}] ${categoryLabel} ほか ${matched.length} 件`;
+      const body = first.summary;
+
+      if (window.desktop) {
+        void window.desktop
+          .showNotification({
+            title,
+            body,
+            silent: prefs.silentNotifications,
+          })
+          .catch(() => {});
+      }
     },
     []
   );
@@ -735,6 +867,7 @@ export function App() {
     window.setTimeout(() => {
       delete rawColumnUnreadRef.current[columnId];
       delete staleBaselineRef.current[columnId];
+      delete detailNotifColumnsRef.current[columnId];
       setColumnUnreadMap((prev) => {
         if (!(columnId in prev)) {
           return prev;
@@ -793,6 +926,7 @@ export function App() {
   const resetColumnUnreadTracking = () => {
     rawColumnUnreadRef.current = {};
     staleBaselineRef.current = {};
+    detailNotifColumnsRef.current = {};
     setColumnUnreadMap({});
   };
 
@@ -970,6 +1104,12 @@ export function App() {
     }
     delete prevUnreadByAccountRef.current[accountId];
     delete lastNotifiedAtRef.current[accountId];
+    delete seenNotifIdsByAccountRef.current[accountId];
+    for (const [colId, acctId] of Object.entries(detailNotifColumnsRef.current)) {
+      if (acctId === accountId) {
+        delete detailNotifColumnsRef.current[colId];
+      }
+    }
     for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
       if (entry.accountId === accountId) {
         delete rawColumnUnreadRef.current[colId];
@@ -1225,6 +1365,12 @@ export function App() {
     setWorkspace((prev) => (prev ? { ...prev, mutedKeywords: keywords } : prev));
   };
 
+  const handleUpdateNotificationPreferences = (next: NotificationPreferences) => {
+    setWorkspace((prev) =>
+      prev ? { ...prev, notificationPreferences: next } : prev
+    );
+  };
+
   const handleExportWorkspace = async (): Promise<boolean> => {
     if (window.desktop) {
       return window.desktop.exportWorkspace(workspace);
@@ -1252,6 +1398,7 @@ export function App() {
     const normalized = normalizeWorkspaceState(imported);
     prevUnreadByAccountRef.current = {};
     lastNotifiedAtRef.current = {};
+    seenNotifIdsByAccountRef.current = {};
     resetColumnUnreadTracking();
     setActiveColumnId(null);
     setWorkspace(normalized);
@@ -1465,6 +1612,7 @@ export function App() {
               onRemoveColumn={handleRemoveColumn}
               onResizeStateChange={setIsAnyResizing}
               onReportUnreadCounts={handleReportUnreadCounts}
+              onReportNotificationItems={handleReportNotificationItems}
               onMarkAccountRead={handleMarkAccountRead}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) =>
@@ -1547,9 +1695,11 @@ export function App() {
         open={settingsOpen}
         minimizeToTray={Boolean(workspace.minimizeToTray)}
         mutedKeywords={workspace.mutedKeywords ?? []}
+        notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}
+        onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}
         onImportWorkspace={handleImportWorkspace}
       />

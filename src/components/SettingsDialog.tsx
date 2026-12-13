@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
+import type { NotificationPreferences } from '../../shared/types';
 
 interface SettingsDialogProps {
   open: boolean;
   minimizeToTray: boolean;
   mutedKeywords: string[];
+  notificationPreferences: NotificationPreferences;
   onClose: () => void;
   onToggleMinimizeToTray: () => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
+  onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
   onImportWorkspace: () => Promise<boolean>;
 }
@@ -16,9 +19,11 @@ export function SettingsDialog({
   open,
   minimizeToTray,
   mutedKeywords,
+  notificationPreferences,
   onClose,
   onToggleMinimizeToTray,
   onUpdateMutedKeywords,
+  onUpdateNotificationPreferences,
   onExportWorkspace,
   onImportWorkspace,
 }: SettingsDialogProps) {
@@ -171,6 +176,70 @@ export function SettingsDialog({
               <span>Windows サインイン時に自動起動する</span>
             </label>
           )}
+        </div>
+
+        <hr className="section-divider" />
+
+        <div className="field-group">
+          <span className="field-label">デスクトップ通知の出し分け（種別・サイレント）</span>
+          <span className="field-hint">
+            種別フィルタは「通知」カラムを開いているアカウントに適用されます。
+          </span>
+          <div className="notification-category-grid">
+            {(
+              [
+                ['reply', '返信・メンション・引用'],
+                ['like', 'いいね'],
+                ['repost', 'リポスト・ブースト'],
+                ['follow', 'フォロー'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={notificationPreferences.categories[key]}
+                  onChange={(e) =>
+                    onUpdateNotificationPreferences({
+                      ...notificationPreferences,
+                      categories: {
+                        ...notificationPreferences.categories,
+                        [key]: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={notificationPreferences.silentNotifications}
+              onChange={(e) =>
+                onUpdateNotificationPreferences({
+                  ...notificationPreferences,
+                  silentNotifications: e.target.checked,
+                })
+              }
+            />
+            <span>通常通知をサイレント（無音ポップアップ）にする</span>
+          </label>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={notificationPreferences.silentDm}
+              onChange={(e) =>
+                onUpdateNotificationPreferences({
+                  ...notificationPreferences,
+                  silentDm: e.target.checked,
+                })
+              }
+            />
+            <span>DM / チャット通知をサイレント（無音ポップアップ）にする</span>
+          </label>
         </div>
 
         <hr className="section-divider" />

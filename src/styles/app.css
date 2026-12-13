@@ -1476,6 +1476,13 @@ select:focus-visible {
   background: var(--accent-readonly-bg);
 }
 
+.notification-category-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 6px 0;
+}
+
 @media (max-width: 1120px) {
   .brand-meta {
     display: none;
