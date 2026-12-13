@@ -58,6 +58,8 @@ interface TimelineColumnViewProps {
 
 const MIN_COLUMN_WIDTH = 320;
 const MAX_COLUMN_WIDTH = 760;
+const SNAP_STEP_PX = 40;
+const MAGNETIC_SNAP_THRESHOLD_PX = 6;
 
 const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }> = [
   { value: 0, label: 'オフ' },
@@ -113,6 +115,8 @@ export function TimelineColumnView({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(column.url);
   const [isResizing, setIsResizing] = useState(false);
+  const [resizeHudY, setResizeHudY] = useState(56);
+  const [isSnapped, setIsSnapped] = useState(false);
 
   const isElectronRuntime = Boolean(window.desktop);
   const accent = ACCENT_COLORS[account.color];
@@ -332,19 +336,59 @@ export function TimelineColumnView({
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = column.width;
+    const columnRect = event.currentTarget.parentElement?.getBoundingClientRect();
+    const updateHudY = (clientY: number) => {
+      if (!columnRect) {
+        return;
+      }
+      const relativeY = clientY - columnRect.top;
+      const clampedY = Math.max(46, Math.min(columnRect.height - 32, relativeY));
+      setResizeHudY(Math.round(clampedY));
+    };
+
+    updateHudY(event.clientY);
+    setIsSnapped(startWidth % SNAP_STEP_PX === 0);
     setIsResizing(true);
     onResizeStateChange(true);
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
-      const nextWidth = Math.min(
+      updateHudY(moveEvent.clientY);
+      const rawWidth = Math.min(
         MAX_COLUMN_WIDTH,
         Math.max(MIN_COLUMN_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX)))
       );
+
+      let nextWidth = rawWidth;
+      let snapped = false;
+
+      if (moveEvent.shiftKey) {
+        nextWidth = Math.min(
+          MAX_COLUMN_WIDTH,
+          Math.max(
+            MIN_COLUMN_WIDTH,
+            Math.round(rawWidth / SNAP_STEP_PX) * SNAP_STEP_PX
+          )
+        );
+        snapped = true;
+      } else if (!moveEvent.altKey) {
+        const nearest = Math.round(rawWidth / SNAP_STEP_PX) * SNAP_STEP_PX;
+        if (
+          nearest >= MIN_COLUMN_WIDTH &&
+          nearest <= MAX_COLUMN_WIDTH &&
+          Math.abs(rawWidth - nearest) <= MAGNETIC_SNAP_THRESHOLD_PX
+        ) {
+          nextWidth = nearest;
+          snapped = true;
+        }
+      }
+
+      setIsSnapped(snapped);
       onUpdateColumn(column.id, { width: nextWidth });
     };
 
     const handlePointerUp = () => {
       setIsResizing(false);
+      setIsSnapped(false);
       onResizeStateChange(false);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
@@ -655,11 +699,22 @@ export function TimelineColumnView({
         )}
       </div>
 
+      {isResizing && (
+        <div
+          className="column-resize-hud"
+          data-snapped={isSnapped}
+          style={{ top: `${resizeHudY}px` }}
+          aria-live="polite"
+        >
+          {column.width}px
+        </div>
+      )}
+
       <div
         className="column-resize-handle"
         data-resizing={isResizing}
         onPointerDown={handleResizePointerDown}
-        title="ドラッグしてカラム幅を変更"
+        title="ドラッグしてカラム幅を変更（40px刻みスナップ / Shiftで強制スナップ / Altで自由調整）"
       />
     </section>
   );
