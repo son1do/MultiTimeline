@@ -16,6 +16,8 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Trash2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
   AccountProfile,
@@ -89,6 +91,41 @@ function normalizeXUrl(raw: string): string {
   return `https://x.com/${trimmed}`;
 }
 
+const IGNORED_PATH_PREFIXES = new Set([
+  'home',
+  'notifications',
+  'explore',
+  'messages',
+  'compose',
+  'settings',
+  'i',
+]);
+
+function extractPageHintFromUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (!parsed.hostname.endsWith('x.com') && !parsed.hostname.endsWith('twitter.com')) {
+      return parsed.hostname;
+    }
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    if (pathname === '/search') {
+      const q = parsed.searchParams.get('q')?.trim();
+      return q ? `「${q}」` : null;
+    }
+    const listMatch = pathname.match(/^\/i\/lists\/(\d+)/);
+    if (listMatch) {
+      return `List #${listMatch[1].slice(-4)}`;
+    }
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments.length >= 1 && !IGNORED_PATH_PREFIXES.has(segments[0].toLowerCase())) {
+      return `@${segments[0]}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function TimelineColumnView({
   column,
   account,
@@ -122,10 +159,12 @@ export function TimelineColumnView({
   const isDomReadyRef = useRef(false);
   const compactModeRef = useRef(column.compactMode);
   const readOnlyRef = useRef(column.readOnly);
+  const mutedRef = useRef(Boolean(column.muted));
   const styleSyncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   compactModeRef.current = column.compactMode;
   readOnlyRef.current = column.readOnly;
+  mutedRef.current = Boolean(column.muted);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
@@ -134,6 +173,9 @@ export function TimelineColumnView({
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(column.url);
+  const [pageHint, setPageHint] = useState<string | null>(() =>
+    extractPageHintFromUrl(column.url)
+  );
   const [isResizing, setIsResizing] = useState(false);
   const [resizeHudY, setResizeHudY] = useState(56);
   const [isSnapped, setIsSnapped] = useState(false);
@@ -286,7 +328,14 @@ export function TimelineColumnView({
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
       try {
-        notifyReadIfOnInboxUrl(webview.getURL());
+        const currentUrl = webview.getURL();
+        notifyReadIfOnInboxUrl(currentUrl);
+        setPageHint(extractPageHintFromUrl(currentUrl));
+      } catch {
+        // Ignore
+      }
+      try {
+        webview.setAudioMuted(mutedRef.current);
       } catch {
         // Ignore
       }
@@ -307,6 +356,7 @@ export function TimelineColumnView({
         const currentUrl = webview.getURL();
         if (currentUrl) {
           setUrlDraft(currentUrl);
+          setPageHint(extractPageHintFromUrl(currentUrl));
           notifyReadIfOnInboxUrl(currentUrl);
         }
       } catch {
@@ -350,6 +400,18 @@ export function TimelineColumnView({
     }
     void enqueueStyleSync(webview, column.compactMode, column.readOnly);
   }, [column.compactMode, column.readOnly, isElectronRuntime]);
+
+  useEffect(() => {
+    const webview = webviewRef.current;
+    if (!webview || !isElectronRuntime || !isDomReadyRef.current) {
+      return;
+    }
+    try {
+      webview.setAudioMuted(Boolean(column.muted));
+    } catch {
+      // Ignore if webview not ready
+    }
+  }, [column.muted, isElectronRuntime]);
 
   useEffect(() => {
     if (reloadSignal === 0) {
@@ -534,6 +596,7 @@ export function TimelineColumnView({
       hidden={isHidden}
       data-column-id={column.id}
       data-active={isActive}
+      data-readonly={column.readOnly}
       data-highlighted={isHighlighted}
       data-removing={isRemoving}
       data-dragging={isDragging}
@@ -587,6 +650,12 @@ export function TimelineColumnView({
               </option>
             ))}
           </select>
+
+          {pageHint && (
+            <span className="column-page-hint" title={pageHint}>
+              {pageHint}
+            </span>
+          )}
 
           {column.readOnly && (
             <span className="readonly-tag" title="誤爆防止のため閲覧専用ロック中">
@@ -650,6 +719,21 @@ export function TimelineColumnView({
             aria-label="再読み込み"
           >
             <RefreshCw size={13} strokeWidth={1.75} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            data-active={Boolean(column.muted)}
+            onClick={() => onUpdateColumn(column.id, { muted: !column.muted })}
+            title={column.muted ? '音声ミュートを解除' : 'このカラムの音声をミュート'}
+            aria-label={column.muted ? '音声ミュートを解除' : 'このカラムの音声をミュート'}
+          >
+            {column.muted ? (
+              <VolumeX size={13} strokeWidth={1.75} />
+            ) : (
+              <Volume2 size={13} strokeWidth={1.75} />
+            )}
           </button>
 
           <button
