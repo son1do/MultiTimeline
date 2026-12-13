@@ -273,13 +273,14 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
 
   if (!window.__mtLightboxObserverInstalled) {
     window.__mtLightboxObserverInstalled = true;
-    let timer = null;
+    let rafId = null;
+    let preExpandResetTimer = null;
     const schedule = () => {
-      if (timer !== null) return;
-      timer = window.setTimeout(() => {
-        timer = null;
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
         emitIfChanged();
-      }, 120);
+      });
     };
     const observer = new MutationObserver(schedule);
     if (document.body) {
@@ -291,6 +292,44 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
       });
     }
     window.addEventListener('popstate', schedule);
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        const target = event.target;
+        if (!target || typeof target.closest !== 'function') {
+          return;
+        }
+        const svc = window.__mtMediaLightboxService || 'x';
+        const isMediaTrigger =
+          svc === 'x'
+            ? Boolean(
+                target.closest(
+                  'a[href*="/photo/"], a[href*="/video/"], [data-testid="tweetPhoto"]'
+                )
+              )
+            : svc === 'bluesky'
+              ? Boolean(target.closest('[data-testid="feedItem"] img, [data-testid="postThreadItem"] img'))
+              : false;
+        if (!isMediaTrigger) {
+          return;
+        }
+        if (window.__mtLastLightboxOpen !== true) {
+          window.__mtLastLightboxOpen = true;
+          console.debug('__MT_MEDIA_LIGHTBOX__:1');
+          if (preExpandResetTimer !== null) {
+            window.clearTimeout(preExpandResetTimer);
+          }
+          preExpandResetTimer = window.setTimeout(() => {
+            preExpandResetTimer = null;
+            emitIfChanged();
+          }, 600);
+        }
+      },
+      true
+    );
   }
 
   emitIfChanged();

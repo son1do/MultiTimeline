@@ -561,6 +561,11 @@
   opacity: 1;
 }
 
+.webview-element[data-reflowing='true'] {
+  opacity: 0;
+  transition: none;
+}
+
 .webview-skeleton {
   position: absolute;
   inset: 0;

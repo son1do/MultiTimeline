@@ -298,6 +298,8 @@ export function TimelineColumnView({
   const [lightboxExpanded, setLightboxExpanded] = useState(false);
   const [htmlFullscreenExpanded, setHtmlFullscreenExpanded] = useState(false);
   const [dismissedAutoExpand, setDismissedAutoExpand] = useState(false);
+  const [isExpandReflowing, setIsExpandReflowing] = useState(false);
+  const prevExpandedRef = useRef<boolean | null>(null);
   const [dotPopover, setDotPopover] = useState<{ x: number; y: number } | null>(null);
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
@@ -1177,6 +1179,24 @@ export function TimelineColumnView({
     }
   }, [autoExpanded, dismissedAutoExpand]);
 
+  useEffect(() => {
+    if (prevExpandedRef.current === null) {
+      prevExpandedRef.current = isExpanded;
+      return;
+    }
+    if (prevExpandedRef.current === isExpanded) {
+      return;
+    }
+    prevExpandedRef.current = isExpanded;
+    setIsExpandReflowing(true);
+    const timer = window.setTimeout(() => {
+      setIsExpandReflowing(false);
+    }, 130);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isExpanded]);
+
   const handleToggleExpand = () => {
     if (isExpanded) {
       setManualExpanded(false);
@@ -1493,6 +1513,7 @@ export function TimelineColumnView({
               ref={webviewRef}
               className="webview-element"
               data-ready={isSurfaceReady}
+              data-reflowing={isExpandReflowing}
               src={initialUrlRef.current}
               partition={account.partition}
               allowpopups={true}
