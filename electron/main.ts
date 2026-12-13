@@ -23,7 +23,12 @@ import type {
   ServiceKind,
   WorkspaceState,
 } from '../shared/types';
-import { getAccountService, SERVICE_META } from '../shared/types';
+import {
+  getAccountService,
+  getServiceComposeUrl,
+  normalizeInstanceOrigin,
+  SERVICE_META,
+} from '../shared/types';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
 const WINDOW_STATE_FILE_NAME = 'window-state.json';
@@ -67,6 +72,25 @@ function detectServiceFromUrl(rawUrl: string): ServiceKind | null {
     }
     if (parsed.hostname === 'bsky.app' || parsed.hostname.endsWith('.bsky.app')) {
       return 'bluesky';
+    }
+    if (
+      parsed.hostname === 'threads.net' ||
+      parsed.hostname === 'threads.com' ||
+      parsed.hostname.endsWith('.threads.net') ||
+      parsed.hostname.endsWith('.threads.com')
+    ) {
+      return 'threads';
+    }
+    for (const account of cachedAccounts) {
+      const svc = getAccountService(account);
+      if (svc === 'mastodon' || svc === 'misskey') {
+        const originHost = new URL(
+          normalizeInstanceOrigin(svc, account.instanceUrl)
+        ).hostname;
+        if (parsed.hostname === originHost) {
+          return svc;
+        }
+      }
     }
     return null;
   } catch {
@@ -244,6 +268,16 @@ const ALLOWED_POPUP_HOSTS = new Set([
   'bsky.app',
   'www.bsky.app',
   'bsky.social',
+  'threads.net',
+  'www.threads.net',
+  'threads.com',
+  'www.threads.com',
+  'instagram.com',
+  'www.instagram.com',
+  'facebook.com',
+  'www.facebook.com',
+  'mastodon.social',
+  'misskey.io',
   'accounts.google.com',
   'appleid.apple.com',
 ]);
@@ -348,11 +382,25 @@ function isAllowedPopupUrl(rawUrl: string): boolean {
     if (ALLOWED_POPUP_HOSTS.has(parsed.hostname)) {
       return true;
     }
+    for (const account of cachedAccounts) {
+      const svc = getAccountService(account);
+      if (svc === 'mastodon' || svc === 'misskey') {
+        const originHost = new URL(
+          normalizeInstanceOrigin(svc, account.instanceUrl)
+        ).hostname;
+        if (parsed.hostname === originHost) {
+          return true;
+        }
+      }
+    }
     return (
       parsed.hostname.endsWith('.x.com') ||
       parsed.hostname.endsWith('.twitter.com') ||
       parsed.hostname.endsWith('.bsky.app') ||
-      parsed.hostname.endsWith('.bsky.social')
+      parsed.hostname.endsWith('.bsky.social') ||
+      parsed.hostname.endsWith('.threads.net') ||
+      parsed.hostname.endsWith('.threads.com') ||
+      parsed.hostname.endsWith('.instagram.com')
     );
   } catch {
     return false;
@@ -712,12 +760,18 @@ ipcMain.handle(
   'compose:open',
   async (
     _event,
-    params: { partition: string; accountName: string; service?: ServiceKind }
+    params: {
+      partition: string;
+      accountName: string;
+      service?: ServiceKind;
+      instanceUrl?: string;
+    }
   ): Promise<void> => {
     if (!params?.partition || !params.partition.startsWith('persist:account-')) {
       throw new Error('Invalid partition identifier');
     }
-    const service: ServiceKind = params.service === 'bluesky' ? 'bluesky' : 'x';
+    const service = getAccountService({ service: params.service });
+    const composeUrl = getServiceComposeUrl(service, params.instanceUrl);
     const windowIconPath = resolveBuildAssetPath(
       process.platform === 'win32' ? 'icon.ico' : 'icon.png'
     );
@@ -776,7 +830,7 @@ ipcMain.handle(
     composeWindow.webContents.on('did-navigate-in-page', closeAfterPostIfHome);
     composeWindow.webContents.on('did-navigate', closeAfterPostIfHome);
 
-    await composeWindow.loadURL(SERVICE_META[service].composeUrl);
+    await composeWindow.loadURL(composeUrl);
   }
 );
 
