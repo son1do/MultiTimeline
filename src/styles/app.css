@@ -183,10 +183,44 @@ select:focus-visible {
   color: var(--text-primary);
 }
 
+.account-strip-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.strip-edge-fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+}
+
+.strip-edge-fade[data-visible='true'] {
+  opacity: 1;
+}
+
+.strip-edge-fade-left {
+  left: 0;
+  background: linear-gradient(to right, var(--bg-surface), transparent);
+}
+
+.strip-edge-fade-right {
+  right: 0;
+  background: linear-gradient(to left, var(--bg-surface), transparent);
+}
+
 .account-strip {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -270,6 +304,12 @@ select:focus-visible {
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
+}
+
+.column-color-dot {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent);
 }
 
 .account-unread-badge {
@@ -1368,6 +1408,31 @@ select:focus-visible {
   background: var(--bg-elevated);
   font-size: 12px;
   color: var(--text-primary);
+}
+
+.settings-confirm-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid var(--accent-readonly-border);
+  background: var(--accent-readonly-bg);
+}
+
+@media (max-width: 1120px) {
+  .brand-meta {
+    display: none;
+  }
+
+  .topbar-btn-label {
+    display: none;
+  }
+
+  .topbar-action-btn {
+    padding: 0 7px;
+  }
 }
 
 .account-row-text {

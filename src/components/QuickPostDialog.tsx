@@ -17,6 +17,7 @@ export function QuickPostDialog({
   onSelectAccount,
 }: QuickPostDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const firstOptionRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -27,6 +28,9 @@ export function QuickPostDialog({
       if (!dialog.open) {
         dialog.showModal();
       }
+      window.requestAnimationFrame(() => {
+        firstOptionRef.current?.focus();
+      });
     } else if (dialog.open) {
       dialog.close();
     }
@@ -66,9 +70,10 @@ export function QuickPostDialog({
         </span>
 
         <div className="account-list">
-          {accounts.map((account) => (
+          {accounts.map((account, idx) => (
             <button
               key={account.id}
+              ref={idx === 0 ? firstOptionRef : undefined}
               type="button"
               className="quick-post-option"
               onClick={() => {

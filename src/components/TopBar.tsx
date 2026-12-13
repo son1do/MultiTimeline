@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -75,6 +75,8 @@ export function TopBar({
   onToggleTheme,
 }: TopBarProps) {
   const presetStripRef = useRef<HTMLDivElement | null>(null);
+  const accountStripRef = useRef<HTMLElement | null>(null);
+  const [accountStripFade, setAccountStripFade] = useState({ left: false, right: false });
 
   useEffect(() => {
     const strip = presetStripRef.current;
@@ -84,6 +86,33 @@ export function TopBar({
     const activeTab = strip.querySelector(`[data-preset-id="${activePresetId}"]`);
     activeTab?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
   }, [activePresetId]);
+
+  const updateAccountStripFade = useCallback(() => {
+    const strip = accountStripRef.current;
+    if (!strip) {
+      return;
+    }
+    const left = strip.scrollLeft > 2;
+    const right = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2;
+    setAccountStripFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+
+  useEffect(() => {
+    const strip = accountStripRef.current;
+    if (!strip) {
+      return;
+    }
+    updateAccountStripFade();
+    const observer = new ResizeObserver(() => updateAccountStripFade());
+    observer.observe(strip);
+    strip.addEventListener('scroll', updateAccountStripFade, { passive: true });
+    return () => {
+      observer.disconnect();
+      strip.removeEventListener('scroll', updateAccountStripFade);
+    };
+  }, [updateAccountStripFade, accounts, unreadByAccount, hiddenAccountIds]);
 
   return (
     <header className="topbar">
@@ -129,7 +158,22 @@ export function TopBar({
 
         <div className="topbar-divider" />
 
-        <nav className="account-strip" aria-label="アカウント表示切替">
+        <div className="account-strip-wrap">
+          <div
+            className="strip-edge-fade strip-edge-fade-left"
+            data-visible={accountStripFade.left}
+            aria-hidden="true"
+          />
+          <div
+            className="strip-edge-fade strip-edge-fade-right"
+            data-visible={accountStripFade.right}
+            aria-hidden="true"
+          />
+          <nav
+            ref={accountStripRef}
+            className="account-strip"
+            aria-label="アカウント表示切替"
+          >
           <button
             type="button"
             className="account-pill"
@@ -193,7 +237,8 @@ export function TopBar({
               </div>
             );
           })}
-        </nav>
+          </nav>
+        </div>
       </div>
 
       <div className="topbar-right">
@@ -230,32 +275,37 @@ export function TopBar({
 
         <button
           type="button"
-          className="btn"
+          className="btn topbar-action-btn"
           onClick={onOpenQuickPost}
           disabled={accounts.length === 0}
           title="送信元アカウントを選んで新規ポストを開く (Ctrl+Shift+P)"
+          aria-label="投稿"
         >
           <PenSquare size={13} strokeWidth={1.75} />
-          <span>投稿</span>
+          <span className="topbar-btn-label">投稿</span>
         </button>
 
         <button
           type="button"
-          className="btn"
+          className="btn topbar-action-btn"
           onClick={onOpenAccountManager}
+          title="アカウント管理"
+          aria-label="アカウント管理"
         >
           <Users size={14} strokeWidth={1.75} />
-          <span>アカウント</span>
+          <span className="topbar-btn-label">アカウント</span>
         </button>
 
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary topbar-action-btn"
           onClick={onOpenAddColumn}
           disabled={accounts.length === 0}
+          title="カラム追加 (Ctrl+N)"
+          aria-label="カラム追加"
         >
           <Plus size={14} strokeWidth={2} />
-          <span>カラム追加</span>
+          <span className="topbar-btn-label">カラム追加</span>
         </button>
 
         <button

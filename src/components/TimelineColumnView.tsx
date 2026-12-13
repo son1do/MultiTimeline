@@ -121,6 +121,9 @@ function extractPageHintFromUrl(rawUrl: string): string | null {
     }
     const segments = pathname.split('/').filter(Boolean);
     if (segments.length >= 1 && !IGNORED_PATH_PREFIXES.has(segments[0].toLowerCase())) {
+      if (segments[1]?.toLowerCase() === 'status') {
+        return `@${segments[0]} · ポスト`;
+      }
       return `@${segments[0]}`;
     }
     return null;
@@ -678,8 +681,8 @@ export function TimelineColumnView({
             <GripVertical size={13} strokeWidth={1.75} />
           </span>
           <span
-            className="color-dot"
-            style={{ backgroundColor: accent.hex }}
+            className="color-dot column-color-dot"
+            style={{ backgroundColor: accent.hex, color: accent.hex }}
             title={account.handle ? `${account.name} (@${account.handle})` : account.name}
             aria-label={account.name}
           />
