@@ -1,10 +1,12 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
   nativeImage,
   Notification,
+  powerMonitor,
   screen,
   session,
   shell,
@@ -532,11 +534,81 @@ ipcMain.handle('tray:setMinimizeToTray', async (_event, enabled: boolean): Promi
   refreshTrayMenu();
 });
 
+ipcMain.handle(
+  'tray:setUnreadBadge',
+  async (_event, hasUnread: boolean, count = 0): Promise<void> => {
+    if (!appTray) {
+      return;
+    }
+    const iconName = hasUnread ? 'tray-icon-unread.png' : 'tray-icon.png';
+    const nextIcon = nativeImage.createFromPath(resolveBuildAssetPath(iconName));
+    if (!nextIcon.isEmpty()) {
+      appTray.setImage(nextIcon.resize({ width: 16, height: 16 }));
+    }
+    appTray.setToolTip(
+      hasUnread && count > 0
+        ? `MultiTimeline (未読 ${count}件)`
+        : 'MultiTimeline'
+    );
+  }
+);
+
+ipcMain.handle('workspace:export', async (_event, state: WorkspaceState): Promise<boolean> => {
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const result = await dialog.showSaveDialog({
+    title: 'ワークスペース設定をエクスポート',
+    defaultPath: `multitimeline-backup-${today}.json`,
+    filters: [{ name: 'JSON Files', extensions: ['json'] }],
+  });
+  if (result.canceled || !result.filePath) {
+    return false;
+  }
+  await fs.writeFile(result.filePath, JSON.stringify(state, null, 2), 'utf-8');
+  return true;
+});
+
+ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
+  const result = await dialog.showOpenDialog({
+    title: 'ワークスペース設定をインポート',
+    properties: ['openFile'],
+    filters: [{ name: 'JSON Files', extensions: ['json'] }],
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+  const raw = await fs.readFile(result.filePaths[0], 'utf-8');
+  const parsed = JSON.parse(raw) as WorkspaceState;
+  if (
+    parsed &&
+    parsed.version === 1 &&
+    Array.isArray(parsed.accounts) &&
+    Array.isArray(parsed.columns)
+  ) {
+    return parsed;
+  }
+  throw new Error('無効なワークスペースJSON形式です');
+});
+
+ipcMain.handle('startup:get', async (): Promise<boolean> => {
+  return Boolean(app.getLoginItemSettings().openAtLogin);
+});
+
+ipcMain.handle('startup:set', async (_event, enabled: boolean): Promise<boolean> => {
+  app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+  return Boolean(app.getLoginItemSettings().openAtLogin);
+});
+
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
 app.whenReady().then(() => {
   void createMainWindow();
   setupTray();
+
+  powerMonitor.on('resume', () => {
+    if (primaryWindow && !primaryWindow.isDestroyed()) {
+      primaryWindow.webContents.send('system:resume');
+    }
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

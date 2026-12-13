@@ -54,6 +54,7 @@ export interface TimelineColumn {
   readOnly: boolean;
   compactMode: boolean;
   muted?: boolean;
+  cleanMode?: boolean;
   autoRefreshSec: AutoRefreshInterval;
 }
 
@@ -68,6 +69,7 @@ export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
   minimizeToTray?: boolean;
+  mutedKeywords?: string[];
   accounts: AccountProfile[];
   columns: TimelineColumn[];
   presets?: WorkspacePreset[];
@@ -77,12 +79,18 @@ export interface WorkspaceState {
 export interface DesktopBridge {
   loadWorkspace: () => Promise<WorkspaceState | null>;
   saveWorkspace: (state: WorkspaceState) => Promise<void>;
+  exportWorkspace: (state: WorkspaceState) => Promise<boolean>;
+  importWorkspace: () => Promise<WorkspaceState | null>;
   clearAccountSession: (partition: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
   showNotification: (payload: DesktopNotificationPayload) => Promise<void>;
   openQuickPost: (params: { partition: string; accountName: string }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
+  setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
+  getAutoStart: () => Promise<boolean>;
+  setAutoStart: (enabled: boolean) => Promise<boolean>;
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
+  onSystemResume: (listener: () => void) => () => void;
   getPlatform: () => string;
 }
 

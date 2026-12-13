@@ -9,6 +9,8 @@ import type {
 const desktopBridge: DesktopBridge = {
   loadWorkspace: () => ipcRenderer.invoke('workspace:load'),
   saveWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:save', state),
+  exportWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:export', state),
+  importWorkspace: () => ipcRenderer.invoke('workspace:import'),
   clearAccountSession: (partition: string) => ipcRenderer.invoke('session:clear', partition),
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   showNotification: (payload: DesktopNotificationPayload) =>
@@ -17,6 +19,10 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.invoke('compose:open', params),
   setMinimizeToTray: (enabled: boolean) =>
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
+  setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>
+    ipcRenderer.invoke('tray:setUnreadBadge', hasUnread, count),
+  getAutoStart: () => ipcRenderer.invoke('startup:get'),
+  setAutoStart: (enabled: boolean) => ipcRenderer.invoke('startup:set', enabled),
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => {
     const wrapped = (_event: Electron.IpcRendererEvent, action: AppShortcutAction) => {
       listener(action);
@@ -24,6 +30,15 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.on('app:shortcut', wrapped);
     return () => {
       ipcRenderer.removeListener('app:shortcut', wrapped);
+    };
+  },
+  onSystemResume: (listener: () => void) => {
+    const wrapped = () => {
+      listener();
+    };
+    ipcRenderer.on('system:resume', wrapped);
+    return () => {
+      ipcRenderer.removeListener('system:resume', wrapped);
     };
   },
   getPlatform: () => process.platform,
