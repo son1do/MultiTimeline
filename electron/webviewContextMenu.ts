@@ -1,0 +1,247 @@
+import {
+  BrowserWindow,
+  clipboard,
+  dialog,
+  Menu,
+  shell,
+} from 'electron';
+import * as fs from 'node:fs/promises';
+import type { AccountProfile, ServiceKind } from '../shared/types';
+import { getAccountService, normalizeInstanceOrigin } from '../shared/types';
+
+export function detectServiceFromUrl(
+  rawUrl: string,
+  accounts: AccountProfile[]
+): ServiceKind | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    if (
+      parsed.hostname === 'x.com' ||
+      parsed.hostname === 'twitter.com' ||
+      parsed.hostname.endsWith('.x.com') ||
+      parsed.hostname.endsWith('.twitter.com')
+    ) {
+      return 'x';
+    }
+    if (parsed.hostname === 'bsky.app' || parsed.hostname.endsWith('.bsky.app')) {
+      return 'bluesky';
+    }
+    if (
+      parsed.hostname === 'threads.net' ||
+      parsed.hostname === 'threads.com' ||
+      parsed.hostname.endsWith('.threads.net') ||
+      parsed.hostname.endsWith('.threads.com')
+    ) {
+      return 'threads';
+    }
+    for (const account of accounts) {
+      const svc = getAccountService(account);
+      if (svc === 'mastodon' || svc === 'misskey') {
+        const originHost = new URL(
+          normalizeInstanceOrigin(svc, account.instanceUrl)
+        ).hostname;
+        if (parsed.hostname === originHost) {
+          return svc;
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function upgradeToOriginalImageUrl(rawUrl: string): {
+  url: string;
+  ext: string;
+} {
+  try {
+    const parsed = new URL(rawUrl);
+    let ext = 'jpg';
+    const formatParam = parsed.searchParams.get('format');
+    if (formatParam && /^[a-z0-9]+$/i.test(formatParam)) {
+      ext = formatParam.toLowerCase();
+    } else {
+      const extMatch = parsed.pathname.match(/\.([a-z0-9]+)$/i);
+      if (extMatch) {
+        ext = extMatch[1].toLowerCase();
+      } else {
+        const atExtMatch = parsed.pathname.match(/@([a-z0-9]+)$/i);
+        if (atExtMatch) {
+          ext = atExtMatch[1].toLowerCase();
+        }
+      }
+    }
+    if (parsed.hostname === 'pbs.twimg.com' && parsed.pathname.startsWith('/media/')) {
+      parsed.searchParams.set('name', 'orig');
+      return { url: parsed.toString(), ext };
+    }
+    if (
+      parsed.hostname === 'cdn.bsky.app' &&
+      parsed.pathname.includes('/img/feed_thumbnail/')
+    ) {
+      parsed.pathname = parsed.pathname.replace(
+        '/img/feed_thumbnail/',
+        '/img/feed_fullsize/'
+      );
+      return { url: parsed.toString(), ext };
+    }
+    return { url: rawUrl, ext };
+  } catch {
+    return { url: rawUrl, ext: 'jpg' };
+  }
+}
+
+async function saveImageWithDialog(
+  contents: Electron.WebContents,
+  rawImageUrl: string
+): Promise<void> {
+  const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const saveResult = await dialog.showSaveDialog({
+    title: '画像を原寸で保存',
+    defaultPath: `x-image-${stamp}.${ext}`,
+    filters: [
+      { name: 'Images', extensions: [ext, 'jpg', 'jpeg', 'png', 'webp', 'gif'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  });
+  if (saveResult.canceled || !saveResult.filePath) {
+    return;
+  }
+  const response = await contents.session.fetch(origUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image (${response.status})`);
+  }
+  const arrayBuffer = await response.arrayBuffer();
+  await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
+}
+
+export interface WebviewContextMenuOptions {
+  contents: Electron.WebContents;
+  params: Electron.ContextMenuParams;
+  accounts: AccountProfile[];
+  primaryWindow: BrowserWindow | null;
+  isSafeExternalUrl: (rawUrl: string) => boolean;
+}
+
+export function popupWebviewContextMenu(options: WebviewContextMenuOptions): void {
+  const { contents, params, accounts, primaryWindow, isSafeExternalUrl } = options;
+  const menuItems: Electron.MenuItemConstructorOptions[] = [];
+
+  if (params.isEditable) {
+    menuItems.push(
+      { label: '切り取り', role: 'cut', enabled: params.editFlags.canCut },
+      { label: 'コピー', role: 'copy', enabled: params.editFlags.canCopy },
+      { label: '貼り付け', role: 'paste', enabled: params.editFlags.canPaste },
+      { label: 'すべて選択', role: 'selectAll' },
+      { type: 'separator' }
+    );
+  } else if (params.selectionText.trim().length > 0) {
+    menuItems.push(
+      {
+        label: '選択テキストをコピー',
+        click: () => clipboard.writeText(params.selectionText),
+      },
+      { type: 'separator' }
+    );
+  }
+
+  if (params.mediaType === 'image' && isSafeExternalUrl(params.srcURL)) {
+    const { url: origUrl } = upgradeToOriginalImageUrl(params.srcURL);
+    menuItems.push(
+      {
+        label: '画像を原寸で保存…',
+        click: () => {
+          void saveImageWithDialog(contents, params.srcURL).catch(() => {});
+        },
+      },
+      {
+        label: '画像 URL をコピー',
+        click: () => clipboard.writeText(origUrl),
+      },
+      { type: 'separator' }
+    );
+  }
+
+  if (params.linkURL && isSafeExternalUrl(params.linkURL)) {
+    menuItems.push(
+      {
+        label: 'リンクをコピー',
+        click: () => clipboard.writeText(params.linkURL),
+      },
+      {
+        label: 'リンクを外部ブラウザで開く',
+        click: () => {
+          void shell.openExternal(params.linkURL);
+        },
+      }
+    );
+  }
+
+  const linkService = params.linkURL
+    ? detectServiceFromUrl(params.linkURL, accounts)
+    : null;
+  const pageService = params.pageURL
+    ? detectServiceFromUrl(params.pageURL, accounts)
+    : null;
+  const openTargetUrl = linkService
+    ? params.linkURL
+    : pageService
+      ? params.pageURL
+      : null;
+  const openTargetService = linkService ?? pageService;
+
+  if (openTargetUrl && openTargetService) {
+    const matchingAccounts = accounts.filter(
+      (account) => getAccountService(account) === openTargetService
+    );
+    if (matchingAccounts.length > 0) {
+      menuItems.push({
+        label: linkService
+          ? 'このリンクを別アカウントで開く'
+          : 'このページを別アカウントで開く',
+        submenu: matchingAccounts.map((account) => ({
+          label: account.handle ? `${account.name} (@${account.handle})` : account.name,
+          click: () => {
+            if (primaryWindow && !primaryWindow.isDestroyed()) {
+              primaryWindow.webContents.send('column:openUrlInAccount', {
+                accountId: account.id,
+                url: openTargetUrl,
+              });
+            }
+          },
+        })),
+      });
+    }
+  }
+
+  if (menuItems.length > 0 && menuItems[menuItems.length - 1].type !== 'separator') {
+    menuItems.push({ type: 'separator' });
+  }
+
+  if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
+    menuItems.push({
+      label: 'ページ URL をコピー',
+      click: () => clipboard.writeText(params.pageURL),
+    });
+  }
+
+  menuItems.push(
+    {
+      label: '戻る',
+      enabled: contents.navigationHistory.canGoBack(),
+      click: () => contents.navigationHistory.goBack(),
+    },
+    {
+      label: '再読み込み',
+      click: () => contents.reload(),
+    }
+  );
+
+  const menu = Menu.buildFromTemplate(menuItems);
+  menu.popup({ window: primaryWindow ?? undefined });
+}

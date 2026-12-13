@@ -1,34 +1,26 @@
 import {
   app,
   BrowserWindow,
-  clipboard,
-  dialog,
   ipcMain,
   Menu,
   nativeImage,
   Notification,
   powerMonitor,
-  screen,
   session,
   shell,
   Tray,
 } from 'electron';
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type {
   AccountProfile,
   AppShortcutAction,
   DesktopNotificationPayload,
   ResolvedTheme,
-  ServiceKind,
   ThemeMode,
-  WorkspaceState,
 } from '../shared/types';
 import {
   getAccountService,
-  getServiceComposeUrl,
   normalizeInstanceOrigin,
-  SERVICE_META,
 } from '../shared/types';
 import {
   loadWindowState,
@@ -42,6 +34,14 @@ import {
   syncNativeThemeAndXCookies,
 } from './themeSync';
 import { checkForAppUpdate } from './updateChecker';
+import { popupWebviewContextMenu } from './webviewContextMenu';
+import {
+  openAccountLoginWindow,
+  openQuickPostWindow,
+  type AccountLoginWindowParams,
+  type QuickPostWindowParams,
+} from './composeWindow';
+import { registerWorkspaceIpc } from './workspaceIpc';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
 const APP_USER_MODEL_ID = 'com.multitimeline.app';
@@ -51,113 +51,6 @@ let appTray: Tray | null = null;
 let minimizeToTrayEnabled = false;
 let isAppQuitting = false;
 let cachedAccounts: AccountProfile[] = [];
-let workspaceSaveQueue: Promise<void> = Promise.resolve();
-let workspaceSaveSeq = 0;
-
-function detectServiceFromUrl(rawUrl: string): ServiceKind | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return null;
-    }
-    if (
-      parsed.hostname === 'x.com' ||
-      parsed.hostname === 'twitter.com' ||
-      parsed.hostname.endsWith('.x.com') ||
-      parsed.hostname.endsWith('.twitter.com')
-    ) {
-      return 'x';
-    }
-    if (parsed.hostname === 'bsky.app' || parsed.hostname.endsWith('.bsky.app')) {
-      return 'bluesky';
-    }
-    if (
-      parsed.hostname === 'threads.net' ||
-      parsed.hostname === 'threads.com' ||
-      parsed.hostname.endsWith('.threads.net') ||
-      parsed.hostname.endsWith('.threads.com')
-    ) {
-      return 'threads';
-    }
-    for (const account of cachedAccounts) {
-      const svc = getAccountService(account);
-      if (svc === 'mastodon' || svc === 'misskey') {
-        const originHost = new URL(
-          normalizeInstanceOrigin(svc, account.instanceUrl)
-        ).hostname;
-        if (parsed.hostname === originHost) {
-          return svc;
-        }
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function upgradeToOriginalImageUrl(rawUrl: string): { url: string; ext: string } {
-  try {
-    const parsed = new URL(rawUrl);
-    let ext = 'jpg';
-    const formatParam = parsed.searchParams.get('format');
-    if (formatParam && /^[a-z0-9]+$/i.test(formatParam)) {
-      ext = formatParam.toLowerCase();
-    } else {
-      const extMatch = parsed.pathname.match(/\.([a-z0-9]+)$/i);
-      if (extMatch) {
-        ext = extMatch[1].toLowerCase();
-      } else {
-        const atExtMatch = parsed.pathname.match(/@([a-z0-9]+)$/i);
-        if (atExtMatch) {
-          ext = atExtMatch[1].toLowerCase();
-        }
-      }
-    }
-    if (parsed.hostname === 'pbs.twimg.com' && parsed.pathname.startsWith('/media/')) {
-      parsed.searchParams.set('name', 'orig');
-      return { url: parsed.toString(), ext };
-    }
-    if (
-      parsed.hostname === 'cdn.bsky.app' &&
-      parsed.pathname.includes('/img/feed_thumbnail/')
-    ) {
-      parsed.pathname = parsed.pathname.replace(
-        '/img/feed_thumbnail/',
-        '/img/feed_fullsize/'
-      );
-      return { url: parsed.toString(), ext };
-    }
-    return { url: rawUrl, ext };
-  } catch {
-    return { url: rawUrl, ext: 'jpg' };
-  }
-}
-
-async function saveImageWithDialog(
-  contents: Electron.WebContents,
-  rawImageUrl: string
-): Promise<void> {
-  const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const saveResult = await dialog.showSaveDialog({
-    title: '画像を原寸で保存',
-    defaultPath: `x-image-${stamp}.${ext}`,
-    filters: [
-      { name: 'Images', extensions: [ext, 'jpg', 'jpeg', 'png', 'webp', 'gif'] },
-      { name: 'All Files', extensions: ['*'] },
-    ],
-  });
-  if (saveResult.canceled || !saveResult.filePath) {
-    return;
-  }
-  const response = await contents.session.fetch(origUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image (${response.status})`);
-  }
-  const arrayBuffer = await response.arrayBuffer();
-  await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
-}
 
 function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) {
@@ -511,116 +404,13 @@ app.on('web-contents-created', (_event, contents) => {
   });
 
   contents.on('context-menu', (_ctxEvent, params) => {
-    const menuItems: Electron.MenuItemConstructorOptions[] = [];
-
-    if (params.isEditable) {
-      menuItems.push(
-        { label: '切り取り', role: 'cut', enabled: params.editFlags.canCut },
-        { label: 'コピー', role: 'copy', enabled: params.editFlags.canCopy },
-        { label: '貼り付け', role: 'paste', enabled: params.editFlags.canPaste },
-        { label: 'すべて選択', role: 'selectAll' },
-        { type: 'separator' }
-      );
-    } else if (params.selectionText.trim().length > 0) {
-      menuItems.push(
-        {
-          label: '選択テキストをコピー',
-          click: () => clipboard.writeText(params.selectionText),
-        },
-        { type: 'separator' }
-      );
-    }
-
-    if (params.mediaType === 'image' && isSafeExternalUrl(params.srcURL)) {
-      const { url: origUrl } = upgradeToOriginalImageUrl(params.srcURL);
-      menuItems.push(
-        {
-          label: '画像を原寸で保存…',
-          click: () => {
-            void saveImageWithDialog(contents, params.srcURL).catch(() => {});
-          },
-        },
-        {
-          label: '画像 URL をコピー',
-          click: () => clipboard.writeText(origUrl),
-        },
-        { type: 'separator' }
-      );
-    }
-
-    if (params.linkURL && isSafeExternalUrl(params.linkURL)) {
-      menuItems.push(
-        {
-          label: 'リンクをコピー',
-          click: () => clipboard.writeText(params.linkURL),
-        },
-        {
-          label: 'リンクを外部ブラウザで開く',
-          click: () => {
-            void shell.openExternal(params.linkURL);
-          },
-        }
-      );
-    }
-
-    const linkService = params.linkURL ? detectServiceFromUrl(params.linkURL) : null;
-    const pageService = params.pageURL ? detectServiceFromUrl(params.pageURL) : null;
-    const openTargetUrl = linkService
-      ? params.linkURL
-      : pageService
-        ? params.pageURL
-        : null;
-    const openTargetService = linkService ?? pageService;
-
-    if (openTargetUrl && openTargetService) {
-      const matchingAccounts = cachedAccounts.filter(
-        (account) => getAccountService(account) === openTargetService
-      );
-      if (matchingAccounts.length > 0) {
-        menuItems.push({
-          label: linkService
-            ? 'このリンクを別アカウントで開く'
-            : 'このページを別アカウントで開く',
-          submenu: matchingAccounts.map((account) => ({
-            label: account.handle ? `${account.name} (@${account.handle})` : account.name,
-            click: () => {
-              if (primaryWindow && !primaryWindow.isDestroyed()) {
-                primaryWindow.webContents.send('column:openUrlInAccount', {
-                  accountId: account.id,
-                  url: openTargetUrl,
-                });
-              }
-            },
-          })),
-        });
-      }
-    }
-
-    if (menuItems.length > 0 && menuItems[menuItems.length - 1].type !== 'separator') {
-      menuItems.push({ type: 'separator' });
-    }
-
-    if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
-      menuItems.push({
-        label: 'ページ URL をコピー',
-        click: () => clipboard.writeText(params.pageURL),
-      });
-    }
-
-    menuItems.push(
-      {
-        label: '戻る',
-        enabled: contents.navigationHistory.canGoBack(),
-        click: () => contents.navigationHistory.goBack(),
-      },
-      {
-        label: '再読み込み',
-        click: () => contents.reload(),
-      }
-    );
-
-    const menu = Menu.buildFromTemplate(menuItems);
-    menu.popup({ window: primaryWindow ?? undefined });
+    popupWebviewContextMenu({
+      contents,
+      params,
+      accounts: cachedAccounts,
+      primaryWindow,
+      isSafeExternalUrl,
+    });
   });
 
   contents.setWindowOpenHandler(({ url }) => {
@@ -647,49 +437,19 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
-  try {
-    const raw = await fs.readFile(getWorkspacePath(), 'utf-8');
-    const parsed = JSON.parse(raw) as WorkspaceState;
-    if (parsed && parsed.version === 1 && Array.isArray(parsed.accounts) && Array.isArray(parsed.columns)) {
-      minimizeToTrayEnabled = Boolean(parsed.minimizeToTray);
-      cachedAccounts = parsed.accounts;
-      refreshTrayMenu();
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-});
-
-ipcMain.handle('workspace:save', async (_event, state: WorkspaceState): Promise<void> => {
-  const prevXIds = new Set(
-    cachedAccounts
-      .filter((acc) => getAccountService(acc) === 'x')
-      .map((acc) => acc.id)
-  );
-  if (Array.isArray(state?.accounts)) {
-    cachedAccounts = state.accounts;
-    const hasNewX = state.accounts.some(
-      (acc) => getAccountService(acc) === 'x' && !prevXIds.has(acc.id)
-    );
-    if (hasNewX) {
-      void applyThemeAndSyncCookies(currentResolvedTheme, state.theme).catch(() => {});
-    }
-  }
-  const targetPath = getWorkspacePath();
-  const payload = JSON.stringify(state, null, 2);
-
-  const runSave = async () => {
-    const tempPath = `${targetPath}.${process.pid}.${++workspaceSaveSeq}.tmp`;
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    await fs.writeFile(tempPath, payload, 'utf-8');
-    await fs.rename(tempPath, targetPath);
-  };
-
-  workspaceSaveQueue = workspaceSaveQueue.then(runSave, runSave);
-  await workspaceSaveQueue;
+registerWorkspaceIpc({
+  getWorkspacePath,
+  getCachedAccounts: () => cachedAccounts,
+  setCachedAccounts: (accounts) => {
+    cachedAccounts = accounts;
+  },
+  setMinimizeToTray: (enabled) => {
+    minimizeToTrayEnabled = enabled;
+  },
+  refreshTrayMenu,
+  onNewXAccount: (themeMode) => {
+    void applyThemeAndSyncCookies(currentResolvedTheme, themeMode).catch(() => {});
+  },
 });
 
 ipcMain.handle('session:clear', async (_event, partition: string): Promise<void> => {
@@ -729,50 +489,12 @@ ipcMain.handle(
 
 ipcMain.handle(
   'account:openLoginWindow',
-  async (
-    _event,
-    params: {
-      partition: string;
-      accountName: string;
-      service: ServiceKind;
-      url: string;
-    }
-  ): Promise<void> => {
-    if (!params?.partition || !params.partition.startsWith('persist:account-')) {
-      throw new Error('Invalid partition identifier');
-    }
-    if (!isSafeExternalUrl(params.url)) {
-      throw new Error('Invalid URL');
-    }
-
-    const windowIconPath = resolveBuildAssetPath(
-      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-    );
-    const windowIcon = nativeImage.createFromPath(windowIconPath);
-    const serviceLabel = SERVICE_META[params.service]?.label ?? params.service;
-
-    const loginWindow = new BrowserWindow({
-      width: 1024,
-      height: 780,
-      minWidth: 520,
-      minHeight: 480,
-      backgroundColor: getWindowBackgroundColor(currentResolvedTheme),
-      autoHideMenuBar: true,
-      title: `[${serviceLabel} / ${params.accountName || 'Account'}] ログイン - MultiTimeline`,
-      icon: windowIcon.isEmpty() ? undefined : windowIcon,
-      webPreferences: {
-        partition: params.partition,
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-
-    await loginWindow.loadURL(params.url);
-
-    await new Promise<void>((resolve) => {
-      loginWindow.once('closed', () => resolve());
-    });
-  }
+  (_event, params: AccountLoginWindowParams): Promise<void> =>
+    openAccountLoginWindow(params, {
+      resolvedTheme: currentResolvedTheme,
+      isSafeExternalUrl,
+      resolveBuildAssetPath,
+    })
 );
 
 ipcMain.handle('shell:openExternal', async (_event, url: string): Promise<void> => {
@@ -807,143 +529,14 @@ ipcMain.handle(
 
 ipcMain.handle(
   'compose:open',
-  async (
-    _event,
-    params: {
-      partition: string;
-      accountName: string;
-      service?: ServiceKind;
-      instanceUrl?: string;
-      initialText?: string;
-      windowOffset?: number;
-    }
-  ): Promise<void> => {
-    if (!params?.partition || !params.partition.startsWith('persist:account-')) {
-      throw new Error('Invalid partition identifier');
-    }
-    const service = getAccountService({ service: params.service });
-    const composeUrl = getServiceComposeUrl(
-      service,
-      params.instanceUrl,
-      params.initialText
-    );
-    const windowIconPath = resolveBuildAssetPath(
-      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-    );
-    const windowIcon = nativeImage.createFromPath(windowIconPath);
-
-    const offset =
-      typeof params.windowOffset === 'number' && Number.isFinite(params.windowOffset)
-        ? Math.max(0, Math.min(240, Math.round(params.windowOffset)))
-        : 0;
-    const width = 600;
-    const height = 520;
-    const primaryBounds = primaryWindow && !primaryWindow.isDestroyed()
-      ? primaryWindow.getBounds()
-      : screen.getPrimaryDisplay().workArea;
-    const workArea = screen.getDisplayMatching(primaryBounds).workArea;
-    const rawX = Math.round(primaryBounds.x + (primaryBounds.width - width) / 2 + offset);
-    const rawY = Math.round(primaryBounds.y + (primaryBounds.height - height) / 2 + offset);
-    const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
-    const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
-    const x = Math.min(maxX, Math.max(workArea.x, rawX));
-    const y = Math.min(maxY, Math.max(workArea.y, rawY));
-
-    const composeWindow = new BrowserWindow({
-      x,
-      y,
-      width,
-      height,
-      minWidth: 460,
-      minHeight: 380,
-      backgroundColor: getWindowBackgroundColor(currentResolvedTheme),
-      autoHideMenuBar: true,
-      title: `[${SERVICE_META[service].label} / ${params.accountName || 'Account'}] 新規ポスト - MultiTimeline`,
-      icon: windowIcon.isEmpty() ? undefined : windowIcon,
-      webPreferences: {
-        partition: params.partition,
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-
-    const cleanUa = getCleanChromeUserAgent(composeWindow.webContents.getUserAgent());
-    composeWindow.webContents.setUserAgent(cleanUa);
-    composeWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (isSafeExternalUrl(url)) {
-        void shell.openExternal(url);
-      }
-      return { action: 'deny' };
-    });
-
-    const closeAfterPostIfHome = (_navEvent: Electron.Event, nextUrl: string) => {
-      try {
-        const parsed = new URL(nextUrl);
-        if (
-          service === 'x' &&
-          (parsed.hostname === 'x.com' || parsed.hostname === 'twitter.com') &&
-          parsed.pathname === '/home'
-        ) {
-          if (!composeWindow.isDestroyed()) {
-            composeWindow.close();
-          }
-        }
-      } catch {
-        // Ignore invalid URLs
-      }
-    };
-
-    composeWindow.webContents.on('did-navigate-in-page', closeAfterPostIfHome);
-    composeWindow.webContents.on('did-navigate', closeAfterPostIfHome);
-
-    if (service === 'bluesky') {
-      composeWindow.webContents.on('did-finish-load', () => {
-        if (composeWindow.isDestroyed()) {
-          return;
-        }
-        void composeWindow.webContents
-          .executeJavaScript(`
-            (() => {
-              if (window.__mtBskyComposeWatcher) return;
-              window.__mtBskyComposeWatcher = true;
-              let composerSeen = false;
-              let autoClickTried = false;
-
-              const findComposer = () =>
-                document.querySelector('[data-testid="composerPublishBtn"], [data-testid="richtext-input"]');
-
-              const tryOpenComposer = () => {
-                if (autoClickTried || findComposer()) return;
-                const trigger = document.querySelector(
-                  '[data-testid="composeFAB"], [data-testid="leftNavComposeBtn"], button[aria-label="New post"], button[aria-label="新しい投稿"]'
-                );
-                if (trigger && typeof trigger.click === 'function') {
-                  autoClickTried = true;
-                  trigger.click();
-                }
-              };
-
-              window.setTimeout(tryOpenComposer, 1200);
-
-              const poll = window.setInterval(() => {
-                const openNow = Boolean(findComposer());
-                if (openNow) {
-                  composerSeen = true;
-                  return;
-                }
-                if (composerSeen) {
-                  window.clearInterval(poll);
-                  window.close();
-                }
-              }, 500);
-            })();
-          `)
-          .catch(() => {});
-      });
-    }
-
-    await composeWindow.loadURL(composeUrl);
-  }
+  (_event, params: QuickPostWindowParams): Promise<void> =>
+    openQuickPostWindow(params, {
+      primaryWindow,
+      resolvedTheme: currentResolvedTheme,
+      isSafeExternalUrl,
+      getCleanChromeUserAgent,
+      resolveBuildAssetPath,
+    })
 );
 
 ipcMain.handle('tray:setMinimizeToTray', async (_event, enabled: boolean): Promise<void> => {
@@ -970,49 +563,6 @@ ipcMain.handle(
   }
 );
 
-ipcMain.handle('workspace:export', async (_event, state: WorkspaceState): Promise<boolean> => {
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const result = await dialog.showSaveDialog({
-    title: 'ワークスペース設定をエクスポート',
-    defaultPath: `multitimeline-backup-${today}.json`,
-    filters: [{ name: 'JSON Files', extensions: ['json'] }],
-  });
-  if (result.canceled || !result.filePath) {
-    return false;
-  }
-  await fs.writeFile(result.filePath, JSON.stringify(state, null, 2), 'utf-8');
-  return true;
-});
-
-ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
-  const result = await dialog.showOpenDialog({
-    title: 'ワークスペース設定をインポート',
-    properties: ['openFile'],
-    filters: [{ name: 'JSON Files', extensions: ['json'] }],
-  });
-  if (result.canceled || result.filePaths.length === 0) {
-    return null;
-  }
-  const raw = await fs.readFile(result.filePaths[0], 'utf-8');
-  const parsed = JSON.parse(raw) as WorkspaceState;
-  if (
-    parsed &&
-    parsed.version === 1 &&
-    Array.isArray(parsed.accounts) &&
-    Array.isArray(parsed.columns)
-  ) {
-    const currentPath = getWorkspacePath();
-    const backupPath = path.join(app.getPath('userData'), 'workspace.backup.json');
-    try {
-      await fs.copyFile(currentPath, backupPath);
-    } catch {
-      // Ignore if current workspace file does not exist yet
-    }
-    cachedAccounts = parsed.accounts;
-    return parsed;
-  }
-  throw new Error('無効なワークスペースJSON形式です');
-});
 
 ipcMain.handle(
   'window:setThemeOverlay',
