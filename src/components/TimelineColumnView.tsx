@@ -4,6 +4,7 @@ import {
   ArrowUpToLine,
   Bell,
   ChevronLeft,
+  Expand,
   GripVertical,
   Lock,
   LockOpen,
@@ -11,6 +12,7 @@ import {
   Minimize2,
   Maximize2,
   RefreshCw,
+  Shrink,
   SlidersHorizontal,
   Volume2,
   VolumeX,
@@ -39,6 +41,7 @@ import type { ElectronWebViewElement } from '../types/webview';
 import {
   buildCleanFilterScript,
   buildDetectPagePolarityScript,
+  buildMediaLightboxWatchScript,
   buildReadOnlyKeyGuardScript,
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   getCompactModeCss,
@@ -207,6 +210,18 @@ function extractPageHintFromUrl(rawUrl: string): string | null {
   }
 }
 
+function isMediaViewerUrl(service: ServiceKind, rawUrl: string): boolean {
+  if (service !== 'x') {
+    return false;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return /\/status\/\d+\/(photo|video)\/\d+/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function TimelineColumnView({
   column,
   account,
@@ -278,6 +293,11 @@ export function TimelineColumnView({
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
   const [zoomHudVisible, setZoomHudVisible] = useState(false);
   const [roFlash, setRoFlash] = useState(false);
+  const [manualExpanded, setManualExpanded] = useState(false);
+  const [urlMediaExpanded, setUrlMediaExpanded] = useState(false);
+  const [lightboxExpanded, setLightboxExpanded] = useState(false);
+  const [htmlFullscreenExpanded, setHtmlFullscreenExpanded] = useState(false);
+  const [dismissedAutoExpand, setDismissedAutoExpand] = useState(false);
   const [dotPopover, setDotPopover] = useState<{ x: number; y: number } | null>(null);
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
@@ -417,6 +437,12 @@ export function TimelineColumnView({
         await webview.executeJavaScript(
           buildCleanFilterScript(cleanModeRef.current, mutedKeywordsRef.current, service)
         );
+      } catch {
+        // Ignore transient script errors during navigation
+      }
+
+      try {
+        await webview.executeJavaScript(buildMediaLightboxWatchScript(service));
       } catch {
         // Ignore transient script errors during navigation
       }
@@ -566,6 +592,7 @@ export function TimelineColumnView({
         const currentUrl = webview.getURL();
         notifyReadIfOnInboxUrl(currentUrl);
         setPageHint(extractPageHintFromUrl(currentUrl));
+        setUrlMediaExpanded(isMediaViewerUrl(service, currentUrl));
       } catch {
         // Ignore
       }
@@ -598,6 +625,7 @@ export function TimelineColumnView({
           setUrlDraft(currentUrl);
           setPageHint(extractPageHintFromUrl(currentUrl));
           notifyReadIfOnInboxUrl(currentUrl);
+          setUrlMediaExpanded(isMediaViewerUrl(service, currentUrl));
         }
         webview.setZoomFactor(zoomFactorRef.current);
       } catch {
@@ -620,6 +648,23 @@ export function TimelineColumnView({
       });
     };
 
+    const handleConsoleMessage = (event: Event) => {
+      const msg = (event as Event & { message?: string }).message;
+      if (msg === '__MT_MEDIA_LIGHTBOX__:1') {
+        setLightboxExpanded(true);
+      } else if (msg === '__MT_MEDIA_LIGHTBOX__:0') {
+        setLightboxExpanded(false);
+      }
+    };
+
+    const handleEnterHtmlFullscreen = () => {
+      setHtmlFullscreenExpanded(true);
+    };
+
+    const handleLeaveHtmlFullscreen = () => {
+      setHtmlFullscreenExpanded(false);
+    };
+
     webview.addEventListener('did-start-loading', handleStartLoading);
     webview.addEventListener('did-stop-loading', handleStopLoading);
     webview.addEventListener('did-fail-load', handleDidFailLoad);
@@ -628,6 +673,9 @@ export function TimelineColumnView({
     webview.addEventListener('did-navigate', handleDidNavigate);
     webview.addEventListener('did-navigate-in-page', handleDidNavigate);
     webview.addEventListener('found-in-page', handleFoundInPage);
+    webview.addEventListener('console-message', handleConsoleMessage);
+    webview.addEventListener('enter-html-full-screen', handleEnterHtmlFullscreen);
+    webview.addEventListener('leave-html-full-screen', handleLeaveHtmlFullscreen);
 
     const pollTimer = window.setInterval(() => {
       void pollUnreadCounts();
@@ -647,6 +695,9 @@ export function TimelineColumnView({
       webview.removeEventListener('did-navigate', handleDidNavigate);
       webview.removeEventListener('did-navigate-in-page', handleDidNavigate);
       webview.removeEventListener('found-in-page', handleFoundInPage);
+      webview.removeEventListener('console-message', handleConsoleMessage);
+      webview.removeEventListener('enter-html-full-screen', handleEnterHtmlFullscreen);
+      webview.removeEventListener('leave-html-full-screen', handleLeaveHtmlFullscreen);
     };
   }, [isElectronRuntime, column.id, account.id]);
 
@@ -1116,6 +1167,28 @@ export function TimelineColumnView({
     setHeaderMenu({ x, y });
   };
 
+  const autoExpanded =
+    urlMediaExpanded || lightboxExpanded || htmlFullscreenExpanded;
+  const isExpanded = manualExpanded || (autoExpanded && !dismissedAutoExpand);
+
+  useEffect(() => {
+    if (!autoExpanded && dismissedAutoExpand) {
+      setDismissedAutoExpand(false);
+    }
+  }, [autoExpanded, dismissedAutoExpand]);
+
+  const handleToggleExpand = () => {
+    if (isExpanded) {
+      setManualExpanded(false);
+      if (autoExpanded) {
+        setDismissedAutoExpand(true);
+      }
+    } else {
+      setDismissedAutoExpand(false);
+      setManualExpanded(true);
+    }
+  };
+
   return (
     <section
       ref={sectionRef}
@@ -1131,6 +1204,7 @@ export function TimelineColumnView({
       data-active={isActive}
       data-readonly={column.readOnly}
       data-ro-flash={roFlash}
+      data-expanded={isExpanded}
       data-settings-open={settingsOpen}
       data-highlighted={isHighlighted}
       data-removing={isRemoving}
@@ -1338,6 +1412,25 @@ export function TimelineColumnView({
           <button
             type="button"
             className="icon-btn"
+            data-active={isExpanded}
+            onClick={handleToggleExpand}
+            title={
+              isExpanded
+                ? '元のカラム幅に戻す'
+                : 'このカラムをウィンドウ全体へ拡大（画像・動画表示時は自動展開）'
+            }
+            aria-label={isExpanded ? '元のカラム幅に戻す' : 'ウィンドウ全体へ拡大'}
+          >
+            {isExpanded ? (
+              <Shrink size={13} strokeWidth={1.85} />
+            ) : (
+              <Expand size={13} strokeWidth={1.75} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
             data-active={settingsOpen}
             onClick={() => setSettingsOpen((prev) => !prev)}
             title="カラム設定"
@@ -1510,9 +1603,11 @@ export function TimelineColumnView({
           y={headerMenu.y}
           readOnly={column.readOnly}
           zoomFactor={zoomFactor}
+          isExpanded={isExpanded}
           onClose={() => setHeaderMenu(null)}
           onReload={handleReload}
           onDuplicate={() => onDuplicateColumn(column.id)}
+          onToggleExpand={handleToggleExpand}
           onOpenFind={() => {
             setFindBarOpen(true);
             window.requestAnimationFrame(() => {

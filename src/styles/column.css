@@ -178,6 +178,22 @@
   pointer-events: none;
 }
 
+.timeline-column[data-expanded='true'] {
+  position: fixed;
+  inset: var(--topbar-height) 0 0 0;
+  width: 100vw !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: calc(100vh - var(--topbar-height));
+  z-index: 44;
+  border-right: none;
+  background: var(--bg-surface);
+}
+
+.timeline-column[data-expanded='true'] .column-resize-handle {
+  display: none;
+}
+
 .timeline-column[hidden] {
   display: none;
 }

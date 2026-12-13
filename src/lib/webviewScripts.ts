@@ -32,4 +32,5 @@ export {
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   buildReadOnlyKeyGuardScript,
   buildCleanFilterScript,
+  buildMediaLightboxWatchScript,
 } from './webview/interactionScripts';

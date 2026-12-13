@@ -1,5 +1,6 @@
 import {
   Copy,
+  Expand,
   ExternalLink,
   Lock,
   LockOpen,
@@ -7,6 +8,7 @@ import {
   Minimize2,
   RefreshCw,
   Search,
+  Shrink,
   Trash2,
 } from 'lucide-react';
 
@@ -15,10 +17,12 @@ interface ColumnHeaderMenuProps {
   y: number;
   readOnly: boolean;
   zoomFactor: number;
+  isExpanded: boolean;
   onClose: () => void;
   onReload: () => void;
   onDuplicate: () => void;
   onOpenFind: () => void;
+  onToggleExpand: () => void;
   onToggleReadOnly: () => void;
   onResetZoom: () => void;
   onOpenLoginWindow: () => void;
@@ -31,10 +35,12 @@ export function ColumnHeaderMenu({
   y,
   readOnly,
   zoomFactor,
+  isExpanded,
   onClose,
   onReload,
   onDuplicate,
   onOpenFind,
+  onToggleExpand,
   onToggleReadOnly,
   onResetZoom,
   onOpenLoginWindow,
@@ -71,6 +77,22 @@ export function ColumnHeaderMenu({
       >
         <Copy size={12} strokeWidth={1.8} />
         <span>このカラムを複製</span>
+      </button>
+      <button
+        type="button"
+        className="column-context-item"
+        role="menuitem"
+        onClick={() => {
+          onClose();
+          onToggleExpand();
+        }}
+      >
+        {isExpanded ? (
+          <Shrink size={12} strokeWidth={1.8} />
+        ) : (
+          <Expand size={12} strokeWidth={1.8} />
+        )}
+        <span>{isExpanded ? '元のカラム幅に戻す' : 'ウィンドウ全体へ拡大'}</span>
       </button>
       <button
         type="button"

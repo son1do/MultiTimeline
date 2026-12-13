@@ -189,3 +189,111 @@ export function buildCleanFilterScript(
 })();
 `;
 }
+
+export function buildMediaLightboxWatchScript(service: ServiceKind): string {
+  const serviceLiteral = JSON.stringify(service);
+  return `
+(() => {
+  const service = ${serviceLiteral};
+  window.__mtMediaLightboxService = service;
+
+  const hasLargeMedia = (root) => {
+    if (!root) return false;
+    const nodes = root.querySelectorAll('img, video');
+    for (const node of nodes) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width >= 180 || rect.height >= 180) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const detectLightboxOpen = () => {
+    try {
+      const svc = window.__mtMediaLightboxService || 'x';
+      const pathname = window.location.pathname || '';
+
+      if (svc === 'x') {
+        if (/\\/status\\/\\d+\\/(photo|video)\\/\\d+/i.test(pathname)) {
+          return true;
+        }
+        const swipe = document.querySelector(
+          '[aria-modal="true"] [data-testid="swipe-to-dismiss"], [role="dialog"] [data-testid="swipe-to-dismiss"]'
+        );
+        if (swipe) {
+          return true;
+        }
+        return false;
+      }
+
+      if (svc === 'bluesky') {
+        const direct = document.querySelector(
+          '[data-testid="imageLightbox"], [aria-label="Image viewer"], [aria-label="画像ビューア"]'
+        );
+        if (direct) {
+          return true;
+        }
+        const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
+        for (const dlg of dialogs) {
+          if (dlg.querySelector('img[src*="feed_fullsize"], video')) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // Threads / Mastodon / Misskey
+      const explicit = document.querySelector(
+        '.media-modal, .modal-root__modal--media, .mk-img-viewer, [class*="lightbox" i]'
+      );
+      if (explicit && hasLargeMedia(explicit)) {
+        return true;
+      }
+      const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
+      for (const dlg of dialogs) {
+        if (hasLargeMedia(dlg)) {
+          return true;
+        }
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const emitIfChanged = () => {
+    const next = detectLightboxOpen();
+    if (window.__mtLastLightboxOpen === next) {
+      return;
+    }
+    window.__mtLastLightboxOpen = next;
+    console.debug(next ? '__MT_MEDIA_LIGHTBOX__:1' : '__MT_MEDIA_LIGHTBOX__:0');
+  };
+
+  if (!window.__mtLightboxObserverInstalled) {
+    window.__mtLightboxObserverInstalled = true;
+    let timer = null;
+    const schedule = () => {
+      if (timer !== null) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        emitIfChanged();
+      }, 120);
+    };
+    const observer = new MutationObserver(schedule);
+    if (document.body) {
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'aria-modal'],
+      });
+    }
+    window.addEventListener('popstate', schedule);
+  }
+
+  emitIfChanged();
+})();
+`;
+}
