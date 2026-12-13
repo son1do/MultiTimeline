@@ -110,9 +110,32 @@ export function App() {
     if (!workspace) {
       return;
     }
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const applyResolvedTheme = () => {
+      const resolved =
+        workspace.theme === 'system'
+          ? mediaQuery.matches
+            ? 'light'
+            : 'dark'
+          : workspace.theme;
+      document.documentElement.dataset.theme = resolved;
+    };
+
+    applyResolvedTheme();
+    if (workspace.theme === 'system') {
+      mediaQuery.addEventListener('change', applyResolvedTheme);
+    }
+    return () => {
+      mediaQuery.removeEventListener('change', applyResolvedTheme);
+    };
+  }, [workspace?.theme]);
+
+  useEffect(() => {
+    if (!workspace) {
+      return;
+    }
     latestWorkspaceRef.current = workspace;
     hasPendingSaveRef.current = true;
-    document.documentElement.dataset.theme = workspace.theme;
 
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
@@ -150,10 +173,58 @@ export function App() {
     const unsubscribeTray = window.desktop?.onMinimizeToTrayChanged((enabled) => {
       setWorkspace((prev) => (prev ? { ...prev, minimizeToTray: enabled } : prev));
     });
+    const unsubscribeOpenInAccount = window.desktop?.onOpenUrlInAccount(
+      ({ accountId, url }) => {
+        let createdColumnId: string | null = null;
+        setWorkspace((prev) => {
+          if (!prev) {
+            return prev;
+          }
+          const targetAccount = prev.accounts.find((a) => a.id === accountId);
+          if (!targetAccount) {
+            return prev;
+          }
+          const nextColumn = createColumn({
+            account: targetAccount,
+            viewKind: 'custom',
+            url,
+            width: 440,
+            readOnly: targetAccount.defaultReadOnly,
+            compactMode: true,
+          });
+          createdColumnId = nextColumn.id;
+
+          const activePreset = (prev.presets ?? []).find(
+            (p) => p.id === prev.activePresetId
+          );
+          const currentHidden = activePreset?.hiddenAccountIds ?? [];
+          const nextWithColumns = withUpdatedColumns(prev, [
+            ...prev.columns,
+            nextColumn,
+          ]);
+          return currentHidden.includes(accountId)
+            ? withUpdatedHiddenAccounts(
+                nextWithColumns,
+                currentHidden.filter((id) => id !== accountId)
+              )
+            : nextWithColumns;
+        });
+
+        window.requestAnimationFrame(() => {
+          if (!createdColumnId) {
+            return;
+          }
+          setActiveColumnId(createdColumnId);
+          const el = document.querySelector(`[data-column-id="${createdColumnId}"]`);
+          el?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+        });
+      }
+    );
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
       unsubscribeResume?.();
       unsubscribeTray?.();
+      unsubscribeOpenInAccount?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -1172,11 +1243,18 @@ export function App() {
   };
 
   const handleToggleTheme = () => {
-    setWorkspace((prev) =>
-      prev
-        ? { ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }
-        : prev
-    );
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const nextTheme =
+        prev.theme === 'dark'
+          ? 'light'
+          : prev.theme === 'light'
+            ? 'system'
+            : 'dark';
+      return { ...prev, theme: nextTheme };
+    });
   };
 
   return (

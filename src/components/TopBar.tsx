@@ -5,6 +5,7 @@ import {
   Columns3,
   Keyboard,
   Layers,
+  Monitor,
   Moon,
   PenSquare,
   Plus,
@@ -347,13 +348,21 @@ export function TopBar({
           type="button"
           className="icon-btn"
           onClick={onToggleTheme}
-          title={theme === 'dark' ? 'ライトテーマに切替' : 'ダークテーマに切替'}
-          aria-label={theme === 'dark' ? 'ライトテーマに切替' : 'ダークテーマに切替'}
+          title={
+            theme === 'dark'
+              ? 'テーマ: ダーク（クリックでライトへ）'
+              : theme === 'light'
+                ? 'テーマ: ライト（クリックで OS 連動へ）'
+                : 'テーマ: OS 連動（クリックでダークへ）'
+          }
+          aria-label="テーマ切替"
         >
           {theme === 'dark' ? (
+            <Moon size={15} strokeWidth={1.75} />
+          ) : theme === 'light' ? (
             <Sun size={15} strokeWidth={1.75} />
           ) : (
-            <Moon size={15} strokeWidth={1.75} />
+            <Monitor size={15} strokeWidth={1.75} />
           )}
         </button>
       </div>
