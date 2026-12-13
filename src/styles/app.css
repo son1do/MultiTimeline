@@ -1474,16 +1474,52 @@ select:focus-visible {
   color: #7aa7ff;
 }
 
+.service-badge[data-service='threads'] {
+  border-color: rgba(154, 163, 178, 0.42);
+  background: rgba(154, 163, 178, 0.14);
+  color: #cfd5e0;
+}
+
+.service-badge[data-service='mastodon'] {
+  border-color: rgba(157, 115, 201, 0.44);
+  background: rgba(157, 115, 201, 0.14);
+  color: #bfa0e6;
+}
+
+.service-badge[data-service='misskey'] {
+  border-color: rgba(78, 159, 114, 0.44);
+  background: rgba(78, 159, 114, 0.14);
+  color: #77c79a;
+}
+
 :root[data-theme='light'] .service-badge[data-service='bluesky'] {
   border-color: rgba(47, 102, 208, 0.36);
   background: rgba(47, 102, 208, 0.1);
   color: #2654b0;
 }
 
+:root[data-theme='light'] .service-badge[data-service='threads'] {
+  border-color: rgba(82, 88, 102, 0.36);
+  background: rgba(82, 88, 102, 0.1);
+  color: #3f4552;
+}
+
+:root[data-theme='light'] .service-badge[data-service='mastodon'] {
+  border-color: rgba(114, 72, 160, 0.36);
+  background: rgba(114, 72, 160, 0.1);
+  color: #663c96;
+}
+
+:root[data-theme='light'] .service-badge[data-service='misskey'] {
+  border-color: rgba(46, 122, 80, 0.36);
+  background: rgba(46, 122, 80, 0.1);
+  color: #286e47;
+}
+
 .service-selector {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
 }
 
 .service-option-btn {

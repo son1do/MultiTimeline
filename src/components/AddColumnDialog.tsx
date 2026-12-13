@@ -6,8 +6,9 @@ import type {
 } from '../../shared/types';
 import {
   getAccountService,
+  getServiceViewPresets,
+  normalizeInstanceOrigin,
   SERVICE_META,
-  VIEW_PRESETS_BY_SERVICE,
 } from '../../shared/types';
 
 interface AddColumnDialogProps {
@@ -42,7 +43,10 @@ export function AddColumnDialog({
 
   const selectedAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const selectedService = getAccountService(selectedAccount);
-  const servicePresets = VIEW_PRESETS_BY_SERVICE[selectedService];
+  const servicePresets = getServiceViewPresets(
+    selectedService,
+    selectedAccount?.instanceUrl
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -59,7 +63,9 @@ export function AddColumnDialog({
         setReadOnly(targetAccount.defaultReadOnly);
       }
       setViewKind('home');
-      setCustomUrl(VIEW_PRESETS_BY_SERVICE[targetService].home.defaultUrl);
+      setCustomUrl(
+        getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
+      );
       setWidth(440);
       setCompactMode(true);
       if (!dialog.open) {
@@ -77,7 +83,9 @@ export function AddColumnDialog({
       setReadOnly(matched.defaultReadOnly);
       const nextService = getAccountService(matched);
       if (viewKind !== 'custom') {
-        setCustomUrl(VIEW_PRESETS_BY_SERVICE[nextService][viewKind].defaultUrl);
+        setCustomUrl(
+          getServiceViewPresets(nextService, matched.instanceUrl)[viewKind].defaultUrl
+        );
       }
     }
   };
@@ -186,11 +194,7 @@ export function AddColumnDialog({
                 className="text-input"
                 value={customUrl}
                 onChange={(e) => setCustomUrl(e.target.value)}
-                placeholder={
-                  selectedService === 'bluesky'
-                    ? 'https://bsky.app/profile/...'
-                    : 'https://x.com/i/lists/...'
-                }
+                placeholder={`${normalizeInstanceOrigin(selectedService, selectedAccount?.instanceUrl)}/...`}
                 required
               />
               <span className="field-hint">

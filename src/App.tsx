@@ -9,7 +9,7 @@ import type {
   UnreadCounts,
   WorkspaceState,
 } from '../shared/types';
-import { getAccountService, SERVICE_META } from '../shared/types';
+import { getAccountService, getServiceComposeUrl } from '../shared/types';
 import {
   createAccount,
   createColumn,
@@ -894,6 +894,7 @@ export function App() {
     name: string;
     handle: string;
     service: ServiceKind;
+    instanceUrl?: string;
     color: AccentColorId;
     defaultReadOnly: boolean;
     notificationsEnabled: boolean;
@@ -904,6 +905,7 @@ export function App() {
       name: payload.name,
       handle: payload.handle,
       service: payload.service,
+      instanceUrl: payload.instanceUrl,
       color: payload.color,
       defaultReadOnly: payload.defaultReadOnly,
       notificationsEnabled: payload.notificationsEnabled,
@@ -1241,10 +1243,15 @@ export function App() {
           partition: account.partition,
           accountName: account.name,
           service,
+          instanceUrl: account.instanceUrl,
         })
         .catch(() => {});
     } else {
-      window.open(SERVICE_META[service].composeUrl, '_blank', 'noopener,noreferrer');
+      window.open(
+        getServiceComposeUrl(service, account.instanceUrl),
+        '_blank',
+        'noopener,noreferrer'
+      );
     }
   };
 

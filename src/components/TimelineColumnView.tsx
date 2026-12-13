@@ -30,8 +30,9 @@ import type {
 import {
   ACCENT_COLORS,
   getAccountService,
+  getServiceViewPresets,
+  normalizeInstanceOrigin,
   SERVICE_META,
-  VIEW_PRESETS_BY_SERVICE,
 } from '../../shared/types';
 import type { ElectronWebViewElement } from '../types/webview';
 import {
@@ -86,10 +87,14 @@ const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }>
   { value: 600, label: '10分ごと' },
 ];
 
-function normalizeServiceUrl(raw: string, service: ServiceKind): string {
+function normalizeServiceUrl(
+  raw: string,
+  service: ServiceKind,
+  instanceUrl?: string
+): string {
   const trimmed = raw.trim();
-  const origin = SERVICE_META[service].origin;
-  const fallback = VIEW_PRESETS_BY_SERVICE[service].home.defaultUrl;
+  const origin = normalizeInstanceOrigin(service, instanceUrl);
+  const fallback = getServiceViewPresets(service, instanceUrl).home.defaultUrl;
   if (!trimmed) {
     return fallback;
   }
@@ -232,7 +237,7 @@ export function TimelineColumnView({
   const isElectronRuntime = Boolean(window.desktop);
   const accent = ACCENT_COLORS[account.color];
   const service = getAccountService(account);
-  const servicePresets = VIEW_PRESETS_BY_SERVICE[service];
+  const servicePresets = getServiceViewPresets(service, account.instanceUrl);
 
   const enqueueStyleSync = (
     webview: ElectronWebViewElement,
@@ -372,9 +377,16 @@ export function TimelineColumnView({
     const notifyReadIfOnInboxUrl = (rawUrl: string) => {
       try {
         const parsed = new URL(rawUrl);
-        if (parsed.pathname.startsWith('/notifications')) {
+        if (
+          parsed.pathname.startsWith('/notifications') ||
+          parsed.pathname.startsWith('/activity') ||
+          parsed.pathname.startsWith('/my/notifications')
+        ) {
           markReadRef.current(account.id, 'notifications');
-        } else if (parsed.pathname.startsWith('/messages')) {
+        } else if (
+          parsed.pathname.startsWith('/messages') ||
+          parsed.pathname.startsWith('/conversations')
+        ) {
           markReadRef.current(account.id, 'dm');
         }
       } catch {
@@ -540,7 +552,7 @@ export function TimelineColumnView({
   }, [column.autoRefreshSec, isElectronRuntime]);
 
   const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
-    const normalized = normalizeServiceUrl(targetUrl, service);
+    const normalized = normalizeServiceUrl(targetUrl, service, account.instanceUrl);
     onUpdateColumn(column.id, {
       url: normalized,
       ...(viewKind ? { viewKind, title: servicePresets[viewKind].label } : {}),
@@ -887,9 +899,7 @@ export function TimelineColumnView({
               className="text-input"
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}
-              placeholder={
-                service === 'bluesky' ? 'https://bsky.app/...' : 'https://x.com/...'
-              }
+              placeholder={`${normalizeInstanceOrigin(service, account.instanceUrl)}/...`}
               aria-label="カスタムURL"
             />
             <button type="submit" className="btn">

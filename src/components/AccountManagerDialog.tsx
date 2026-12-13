@@ -14,7 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import type { AccentColorId, AccountProfile, ServiceKind } from '../../shared/types';
-import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
+import {
+  ACCENT_COLORS,
+  getAccountService,
+  SERVICE_META,
+  SERVICE_ORDER,
+} from '../../shared/types';
 
 interface AccountManagerDialogProps {
   open: boolean;
@@ -25,6 +30,7 @@ interface AccountManagerDialogProps {
     name: string;
     handle: string;
     service: ServiceKind;
+    instanceUrl?: string;
     color: AccentColorId;
     defaultReadOnly: boolean;
     notificationsEnabled: boolean;
@@ -66,6 +72,7 @@ export function AccountManagerDialog({
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [service, setService] = useState<ServiceKind>('x');
+  const [instanceUrl, setInstanceUrl] = useState('');
   const [color, setColor] = useState<AccentColorId>('sage');
   const [defaultReadOnly, setDefaultReadOnly] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -90,6 +97,7 @@ export function AccountManagerDialog({
       setName('');
       setHandle('');
       setService('x');
+      setInstanceUrl('');
       setDefaultReadOnly(false);
       setNotificationsEnabled(true);
       setDmNotificationsEnabled(true);
@@ -123,6 +131,9 @@ export function AccountManagerDialog({
       name: name.trim(),
       handle: handle.trim().replace(/^@/, ''),
       service,
+      instanceUrl: SERVICE_META[service].supportsCustomInstance
+        ? instanceUrl.trim() || SERVICE_META[service].origin
+        : undefined,
       color,
       defaultReadOnly,
       notificationsEnabled,
@@ -131,6 +142,7 @@ export function AccountManagerDialog({
     });
     setName('');
     setHandle('');
+    setInstanceUrl('');
   };
 
   const handleClearSession = async (account: AccountProfile) => {
@@ -458,7 +470,7 @@ export function AccountManagerDialog({
           <div className="field-group">
             <span className="field-label">サービス</span>
             <div className="service-selector" role="radiogroup" aria-label="サービス選択">
-              {(['x', 'bluesky'] as ServiceKind[]).map((svc) => (
+              {SERVICE_ORDER.map((svc) => (
                 <button
                   key={svc}
                   type="button"
@@ -466,13 +478,39 @@ export function AccountManagerDialog({
                   aria-checked={service === svc}
                   className="service-option-btn"
                   data-selected={service === svc}
-                  onClick={() => setService(svc)}
+                  onClick={() => {
+                    setService(svc);
+                    setInstanceUrl(
+                      SERVICE_META[svc].supportsCustomInstance
+                        ? SERVICE_META[svc].origin
+                        : ''
+                    );
+                  }}
                 >
                   {SERVICE_META[svc].label}
                 </button>
               ))}
             </div>
           </div>
+
+          {SERVICE_META[service].supportsCustomInstance && (
+            <div className="field-group">
+              <label className="field-label" htmlFor="acct-instance">
+                サーバー URL（インスタンス）
+              </label>
+              <input
+                id="acct-instance"
+                type="text"
+                className="text-input"
+                value={instanceUrl}
+                onChange={(e) => setInstanceUrl(e.target.value)}
+                placeholder={SERVICE_META[service].origin}
+              />
+              <span className="field-hint">
+                利用している {SERVICE_META[service].label} サーバーの URL（例: {SERVICE_META[service].origin}）
+              </span>
+            </div>
+          )}
 
           <div className="field-group">
             <label className="field-label" htmlFor="acct-name">
