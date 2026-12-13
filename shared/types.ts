@@ -91,6 +91,7 @@ export interface DesktopBridge {
   setAutoStart: (enabled: boolean) => Promise<boolean>;
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
+  onMinimizeToTrayChanged: (listener: (enabled: boolean) => void) => () => void;
   getPlatform: () => string;
 }
 

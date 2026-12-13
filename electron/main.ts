@@ -105,6 +105,12 @@ function refreshTrayMenu(): void {
         checked: minimizeToTrayEnabled,
         click: (menuItem) => {
           minimizeToTrayEnabled = menuItem.checked;
+          if (primaryWindow && !primaryWindow.isDestroyed()) {
+            primaryWindow.webContents.send(
+              'tray:minimizeToTrayChanged',
+              minimizeToTrayEnabled
+            );
+          }
         },
       },
       { type: 'separator' },
@@ -525,6 +531,25 @@ ipcMain.handle(
       return { action: 'deny' };
     });
 
+    const closeAfterPostIfHome = (_navEvent: Electron.Event, nextUrl: string) => {
+      try {
+        const parsed = new URL(nextUrl);
+        if (
+          (parsed.hostname === 'x.com' || parsed.hostname === 'twitter.com') &&
+          parsed.pathname === '/home'
+        ) {
+          if (!composeWindow.isDestroyed()) {
+            composeWindow.close();
+          }
+        }
+      } catch {
+        // Ignore invalid URLs
+      }
+    };
+
+    composeWindow.webContents.on('did-navigate-in-page', closeAfterPostIfHome);
+    composeWindow.webContents.on('did-navigate', closeAfterPostIfHome);
+
     await composeWindow.loadURL('https://x.com/compose/post');
   }
 );
@@ -584,6 +609,13 @@ ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
     Array.isArray(parsed.accounts) &&
     Array.isArray(parsed.columns)
   ) {
+    const currentPath = getWorkspacePath();
+    const backupPath = path.join(app.getPath('userData'), 'workspace.backup.json');
+    try {
+      await fs.copyFile(currentPath, backupPath);
+    } catch {
+      // Ignore if current workspace file does not exist yet
+    }
     return parsed;
   }
   throw new Error('無効なワークスペースJSON形式です');

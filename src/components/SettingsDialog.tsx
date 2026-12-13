@@ -26,6 +26,7 @@ export function SettingsDialog({
   const [keywordsText, setKeywordsText] = useState('');
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoaded, setAutoStartLoaded] = useState(false);
+  const [confirmingImport, setConfirmingImport] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +36,7 @@ export function SettingsDialog({
     }
     if (open) {
       setKeywordsText(mutedKeywords.join('\n'));
+      setConfirmingImport(false);
       setStatusMessage(null);
       if (window.desktop) {
         void window.desktop
@@ -99,10 +101,13 @@ export function SettingsDialog({
   };
 
   const handleImport = async () => {
+    setConfirmingImport(false);
     try {
       const ok = await onImportWorkspace();
       if (ok) {
-        setStatusMessage('設定をインポートしました');
+        setStatusMessage(
+          '設定をインポートしました（旧設定は workspace.backup.json へ退避済み）'
+        );
       }
     } catch {
       setStatusMessage('インポートに失敗しました（JSON 形式を確認してください）');
@@ -192,11 +197,39 @@ export function SettingsDialog({
               <Download size={13} strokeWidth={1.75} />
               <span>設定をエクスポート</span>
             </button>
-            <button type="button" className="btn" onClick={() => void handleImport()}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setConfirmingImport(true)}
+            >
               <Upload size={13} strokeWidth={1.75} />
               <span>設定をインポート</span>
             </button>
           </div>
+
+          {confirmingImport && (
+            <div className="settings-confirm-bar">
+              <span className="field-hint">
+                現在の設定を上書きします（直前の設定は workspace.backup.json に自動退避されます）。
+              </span>
+              <div className="settings-backup-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void handleImport()}
+                >
+                  ファイルを選択して上書き
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setConfirmingImport(false)}
+                >
+                  キャンセル
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {statusMessage && <div className="settings-status">{statusMessage}</div>}

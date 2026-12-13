@@ -147,9 +147,13 @@ export function App() {
     const unsubscribeResume = window.desktop?.onSystemResume(() => {
       setSafeReloadSignal((n) => n + 1);
     });
+    const unsubscribeTray = window.desktop?.onMinimizeToTrayChanged((enabled) => {
+      setWorkspace((prev) => (prev ? { ...prev, minimizeToTray: enabled } : prev));
+    });
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
       unsubscribeResume?.();
+      unsubscribeTray?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }

@@ -41,6 +41,15 @@ const desktopBridge: DesktopBridge = {
       ipcRenderer.removeListener('system:resume', wrapped);
     };
   },
+  onMinimizeToTrayChanged: (listener: (enabled: boolean) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, enabled: boolean) => {
+      listener(Boolean(enabled));
+    };
+    ipcRenderer.on('tray:minimizeToTrayChanged', wrapped);
+    return () => {
+      ipcRenderer.removeListener('tray:minimizeToTrayChanged', wrapped);
+    };
+  },
   getPlatform: () => process.platform,
 };
 
