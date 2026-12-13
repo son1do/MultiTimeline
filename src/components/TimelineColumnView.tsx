@@ -39,6 +39,7 @@ import {
 import type { ElectronWebViewElement } from '../types/webview';
 import {
   buildCleanFilterScript,
+  buildDetectPagePolarityScript,
   buildReadOnlyKeyGuardScript,
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   getCompactModeCss,
@@ -322,13 +323,26 @@ export function TimelineColumnView({
 
       try {
         const wantSurface = unifyBackgroundThemeRef.current;
-        const nextSig = wantSurface ? `${service}:${resolvedThemeRef.current}` : null;
+        let polarityMatches = false;
+        if (wantSurface) {
+          const detected = await webview.executeJavaScript(
+            buildDetectPagePolarityScript(service)
+          );
+          const appIsDark =
+            resolvedThemeRef.current === 'dark' || resolvedThemeRef.current === 'slate';
+          polarityMatches =
+            detected === 'dark' ? appIsDark : detected === 'light' ? !appIsDark : false;
+        }
+        const shouldApplySurface = wantSurface && polarityMatches;
+        const nextSig = shouldApplySurface
+          ? `${service}:${resolvedThemeRef.current}`
+          : null;
         if (appliedSurfaceSigRef.current !== nextSig) {
           if (surfaceCssKeyRef.current) {
             await webview.removeInsertedCSS(surfaceCssKeyRef.current);
             surfaceCssKeyRef.current = null;
           }
-          if (wantSurface) {
+          if (shouldApplySurface) {
             surfaceCssKeyRef.current = await webview.insertCSS(
               getUnifiedSurfaceCss(service, resolvedThemeRef.current)
             );
@@ -434,6 +448,7 @@ export function TimelineColumnView({
     const handleStopLoading = () => {
       setIsLoading(false);
       if (isDomReadyRef.current) {
+        void enqueueStyleSync(webview, compactModeRef.current, readOnlyRef.current);
         scheduleReveal(60);
       }
       void pollUnreadCounts();
@@ -554,6 +569,12 @@ export function TimelineColumnView({
       return;
     }
     void enqueueStyleSync(webview, column.compactMode, column.readOnly);
+    const recheckTimer = window.setTimeout(() => {
+      void enqueueStyleSync(webview, compactModeRef.current, readOnlyRef.current);
+    }, 350);
+    return () => {
+      window.clearTimeout(recheckTimer);
+    };
   }, [
     column.compactMode,
     column.readOnly,

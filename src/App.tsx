@@ -167,7 +167,9 @@ export function App() {
       document.documentElement.dataset.theme = resolved;
       setResolvedTheme(resolved);
       if (window.desktop) {
-        void window.desktop.setWindowThemeOverlay(resolved).catch(() => {});
+        void window.desktop
+          .setWindowThemeOverlay(resolved, workspace.theme)
+          .catch(() => {});
       }
     };
 

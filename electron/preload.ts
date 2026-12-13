@@ -6,6 +6,7 @@ import type {
   OpenUrlInAccountPayload,
   ResolvedTheme,
   ServiceKind,
+  ThemeMode,
   WorkspaceState,
 } from '../shared/types';
 
@@ -30,8 +31,8 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>
     ipcRenderer.invoke('tray:setUnreadBadge', hasUnread, count),
-  setWindowThemeOverlay: (resolvedTheme: ResolvedTheme) =>
-    ipcRenderer.invoke('window:setThemeOverlay', resolvedTheme),
+  setWindowThemeOverlay: (resolvedTheme: ResolvedTheme, themeMode?: ThemeMode) =>
+    ipcRenderer.invoke('window:setThemeOverlay', resolvedTheme, themeMode),
   getAutoStart: () => ipcRenderer.invoke('startup:get'),
   setAutoStart: (enabled: boolean) => ipcRenderer.invoke('startup:set', enabled),
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => {

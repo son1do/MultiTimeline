@@ -159,6 +159,10 @@ export function getUnifiedSurfaceCss(
           background-color: ${bg} !important;
         }
 
+        [style*="background-color: rgba(255, 255, 255"] {
+          background-color: ${bgGlass} !important;
+        }
+
         [style*="border-color: rgb(212, 219, 226)"],
         [style*="border-bottom-color: rgb(212, 219, 226)"] {
           border-color: ${border} !important;
@@ -168,6 +172,75 @@ export function getUnifiedSurfaceCss(
   }
 
   return baseCss;
+}
+
+export function buildDetectPagePolarityScript(service: ServiceKind): string {
+  const serviceLiteral = JSON.stringify(service);
+  return `
+    (() => {
+      try {
+        const service = ${serviceLiteral};
+        const parseRgbLuminance = (value) => {
+          if (!value || typeof value !== 'string') return null;
+          const m = value.match(/rgba?\\((\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\)/i);
+          if (!m) return null;
+          const alpha = m[4] !== undefined ? Number(m[4]) : 1;
+          if (!Number.isFinite(alpha) || alpha < 0.2) return null;
+          const r = Number(m[1]);
+          const g = Number(m[2]);
+          const b = Number(m[3]);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+
+        const docEl = document.documentElement;
+        const body = document.body;
+
+        if (service === 'x' && body) {
+          const inlineBgLum = parseRgbLuminance(body.style && body.style.backgroundColor);
+          if (inlineBgLum !== null) {
+            return inlineBgLum < 128 ? 'dark' : 'light';
+          }
+        }
+
+        if (service === 'bluesky' && docEl) {
+          if (docEl.classList.contains('theme--dark') || docEl.classList.contains('theme--dim')) {
+            return 'dark';
+          }
+          if (docEl.classList.contains('theme--light')) {
+            return 'light';
+          }
+        }
+
+        const scheme = (docEl && docEl.style && docEl.style.colorScheme) || '';
+        if (/dark/i.test(scheme) && !/light/i.test(scheme)) {
+          return 'dark';
+        }
+        if (/light/i.test(scheme) && !/dark/i.test(scheme)) {
+          return 'light';
+        }
+
+        const sampleSelectors =
+          service === 'x'
+            ? ['[data-testid="tweetText"]', 'article span', 'main h2', 'body']
+            : service === 'bluesky'
+              ? ['main [data-testid="postText"]', 'main span', 'body']
+              : ['main p', 'article', 'main', 'body'];
+
+        for (const sel of sampleSelectors) {
+          const el = document.querySelector(sel);
+          if (!el) continue;
+          const textLum = parseRgbLuminance(window.getComputedStyle(el).color);
+          if (textLum === null) continue;
+          if (textLum >= 165) return 'dark';
+          if (textLum <= 95) return 'light';
+        }
+
+        return 'unknown';
+      } catch {
+        return 'unknown';
+      }
+    })();
+  `;
 }
 
 export const COMPACT_MODE_CSS = `

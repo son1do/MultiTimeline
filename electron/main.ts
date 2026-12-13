@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   Notification,
   powerMonitor,
   screen,
@@ -22,6 +23,7 @@ import type {
   DesktopNotificationPayload,
   ResolvedTheme,
   ServiceKind,
+  ThemeMode,
   WorkspaceState,
 } from '../shared/types';
 import {
@@ -431,6 +433,42 @@ function getTitleBarOverlayOptions(resolvedTheme: ResolvedTheme) {
     default:
       return { color: '#121417', symbolColor: '#98a1b0', height: 41 };
   }
+}
+
+async function syncNativeThemeAndXCookies(
+  resolvedTheme: ResolvedTheme,
+  themeMode?: ThemeMode
+): Promise<void> {
+  const isDark = resolvedTheme === 'dark' || resolvedTheme === 'slate';
+  nativeTheme.themeSource =
+    themeMode === 'system' ? 'system' : isDark ? 'dark' : 'light';
+
+  const nightModeValue = isDark ? '2' : '0';
+  const expirationDate = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365;
+  const xAccounts = cachedAccounts.filter((acc) => getAccountService(acc) === 'x');
+  await Promise.all(
+    xAccounts.map(async (acc) => {
+      try {
+        const targetSession = session.fromPartition(acc.partition);
+        await Promise.all(
+          ['https://x.com', 'https://twitter.com'].map((url) =>
+            targetSession.cookies
+              .set({
+                url,
+                name: 'night_mode',
+                value: nightModeValue,
+                path: '/',
+                secure: true,
+                expirationDate,
+              })
+              .catch(() => {})
+          )
+        );
+      } catch {
+        // Ignore cookie sync errors for individual partitions
+      }
+    })
+  );
 }
 
 async function createMainWindow(): Promise<BrowserWindow> {
@@ -989,7 +1027,12 @@ ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
 
 ipcMain.handle(
   'window:setThemeOverlay',
-  async (_event, resolvedTheme: ResolvedTheme): Promise<void> => {
+  async (
+    _event,
+    resolvedTheme: ResolvedTheme,
+    themeMode?: ThemeMode
+  ): Promise<void> => {
+    await syncNativeThemeAndXCookies(resolvedTheme, themeMode);
     if (
       process.platform !== 'win32' ||
       !primaryWindow ||

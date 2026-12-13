@@ -181,7 +181,10 @@ export interface DesktopBridge {
   }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
-  setWindowThemeOverlay: (resolvedTheme: ResolvedTheme) => Promise<void>;
+  setWindowThemeOverlay: (
+    resolvedTheme: ResolvedTheme,
+    themeMode?: ThemeMode
+  ) => Promise<void>;
   getAutoStart: () => Promise<boolean>;
   setAutoStart: (enabled: boolean) => Promise<boolean>;
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
