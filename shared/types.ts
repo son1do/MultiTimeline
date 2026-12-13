@@ -307,7 +307,7 @@ export function getServiceComposeUrl(
     case 'bluesky':
       return encoded
         ? `https://bsky.app/intent/compose?text=${encoded}`
-        : 'https://bsky.app/intent/compose';
+        : 'https://bsky.app/intent/compose?text=';
     case 'threads':
       return encoded
         ? `https://www.threads.com/intent/post?text=${encoded}`

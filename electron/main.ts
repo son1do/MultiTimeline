@@ -842,14 +842,6 @@ ipcMain.handle(
           if (!composeWindow.isDestroyed()) {
             composeWindow.close();
           }
-        } else if (
-          service === 'bluesky' &&
-          parsed.hostname === 'bsky.app' &&
-          parsed.pathname === '/'
-        ) {
-          if (!composeWindow.isDestroyed()) {
-            composeWindow.close();
-          }
         }
       } catch {
         // Ignore invalid URLs
@@ -858,6 +850,52 @@ ipcMain.handle(
 
     composeWindow.webContents.on('did-navigate-in-page', closeAfterPostIfHome);
     composeWindow.webContents.on('did-navigate', closeAfterPostIfHome);
+
+    if (service === 'bluesky') {
+      composeWindow.webContents.on('did-finish-load', () => {
+        if (composeWindow.isDestroyed()) {
+          return;
+        }
+        void composeWindow.webContents
+          .executeJavaScript(`
+            (() => {
+              if (window.__mtBskyComposeWatcher) return;
+              window.__mtBskyComposeWatcher = true;
+              let composerSeen = false;
+              let autoClickTried = false;
+
+              const findComposer = () =>
+                document.querySelector('[data-testid="composerPublishBtn"], [data-testid="richtext-input"]');
+
+              const tryOpenComposer = () => {
+                if (autoClickTried || findComposer()) return;
+                const trigger = document.querySelector(
+                  '[data-testid="composeFAB"], [data-testid="leftNavComposeBtn"], button[aria-label="New post"], button[aria-label="新しい投稿"]'
+                );
+                if (trigger && typeof trigger.click === 'function') {
+                  autoClickTried = true;
+                  trigger.click();
+                }
+              };
+
+              window.setTimeout(tryOpenComposer, 1200);
+
+              const poll = window.setInterval(() => {
+                const openNow = Boolean(findComposer());
+                if (openNow) {
+                  composerSeen = true;
+                  return;
+                }
+                if (composerSeen) {
+                  window.clearInterval(poll);
+                  window.close();
+                }
+              }, 500);
+            })();
+          `)
+          .catch(() => {});
+      });
+    }
 
     await composeWindow.loadURL(composeUrl);
   }
