@@ -75,20 +75,31 @@ export function createPreset(
 }
 
 export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
+  const accounts = Array.isArray(state.accounts) ? state.accounts : [];
+  const validAccountIds = new Set(accounts.map((account) => account.id));
+
+  const filterColumns = (cols: unknown): TimelineColumn[] =>
+    Array.isArray(cols)
+      ? (cols as TimelineColumn[]).filter((col) => validAccountIds.has(col.accountId))
+      : [];
+
+  const filterHiddenIds = (ids: unknown): string[] =>
+    Array.isArray(ids)
+      ? (ids as string[]).filter((id) => validAccountIds.has(id))
+      : [];
+
   const presets =
     Array.isArray(state.presets) && state.presets.length > 0
       ? state.presets.map((preset) => ({
           ...preset,
-          columns: Array.isArray(preset.columns) ? preset.columns : [],
-          hiddenAccountIds: Array.isArray(preset.hiddenAccountIds)
-            ? preset.hiddenAccountIds
-            : [],
+          columns: filterColumns(preset.columns),
+          hiddenAccountIds: filterHiddenIds(preset.hiddenAccountIds),
         }))
       : [
           {
             id: 'preset_default',
             name: 'デフォルト',
-            columns: Array.isArray(state.columns) ? state.columns : [],
+            columns: filterColumns(state.columns),
             hiddenAccountIds: [],
           },
         ];
@@ -98,6 +109,7 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
 
   return {
     ...state,
+    accounts,
     presets,
     activePresetId: activePreset.id,
     columns: activePreset.columns,

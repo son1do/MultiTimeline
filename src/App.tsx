@@ -1145,6 +1145,8 @@ export function App() {
       return false;
     }
     const normalized = normalizeWorkspaceState(imported);
+    prevUnreadByAccountRef.current = {};
+    lastNotifiedAtRef.current = {};
     resetColumnUnreadTracking();
     setActiveColumnId(null);
     setWorkspace(normalized);

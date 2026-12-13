@@ -199,23 +199,30 @@ export function buildCleanFilterScript(enabled: boolean, keywords: string[]): st
   const normalizedKeywords = keywords
     .map((k) => k.trim().toLowerCase())
     .filter((k) => k.length > 0);
+  const sig = `${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}`;
 
   return `
 (() => {
   window.__mtCleanFilterConfig = {
     enabled: ${enabled ? 'true' : 'false'},
     keywords: ${JSON.stringify(normalizedKeywords)},
+    sig: ${JSON.stringify(sig)},
   };
 
   const applyFilter = () => {
     const cfg = window.__mtCleanFilterConfig;
     const cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
     for (const cell of cells) {
+      if (cell.getAttribute('data-mt-filter-sig') === cfg.sig) {
+        continue;
+      }
+
       if (!cfg.enabled) {
         if (cell.getAttribute('data-mt-hidden') === '1') {
           cell.style.display = '';
           cell.removeAttribute('data-mt-hidden');
         }
+        cell.setAttribute('data-mt-filter-sig', cfg.sig);
         continue;
       }
 
@@ -252,18 +259,18 @@ export function buildCleanFilterScript(enabled: boolean, keywords: string[]): st
         cell.style.display = '';
         cell.removeAttribute('data-mt-hidden');
       }
+      cell.setAttribute('data-mt-filter-sig', cfg.sig);
     }
   };
 
   if (!window.__mtCleanFilterObserver) {
-    let scheduled = false;
+    let timer = null;
     const scheduleApply = () => {
-      if (scheduled) return;
-      scheduled = true;
-      window.requestAnimationFrame(() => {
-        scheduled = false;
+      if (timer !== null) return;
+      timer = window.setTimeout(() => {
+        timer = null;
         applyFilter();
-      });
+      }, 200);
     };
     const observer = new MutationObserver(scheduleApply);
     observer.observe(document.body, { childList: true, subtree: true });
