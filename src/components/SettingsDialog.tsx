@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
-import type { NotificationPreferences } from '../../shared/types';
+import type { NotificationPreferences, ThemeMode } from '../../shared/types';
+import { THEME_META } from '../../shared/types';
+
+const THEME_OPTIONS: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
 
 interface SettingsDialogProps {
   open: boolean;
+  theme: ThemeMode;
   minimizeToTray: boolean;
   unifyBackgroundTheme: boolean;
   mutedKeywords: string[];
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
+  onSelectTheme: (theme: ThemeMode) => void;
   onToggleMinimizeToTray: () => void;
   onToggleUnifyBackgroundTheme: () => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
@@ -19,11 +24,13 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({
   open,
+  theme,
   minimizeToTray,
   unifyBackgroundTheme,
   mutedKeywords,
   notificationPreferences,
   onClose,
+  onSelectTheme,
   onToggleMinimizeToTray,
   onToggleUnifyBackgroundTheme,
   onUpdateMutedKeywords,
@@ -189,6 +196,43 @@ export function SettingsDialog({
             />
             <span>X・Bluesky 等のタイムライン背景色と境界線をアプリと統一する</span>
           </label>
+        </div>
+
+        <hr className="section-divider" />
+
+        <div className="field-group">
+          <span className="field-label">テーマパレット</span>
+          <div className="theme-picker-grid" role="radiogroup" aria-label="テーマパレット">
+            {THEME_OPTIONS.map((mode) => {
+              const meta = THEME_META[mode];
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === mode}
+                  className="theme-swatch-card"
+                  data-selected={theme === mode}
+                  onClick={() => onSelectTheme(mode)}
+                >
+                  <span
+                    className="theme-swatch-preview"
+                    style={{ borderColor: meta.previewBorder }}
+                  >
+                    <span
+                      className="theme-swatch-half"
+                      style={{ backgroundColor: meta.previewBg }}
+                    />
+                    <span
+                      className="theme-swatch-half"
+                      style={{ backgroundColor: meta.previewSurface }}
+                    />
+                  </span>
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <hr className="section-divider" />

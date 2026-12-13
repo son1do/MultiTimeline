@@ -21,7 +21,12 @@ import type {
   UnreadCounts,
   WorkspacePreset,
 } from '../../shared/types';
-import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
+import {
+  ACCENT_COLORS,
+  getAccountService,
+  SERVICE_META,
+  THEME_META,
+} from '../../shared/types';
 
 interface TopBarProps {
   presets: WorkspacePreset[];
@@ -363,21 +368,15 @@ export function TopBar({
           type="button"
           className="icon-btn"
           onClick={onToggleTheme}
-          title={
-            theme === 'dark'
-              ? 'テーマ: ダーク（クリックでライトへ）'
-              : theme === 'light'
-                ? 'テーマ: ライト（クリックで OS 連動へ）'
-                : 'テーマ: OS 連動（クリックでダークへ）'
-          }
+          title={`テーマ: ${THEME_META[theme].label}（クリックで切替）`}
           aria-label="テーマ切替"
         >
-          {theme === 'dark' ? (
-            <Moon size={15} strokeWidth={1.75} />
-          ) : theme === 'light' ? (
-            <Sun size={15} strokeWidth={1.75} />
-          ) : (
+          {theme === 'system' ? (
             <Monitor size={15} strokeWidth={1.75} />
+          ) : THEME_META[theme].isDark ? (
+            <Moon size={15} strokeWidth={1.75} />
+          ) : (
+            <Sun size={15} strokeWidth={1.75} />
           )}
         </button>
       </div>

@@ -7,7 +7,9 @@ import type {
   NotificationCategory,
   NotificationFeedItem,
   NotificationPreferences,
+  ResolvedTheme,
   ServiceKind,
+  ThemeMode,
   TimelineColumn,
   UnreadCounts,
   WorkspaceState,
@@ -84,7 +86,7 @@ export function App() {
   const [crossSearchOpen, setCrossSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>('dark');
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [reloadSignal, setReloadSignal] = useState(0);
   const [safeReloadSignal, setSafeReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
@@ -141,7 +143,7 @@ export function App() {
     }
     const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
     const applyResolvedTheme = () => {
-      const resolved: 'dark' | 'light' =
+      const resolved: ResolvedTheme =
         workspace.theme === 'system'
           ? mediaQuery.matches
             ? 'light'
@@ -1505,17 +1507,18 @@ export function App() {
     });
   };
 
+  const handleSelectTheme = (nextTheme: ThemeMode) => {
+    setWorkspace((prev) => (prev ? { ...prev, theme: nextTheme } : prev));
+  };
+
   const handleToggleTheme = () => {
+    const order: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
       }
-      const nextTheme =
-        prev.theme === 'dark'
-          ? 'light'
-          : prev.theme === 'light'
-            ? 'system'
-            : 'dark';
+      const idx = order.indexOf(prev.theme);
+      const nextTheme = order[(idx + 1) % order.length];
       return { ...prev, theme: nextTheme };
     });
   };
@@ -1712,11 +1715,13 @@ export function App() {
 
       <SettingsDialog
         open={settingsOpen}
+        theme={workspace.theme}
         minimizeToTray={Boolean(workspace.minimizeToTray)}
         unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
         mutedKeywords={workspace.mutedKeywords ?? []}
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
+        onSelectTheme={handleSelectTheme}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}

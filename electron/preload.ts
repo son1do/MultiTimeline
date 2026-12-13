@@ -4,6 +4,7 @@ import type {
   DesktopBridge,
   DesktopNotificationPayload,
   OpenUrlInAccountPayload,
+  ResolvedTheme,
   ServiceKind,
   WorkspaceState,
 } from '../shared/types';
@@ -29,7 +30,7 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>
     ipcRenderer.invoke('tray:setUnreadBadge', hasUnread, count),
-  setWindowThemeOverlay: (resolvedTheme: 'dark' | 'light') =>
+  setWindowThemeOverlay: (resolvedTheme: ResolvedTheme) =>
     ipcRenderer.invoke('window:setThemeOverlay', resolvedTheme),
   getAutoStart: () => ipcRenderer.invoke('startup:get'),
   setAutoStart: (enabled: boolean) => ipcRenderer.invoke('startup:set', enabled),

@@ -20,6 +20,7 @@ import type {
   AccountProfile,
   AppShortcutAction,
   DesktopNotificationPayload,
+  ResolvedTheme,
   ServiceKind,
   WorkspaceState,
 } from '../shared/types';
@@ -419,18 +420,17 @@ function isSafeExternalUrl(rawUrl: string): boolean {
   }
 }
 
-function getTitleBarOverlayOptions(resolvedTheme: 'dark' | 'light') {
-  return resolvedTheme === 'light'
-    ? {
-        color: '#f6f6f3',
-        symbolColor: '#525866',
-        height: 41,
-      }
-    : {
-        color: '#121417',
-        symbolColor: '#98a1b0',
-        height: 41,
-      };
+function getTitleBarOverlayOptions(resolvedTheme: ResolvedTheme) {
+  switch (resolvedTheme) {
+    case 'slate':
+      return { color: '#131a24', symbolColor: '#93a4bc', height: 41 };
+    case 'light':
+      return { color: '#f6f6f3', symbolColor: '#525866', height: 41 };
+    case 'paper':
+      return { color: '#f3efe6', symbolColor: '#5e574c', height: 41 };
+    default:
+      return { color: '#121417', symbolColor: '#98a1b0', height: 41 };
+  }
 }
 
 async function createMainWindow(): Promise<BrowserWindow> {
@@ -989,7 +989,7 @@ ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
 
 ipcMain.handle(
   'window:setThemeOverlay',
-  async (_event, resolvedTheme: 'dark' | 'light'): Promise<void> => {
+  async (_event, resolvedTheme: ResolvedTheme): Promise<void> => {
     if (
       process.platform !== 'win32' ||
       !primaryWindow ||

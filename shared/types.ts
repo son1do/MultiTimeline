@@ -13,7 +13,50 @@ export type ColumnViewKind =
 
 export type AutoRefreshInterval = 0 | 60 | 180 | 300 | 600;
 
-export type ThemeMode = 'dark' | 'light' | 'system';
+export type ResolvedTheme = 'dark' | 'slate' | 'light' | 'paper';
+
+export type ThemeMode = ResolvedTheme | 'system';
+
+export const THEME_META: Record<
+  ThemeMode,
+  { label: string; isDark: boolean; previewBg: string; previewSurface: string; previewBorder: string }
+> = {
+  dark: {
+    label: 'Obsidian',
+    isDark: true,
+    previewBg: '#101215',
+    previewSurface: '#121417',
+    previewBorder: '#2c313b',
+  },
+  slate: {
+    label: 'Midnight Slate',
+    isDark: true,
+    previewBg: '#111720',
+    previewSurface: '#131a24',
+    previewBorder: '#2a394e',
+  },
+  light: {
+    label: 'Crisp Light',
+    isDark: false,
+    previewBg: '#ffffff',
+    previewSurface: '#f6f6f3',
+    previewBorder: '#d2d2ca',
+  },
+  paper: {
+    label: 'Warm Paper',
+    isDark: false,
+    previewBg: '#faf7f0',
+    previewSurface: '#f3efe6',
+    previewBorder: '#d8d1c3',
+  },
+  system: {
+    label: 'OS 連動',
+    isDark: true,
+    previewBg: '#101215',
+    previewSurface: '#f6f6f3',
+    previewBorder: '#8692a6',
+  },
+};
 
 export interface AccountProfile {
   id: string;
@@ -137,7 +180,7 @@ export interface DesktopBridge {
   }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
-  setWindowThemeOverlay: (resolvedTheme: 'dark' | 'light') => Promise<void>;
+  setWindowThemeOverlay: (resolvedTheme: ResolvedTheme) => Promise<void>;
   getAutoStart: () => Promise<boolean>;
   setAutoStart: (enabled: boolean) => Promise<boolean>;
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;

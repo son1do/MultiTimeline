@@ -1,15 +1,56 @@
-import type { ServiceKind } from '../../shared/types';
+import type { ResolvedTheme, ServiceKind } from '../../shared/types';
+
+const SURFACE_PALETTES: Record<
+  ResolvedTheme,
+  {
+    isDark: boolean;
+    bg: string;
+    bgGlass: string;
+    border: string;
+    scrollTrack: string;
+    scrollThumb: string;
+  }
+> = {
+  dark: {
+    isDark: true,
+    bg: '#101215',
+    bgGlass: 'rgba(16, 18, 21, 0.92)',
+    border: '#22262e',
+    scrollTrack: '#101215',
+    scrollThumb: '#2c313b',
+  },
+  slate: {
+    isDark: true,
+    bg: '#111720',
+    bgGlass: 'rgba(17, 23, 32, 0.92)',
+    border: '#232f40',
+    scrollTrack: '#111720',
+    scrollThumb: '#2d3b50',
+  },
+  light: {
+    isDark: false,
+    bg: '#ffffff',
+    bgGlass: 'rgba(255, 255, 255, 0.94)',
+    border: '#e2e2dc',
+    scrollTrack: '#f6f6f3',
+    scrollThumb: '#c8c8c0',
+  },
+  paper: {
+    isDark: false,
+    bg: '#faf7f0',
+    bgGlass: 'rgba(250, 247, 240, 0.94)',
+    border: '#ddd6c8',
+    scrollTrack: '#f3efe6',
+    scrollThumb: '#cbc3b4',
+  },
+};
 
 export function getUnifiedSurfaceCss(
   service: ServiceKind,
-  resolvedTheme: 'dark' | 'light'
+  resolvedTheme: ResolvedTheme
 ): string {
-  const isDark = resolvedTheme === 'dark';
-  const bg = isDark ? '#101215' : '#ffffff';
-  const bgGlass = isDark ? 'rgba(16, 18, 21, 0.92)' : 'rgba(255, 255, 255, 0.94)';
-  const border = isDark ? '#22262e' : '#e2e2dc';
-  const scrollTrack = isDark ? '#101215' : '#f6f6f3';
-  const scrollThumb = isDark ? '#2c313b' : '#c8c8c0';
+  const { isDark, bg, bgGlass, border, scrollTrack, scrollThumb } =
+    SURFACE_PALETTES[resolvedTheme];
 
   const baseCss = `
     html,
@@ -33,7 +74,7 @@ export function getUnifiedSurfaceCss(
   `;
 
   if (service === 'x') {
-    const darkOverrides = isDark
+    const overrides = isDark
       ? `
         html,
         body,
@@ -61,8 +102,16 @@ export function getUnifiedSurfaceCss(
         html,
         body,
         #react-root,
-        [data-testid="primaryColumn"] {
+        #react-root > div,
+        main[role="main"],
+        [data-testid="primaryColumn"],
+        [data-testid="primaryColumn"] > div,
+        [style*="background-color: rgb(255, 255, 255)"] {
           background-color: ${bg} !important;
+        }
+
+        [style*="background-color: rgba(255, 255, 255"] {
+          background-color: ${bgGlass} !important;
         }
 
         [data-testid="primaryColumn"],
@@ -70,11 +119,11 @@ export function getUnifiedSurfaceCss(
           border-color: ${border} !important;
         }
       `;
-    return `${baseCss}\n${darkOverrides}`;
+    return `${baseCss}\n${overrides}`;
   }
 
   if (service === 'bluesky') {
-    const darkOverrides = isDark
+    const overrides = isDark
       ? `
         html,
         body,
@@ -104,11 +153,18 @@ export function getUnifiedSurfaceCss(
         html,
         body,
         #root,
-        main[role="main"] {
+        #root > div,
+        main[role="main"],
+        [style*="background-color: rgb(255, 255, 255)"] {
           background-color: ${bg} !important;
         }
+
+        [style*="border-color: rgb(212, 219, 226)"],
+        [style*="border-bottom-color: rgb(212, 219, 226)"] {
+          border-color: ${border} !important;
+        }
       `;
-    return `${baseCss}\n${darkOverrides}`;
+    return `${baseCss}\n${overrides}`;
   }
 
   return baseCss;

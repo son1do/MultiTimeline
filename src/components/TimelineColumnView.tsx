@@ -24,6 +24,7 @@ import type {
   AutoRefreshInterval,
   ColumnViewKind,
   NotificationFeedItem,
+  ResolvedTheme,
   ServiceKind,
   TimelineColumn,
   UnreadCounts,
@@ -54,7 +55,7 @@ interface TimelineColumnViewProps {
   account: AccountProfile;
   unreadCounts: UnreadCounts;
   mutedKeywords: string[];
-  resolvedTheme: 'dark' | 'light';
+  resolvedTheme: ResolvedTheme;
   unifyBackgroundTheme: boolean;
   index: number;
   totalCount: number;
