@@ -1,11 +1,12 @@
 import type {
   AccentColorId,
   AccountProfile,
+  ServiceKind,
   TimelineColumn,
   WorkspacePreset,
   WorkspaceState,
 } from '../../shared/types';
-import { VIEW_PRESETS } from '../../shared/types';
+import { getAccountService, VIEW_PRESETS_BY_SERVICE } from '../../shared/types';
 
 const LOCAL_STORAGE_KEY = 'multitimeline.workspace.v1';
 
@@ -18,6 +19,7 @@ export function createId(prefix: string): string {
 export function createAccount(params: {
   name: string;
   handle?: string;
+  service?: ServiceKind;
   color: AccentColorId;
   defaultReadOnly?: boolean;
   notificationsEnabled?: boolean;
@@ -29,6 +31,7 @@ export function createAccount(params: {
     id,
     name: params.name.trim() || 'Account',
     handle: params.handle?.trim().replace(/^@/, '') ?? '',
+    service: params.service ?? 'x',
     color: params.color,
     partition: `persist:account-${id}`,
     defaultReadOnly: Boolean(params.defaultReadOnly),
@@ -47,7 +50,8 @@ export function createColumn(params: {
   readOnly?: boolean;
   compactMode?: boolean;
 }): TimelineColumn {
-  const preset = VIEW_PRESETS[params.viewKind];
+  const service = getAccountService(params.account);
+  const preset = VIEW_PRESETS_BY_SERVICE[service][params.viewKind];
   return {
     id: createId('col'),
     accountId: params.account.id,

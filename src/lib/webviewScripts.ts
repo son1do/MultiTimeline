@@ -1,3 +1,5 @@
+import type { ServiceKind } from '../../shared/types';
+
 export const COMPACT_MODE_CSS = `
   /* Hide right trend/recommendation sidebar */
   [data-testid="sidebarColumn"] {
@@ -41,6 +43,27 @@ export const COMPACT_MODE_CSS = `
   }
 `;
 
+export const BLUESKY_COMPACT_MODE_CSS = `
+  /* Collapse Bluesky left navigation and right sidebar to maximize timeline width */
+  nav[role="navigation"],
+  [data-testid="leftNav"],
+  [data-testid="rightSidebar"],
+  aside {
+    display: none !important;
+  }
+
+  main[role="main"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+`;
+
+export function getCompactModeCss(service: ServiceKind): string {
+  return service === 'bluesky' ? BLUESKY_COMPACT_MODE_CSS : COMPACT_MODE_CSS;
+}
+
 export const READ_ONLY_LOCK_CSS = `
   /* Hide inline post/reply composer boxes completely in read-only mode */
   [data-testid="primaryColumn"] div:has([data-testid="tweetButtonInline"]):not(:has([data-testid="cellInnerDiv"])):not(:has(article)):not(:has(section)),
@@ -71,6 +94,35 @@ export const READ_ONLY_LOCK_CSS = `
     cursor: not-allowed !important;
   }
 `;
+
+export const BLUESKY_READ_ONLY_LOCK_CSS = `
+  /* Hide compose triggers in Bluesky read-only mode */
+  [data-testid="composeFAB"],
+  [data-testid="leftNavComposeBtn"],
+  [data-testid="profileHeaderComposeBtn"],
+  button[aria-label="New post"],
+  button[aria-label="新しい投稿"] {
+    display: none !important;
+  }
+
+  /* Disable engagement, compose publish, and follow actions */
+  [data-testid="likeBtn"],
+  [data-testid="repostBtn"],
+  [data-testid="replyBtn"],
+  [data-testid="followBtn"],
+  [data-testid="unfollowBtn"],
+  [data-testid="composerPublishBtn"],
+  [data-testid="postDropdownBtn"] {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
+export function getReadOnlyLockCss(service: ServiceKind): string {
+  return service === 'bluesky' ? BLUESKY_READ_ONLY_LOCK_CSS : READ_ONLY_LOCK_CSS;
+}
 
 export const SCROLL_TO_TOP_SCRIPT = `
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -124,6 +176,68 @@ export const READ_UNREAD_COUNTS_SCRIPT = `
 })();
 `;
 
+export const BLUESKY_READ_UNREAD_COUNTS_SCRIPT = `
+(() => {
+  const pathname = window.location.pathname || '';
+  const isOnNotifications = pathname.startsWith('/notifications');
+  const isOnMessages = pathname.startsWith('/messages');
+
+  const parseFromSelectors = (selectors) => {
+    for (const selector of selectors) {
+      const el = document.querySelector(selector);
+      if (!el) continue;
+
+      const ariaNodes = [el, ...el.querySelectorAll('[aria-label]')];
+      for (const node of ariaNodes) {
+        const label = node.getAttribute('aria-label') || '';
+        const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件|unread|new)/i);
+        if (match) {
+          return Number.parseInt(match[1], 10) || 0;
+        }
+      }
+
+      const textNodes = el.querySelectorAll('div, span');
+      for (const node of textNodes) {
+        const text = (node.textContent || '').trim();
+        if (/^\\d+\\+?$/.test(text)) {
+          return Number.parseInt(text.replace('+', ''), 10) || 0;
+        }
+      }
+    }
+    return 0;
+  };
+
+  let notifications = isOnNotifications
+    ? 0
+    : parseFromSelectors([
+        'a[href="/notifications"]',
+        '[data-testid="bottomBarNotificationsBtn"]',
+      ]);
+  const dm = isOnMessages
+    ? 0
+    : parseFromSelectors([
+        'a[href="/messages"]',
+        '[data-testid="bottomBarMessagesBtn"]',
+      ]);
+
+  if (!isOnNotifications && notifications === 0) {
+    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+    if (titleMatch) {
+      const titleCount = Number.parseInt(titleMatch[1], 10) || 0;
+      notifications = Math.max(0, titleCount - dm);
+    }
+  }
+
+  return { notifications, dm };
+})();
+`;
+
+export function getReadUnreadCountsScript(service: ServiceKind): string {
+  return service === 'bluesky'
+    ? BLUESKY_READ_UNREAD_COUNTS_SCRIPT
+    : READ_UNREAD_COUNTS_SCRIPT;
+}
+
 export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
 (() => {
   if (window.scrollY > 48) {
@@ -149,15 +263,23 @@ export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
 })();
 `;
 
-export function buildReadOnlyKeyGuardScript(enabled: boolean): string {
+export function buildReadOnlyKeyGuardScript(
+  enabled: boolean,
+  service: ServiceKind = 'x'
+): string {
+  const blockedKeys =
+    service === 'bluesky'
+      ? ['n', 'l', 'r']
+      : ['n', 'l', 't', 'r', 'b', 'm'];
+
   return `
 (() => {
   window.__mtReadOnlyGuard = ${enabled ? 'true' : 'false'};
+  window.__mtReadOnlyBlockedKeys = new Set(${JSON.stringify(blockedKeys)});
   if (window.__mtReadOnlyGuardInstalled) {
     return;
   }
   window.__mtReadOnlyGuardInstalled = true;
-  const blockedSingleKeys = new Set(['n', 'l', 't', 'r', 'b', 'm']);
   window.addEventListener(
     'keydown',
     (event) => {
@@ -184,7 +306,7 @@ export function buildReadOnlyKeyGuardScript(enabled: boolean): string {
         return;
       }
 
-      if (blockedSingleKeys.has(event.key.toLowerCase())) {
+      if (window.__mtReadOnlyBlockedKeys && window.__mtReadOnlyBlockedKeys.has(event.key.toLowerCase())) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
@@ -195,11 +317,21 @@ export function buildReadOnlyKeyGuardScript(enabled: boolean): string {
 `;
 }
 
-export function buildCleanFilterScript(enabled: boolean, keywords: string[]): string {
+export function buildCleanFilterScript(
+  enabled: boolean,
+  keywords: string[],
+  service: ServiceKind = 'x'
+): string {
   const normalizedKeywords = keywords
     .map((k) => k.trim().toLowerCase())
     .filter((k) => k.length > 0);
-  const sig = `${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}`;
+  const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}`;
+  const cellSelector =
+    service === 'bluesky'
+      ? '[data-testid^="feedItem-"], [data-testid^="postThreadItem-"]'
+      : '[data-testid="cellInnerDiv"]';
+  const textSelector =
+    service === 'bluesky' ? '[data-testid="postText"]' : '[data-testid="tweetText"]';
 
   return `
 (() => {
@@ -207,11 +339,14 @@ export function buildCleanFilterScript(enabled: boolean, keywords: string[]): st
     enabled: ${enabled ? 'true' : 'false'},
     keywords: ${JSON.stringify(normalizedKeywords)},
     sig: ${JSON.stringify(sig)},
+    isX: ${service === 'x' ? 'true' : 'false'},
+    cellSelector: ${JSON.stringify(cellSelector)},
+    textSelector: ${JSON.stringify(textSelector)},
   };
 
   const applyFilter = () => {
     const cfg = window.__mtCleanFilterConfig;
-    const cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
+    const cells = document.querySelectorAll(cfg.cellSelector);
     for (const cell of cells) {
       if (cell.getAttribute('data-mt-filter-sig') === cfg.sig) {
         continue;
@@ -226,28 +361,29 @@ export function buildCleanFilterScript(enabled: boolean, keywords: string[]): st
         continue;
       }
 
-      let shouldHide = Boolean(cell.querySelector('[data-testid="placementTracking"]'));
+      let shouldHide = false;
 
-      if (!shouldHide) {
-        const spans = cell.querySelectorAll('span');
-        for (const span of spans) {
-          const text = (span.textContent || '').trim();
-          if (text === 'プロモーション' || text === 'Promoted' || text === 'Ad') {
-            shouldHide = true;
-            break;
+      if (cfg.isX) {
+        shouldHide = Boolean(cell.querySelector('[data-testid="placementTracking"]'));
+        if (!shouldHide) {
+          const spans = cell.querySelectorAll('span');
+          for (const span of spans) {
+            const text = (span.textContent || '').trim();
+            if (text === 'プロモーション' || text === 'Promoted' || text === 'Ad') {
+              shouldHide = true;
+              break;
+            }
           }
         }
       }
 
       if (!shouldHide && cfg.keywords.length > 0) {
-        const tweetTextEl = cell.querySelector('[data-testid="tweetText"]');
-        if (tweetTextEl) {
-          const lower = (tweetTextEl.textContent || '').toLowerCase();
-          for (const kw of cfg.keywords) {
-            if (lower.includes(kw)) {
-              shouldHide = true;
-              break;
-            }
+        const textEl = cell.querySelector(cfg.textSelector) || cell;
+        const lower = (textEl.textContent || '').toLowerCase();
+        for (const kw of cfg.keywords) {
+          if (lower.includes(kw)) {
+            shouldHide = true;
+            break;
           }
         }
       }
