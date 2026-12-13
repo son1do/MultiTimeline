@@ -20,11 +20,9 @@ import {
 } from 'lucide-react';
 import type {
   AccountProfile,
-  AutoRefreshInterval,
   ColumnViewKind,
   NotificationFeedItem,
   ResolvedTheme,
-  ServiceKind,
   TimelineColumn,
   UnreadCounts,
 } from '../../shared/types';
@@ -57,6 +55,14 @@ import { AccountHoverPopover } from './AccountHoverPopover';
 import { ColumnFindBar } from './ColumnFindBar';
 import { ColumnHeaderMenu } from './ColumnHeaderMenu';
 import { ColumnSettingsPanel } from './ColumnSettingsPanel';
+import {
+  AUTO_REFRESH_OPTIONS,
+  extractPageHintFromUrl,
+  formatCountdown,
+  isMediaViewerUrl,
+  normalizeServiceUrl,
+} from '../lib/columnUrlHelpers';
+import { useColumnResize } from '../hooks/useColumnResize';
 
 interface TimelineColumnViewProps {
   column: TimelineColumn;
@@ -99,131 +105,6 @@ interface TimelineColumnViewProps {
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
   onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
   onDragEndColumn: () => void;
-}
-
-const MIN_COLUMN_WIDTH = 320;
-const MAX_COLUMN_WIDTH = 760;
-const SNAP_STEP_PX = 40;
-const MAGNETIC_SNAP_THRESHOLD_PX = 6;
-
-const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }> = [
-  { value: 0, label: 'オフ' },
-  { value: 60, label: '1分ごと' },
-  { value: 180, label: '3分ごと' },
-  { value: 300, label: '5分ごと' },
-  { value: 600, label: '10分ごと' },
-];
-
-function formatCountdown(seconds: number): string {
-  const clamped = Math.max(0, Math.ceil(seconds));
-  if (clamped < 60) {
-    return `${clamped}秒`;
-  }
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  return `${mins}分${String(secs).padStart(2, '0')}秒`;
-}
-
-function normalizeServiceUrl(
-  raw: string,
-  service: ServiceKind,
-  instanceUrl?: string
-): string {
-  const trimmed = raw.trim();
-  const origin = normalizeInstanceOrigin(service, instanceUrl);
-  const fallback = getServiceViewPresets(service, instanceUrl).home.defaultUrl;
-  if (!trimmed) {
-    return fallback;
-  }
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-  if (trimmed.startsWith('/')) {
-    return `${origin}${trimmed}`;
-  }
-  return `${origin}/${trimmed}`;
-}
-
-const IGNORED_PATH_PREFIXES = new Set([
-  'home',
-  'notifications',
-  'explore',
-  'search',
-  'messages',
-  'compose',
-  'settings',
-  'feeds',
-  'lists',
-  'i',
-]);
-
-function extractPageHintFromUrl(rawUrl: string): string | null {
-  try {
-    const parsed = new URL(rawUrl);
-    const pathname = parsed.pathname.replace(/\/+$/, '');
-
-    if (parsed.hostname === 'bsky.app' || parsed.hostname.endsWith('.bsky.app')) {
-      if (pathname === '/search') {
-        const q = parsed.searchParams.get('q')?.trim();
-        return q ? `「${q}」` : null;
-      }
-      const profileMatch = pathname.match(/^\/profile\/([^/]+)(?:\/(post|feed|lists)\/([^/]+))?/);
-      if (profileMatch) {
-        const handle = profileMatch[1];
-        const shortHandle = handle.endsWith('.bsky.social')
-          ? handle.slice(0, -'.bsky.social'.length)
-          : handle;
-        if (profileMatch[2] === 'post') {
-          return `@${shortHandle} · ポスト`;
-        }
-        if (profileMatch[2] === 'feed') {
-          return `Feed · @${shortHandle}`;
-        }
-        if (profileMatch[2] === 'lists') {
-          return `List · @${shortHandle}`;
-        }
-        return `@${shortHandle}`;
-      }
-      return null;
-    }
-
-    if (!parsed.hostname.endsWith('x.com') && !parsed.hostname.endsWith('twitter.com')) {
-      return parsed.hostname;
-    }
-    if (pathname === '/search') {
-      const q = parsed.searchParams.get('q')?.trim();
-      return q ? `「${q}」` : null;
-    }
-    const listMatch = pathname.match(/^\/i\/lists\/(\d+)/);
-    if (listMatch) {
-      return `List #${listMatch[1].slice(-4)}`;
-    }
-    const segments = pathname.split('/').filter(Boolean);
-    if (segments.length >= 1 && !IGNORED_PATH_PREFIXES.has(segments[0].toLowerCase())) {
-      if (segments[1]?.toLowerCase() === 'status') {
-        return `@${segments[0]} · ポスト`;
-      }
-      return `@${segments[0]}`;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function isMediaViewerUrl(service: ServiceKind, rawUrl: string): boolean {
-  if (service !== 'x') {
-    return false;
-  }
-  try {
-    const parsed = new URL(rawUrl);
-    return (
-      /\/status\/\d+\/(photo|video)\/\d+/i.test(parsed.pathname) ||
-      /^\/i\/immersive/i.test(parsed.pathname)
-    );
-  } catch {
-    return false;
-  }
 }
 
 export function TimelineColumnView({
@@ -326,9 +207,13 @@ export function TimelineColumnView({
   const [pageHint, setPageHint] = useState<string | null>(() =>
     extractPageHintFromUrl(column.url)
   );
-  const [isResizing, setIsResizing] = useState(false);
-  const [resizeHudY, setResizeHudY] = useState(56);
-  const [isSnapped, setIsSnapped] = useState(false);
+  const { isResizing, isSnapped, resizeHudY, handleResizePointerDown } =
+    useColumnResize({
+      columnId: column.id,
+      currentWidth: column.width,
+      onUpdateWidth: (id, width) => onUpdateColumn(id, { width }),
+      onResizeStateChange,
+    });
   const [autoRefreshRemainingSec, setAutoRefreshRemainingSec] = useState<number | null>(
     null
   );
@@ -994,72 +879,6 @@ export function TimelineColumnView({
     } else {
       window.open(currentUrl, '_blank', 'noopener,noreferrer');
     }
-  };
-
-  const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = column.width;
-    const columnRect = event.currentTarget.parentElement?.getBoundingClientRect();
-    const updateHudY = (clientY: number) => {
-      if (!columnRect) {
-        return;
-      }
-      const relativeY = clientY - columnRect.top;
-      const clampedY = Math.max(46, Math.min(columnRect.height - 32, relativeY));
-      setResizeHudY(Math.round(clampedY));
-    };
-
-    updateHudY(event.clientY);
-    setIsSnapped(startWidth % SNAP_STEP_PX === 0);
-    setIsResizing(true);
-    onResizeStateChange(true);
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      updateHudY(moveEvent.clientY);
-      const rawWidth = Math.min(
-        MAX_COLUMN_WIDTH,
-        Math.max(MIN_COLUMN_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX)))
-      );
-
-      let nextWidth = rawWidth;
-      let snapped = false;
-
-      if (moveEvent.shiftKey) {
-        nextWidth = Math.min(
-          MAX_COLUMN_WIDTH,
-          Math.max(
-            MIN_COLUMN_WIDTH,
-            Math.round(rawWidth / SNAP_STEP_PX) * SNAP_STEP_PX
-          )
-        );
-        snapped = true;
-      } else if (!moveEvent.altKey) {
-        const nearest = Math.round(rawWidth / SNAP_STEP_PX) * SNAP_STEP_PX;
-        if (
-          nearest >= MIN_COLUMN_WIDTH &&
-          nearest <= MAX_COLUMN_WIDTH &&
-          Math.abs(rawWidth - nearest) <= MAGNETIC_SNAP_THRESHOLD_PX
-        ) {
-          nextWidth = nearest;
-          snapped = true;
-        }
-      }
-
-      setIsSnapped(snapped);
-      onUpdateColumn(column.id, { width: nextWidth });
-    };
-
-    const handlePointerUp = () => {
-      setIsResizing(false);
-      setIsSnapped(false);
-      onResizeStateChange(false);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
   };
 
   const handleSectionDragOver = (event: React.DragEvent<HTMLElement>) => {
