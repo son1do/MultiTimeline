@@ -755,7 +755,8 @@ export function App() {
         quickPostOpen ||
         crossSearchOpen ||
         settingsOpen ||
-        shortcutsOpen
+        shortcutsOpen ||
+        notificationHistoryOpen
       ) {
         return;
       }
@@ -826,6 +827,7 @@ export function App() {
       crossSearchOpen,
       settingsOpen,
       shortcutsOpen,
+      notificationHistoryOpen,
     ]
   );
 
@@ -1264,6 +1266,9 @@ export function App() {
         delete staleBaselineRef.current[colId];
       }
     }
+    setNotificationHistory((prevList) =>
+      prevList.filter((entry) => entry.accountId !== accountId)
+    );
     setColumnUnreadMap((prev) => {
       const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
       let changed = false;
@@ -1345,6 +1350,13 @@ export function App() {
         }),
       };
     });
+    setNotificationHistory((prevList) =>
+      prevList.map((entry) =>
+        entry.accountId === accountId
+          ? { ...entry, accountName: trimmed, accountColor: patch.color }
+          : entry
+      )
+    );
   };
 
   const handleToggleAccountNotifications = (accountId: string) => {

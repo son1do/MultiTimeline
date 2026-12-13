@@ -7,6 +7,7 @@ import type {
   WorkspaceState,
 } from '../../shared/types';
 import {
+  clampColumnZoom,
   getAccountService,
   getServiceViewPresets,
   normalizeInstanceOrigin,
@@ -97,7 +98,19 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
 
   const filterColumns = (cols: unknown): TimelineColumn[] =>
     Array.isArray(cols)
-      ? (cols as TimelineColumn[]).filter((col) => validAccountIds.has(col.accountId))
+      ? (cols as TimelineColumn[])
+          .filter((col) => validAccountIds.has(col.accountId))
+          .map((col) => {
+            const rawWidth =
+              typeof col.width === 'number' && Number.isFinite(col.width)
+                ? col.width
+                : 460;
+            return {
+              ...col,
+              width: Math.min(760, Math.max(320, Math.round(rawWidth))),
+              zoomFactor: clampColumnZoom(col.zoomFactor),
+            };
+          })
       : [];
 
   const filterHiddenIds = (ids: unknown): string[] =>

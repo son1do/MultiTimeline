@@ -234,6 +234,7 @@ export function TimelineColumnView({
   onDropColumn,
   onDragEndColumn,
 }: TimelineColumnViewProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const webviewRef = useRef<ElectronWebViewElement | null>(null);
   const initialUrlRef = useRef<string>(column.url);
   const compactCssKeyRef = useRef<string | null>(null);
@@ -913,17 +914,28 @@ export function TimelineColumnView({
     onDropColumn(column.id, edge);
   };
 
-  const handleSectionWheel = (event: React.WheelEvent<HTMLElement>) => {
-    if (!event.ctrlKey || event.deltaY === 0) {
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) {
       return;
     }
-    event.preventDefault();
-    const delta = event.deltaY < 0 ? COLUMN_ZOOM_STEP : -COLUMN_ZOOM_STEP;
-    applyZoomFactor(zoomFactorRef.current + delta);
-  };
+    const handleNativeWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || event.deltaY === 0) {
+        return;
+      }
+      event.preventDefault();
+      const delta = event.deltaY < 0 ? COLUMN_ZOOM_STEP : -COLUMN_ZOOM_STEP;
+      applyZoomFactor(zoomFactorRef.current + delta);
+    };
+    section.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      section.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, [column.id]);
 
   return (
     <section
+      ref={sectionRef}
       className="timeline-column"
       style={
         {
@@ -941,7 +953,6 @@ export function TimelineColumnView({
       data-dragging={isDragging}
       data-drop-edge={dropEdge ?? undefined}
       onPointerDown={() => onFocusColumn(column.id)}
-      onWheel={handleSectionWheel}
       onDragOver={handleSectionDragOver}
       onDrop={handleSectionDrop}
       aria-label={`${account.name} - ${column.title}`}

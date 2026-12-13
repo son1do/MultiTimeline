@@ -1803,10 +1803,6 @@ select:focus-visible {
 }
 
 @media (max-width: 1240px) {
-  .brand-meta {
-    display: none;
-  }
-
   .topbar-btn-label {
     display: none;
   }

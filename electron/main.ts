@@ -422,6 +422,62 @@ function isSafeExternalUrl(rawUrl: string): boolean {
   }
 }
 
+function getWindowBackgroundColor(resolvedTheme: ResolvedTheme): string {
+  switch (resolvedTheme) {
+    case 'slate':
+      return '#0d1117';
+    case 'light':
+      return '#f6f6f3';
+    case 'paper':
+      return '#f3efe6';
+    default:
+      return '#0b0c0e';
+  }
+}
+
+function loadInitialThemeSync(): {
+  resolvedTheme: ResolvedTheme;
+  themeMode: ThemeMode;
+} {
+  let themeMode: ThemeMode = 'dark';
+  try {
+    const filePath = getWorkspacePath();
+    if (fsSync.existsSync(filePath)) {
+      const raw = fsSync.readFileSync(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
+      if (
+        parsed.theme === 'dark' ||
+        parsed.theme === 'slate' ||
+        parsed.theme === 'light' ||
+        parsed.theme === 'paper' ||
+        parsed.theme === 'system'
+      ) {
+        themeMode = parsed.theme;
+      }
+    }
+  } catch {
+    // Fallback to dark theme
+  }
+
+  const resolvedTheme: ResolvedTheme =
+    themeMode === 'system'
+      ? nativeTheme.shouldUseDarkColors
+        ? 'dark'
+        : 'light'
+      : themeMode;
+
+  nativeTheme.themeSource =
+    themeMode === 'system'
+      ? 'system'
+      : resolvedTheme === 'light' || resolvedTheme === 'paper'
+        ? 'light'
+        : 'dark';
+
+  return { resolvedTheme, themeMode };
+}
+
+let currentResolvedTheme: ResolvedTheme = 'dark';
+
 function getTitleBarOverlayOptions(resolvedTheme: ResolvedTheme) {
   switch (resolvedTheme) {
     case 'slate':
@@ -439,6 +495,7 @@ async function syncNativeThemeAndXCookies(
   resolvedTheme: ResolvedTheme,
   themeMode?: ThemeMode
 ): Promise<void> {
+  currentResolvedTheme = resolvedTheme;
   const isDark = resolvedTheme === 'dark' || resolvedTheme === 'slate';
   nativeTheme.themeSource =
     themeMode === 'system' ? 'system' : isDark ? 'dark' : 'light';
@@ -473,6 +530,8 @@ async function syncNativeThemeAndXCookies(
 
 async function createMainWindow(): Promise<BrowserWindow> {
   const initialWindowState = loadWindowState();
+  const { resolvedTheme: initialTheme } = loadInitialThemeSync();
+  currentResolvedTheme = initialTheme;
   let lastNormalBounds = {
     x: initialWindowState.x,
     y: initialWindowState.y,
@@ -493,11 +552,11 @@ async function createMainWindow(): Promise<BrowserWindow> {
     height: initialWindowState.height,
     minWidth: 780,
     minHeight: 540,
-    backgroundColor: '#0D0E10',
+    backgroundColor: getWindowBackgroundColor(initialTheme),
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     ...(process.platform === 'win32'
-      ? { titleBarOverlay: getTitleBarOverlayOptions('dark') }
+      ? { titleBarOverlay: getTitleBarOverlayOptions(initialTheme) }
       : {}),
     title: 'MultiTimeline',
     icon: windowIcon.isEmpty() ? undefined : windowIcon,
@@ -507,6 +566,10 @@ async function createMainWindow(): Promise<BrowserWindow> {
       nodeIntegration: false,
       webviewTag: true,
     },
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    void mainWindow.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
   });
 
   const captureWindowState = (): WindowState => {
@@ -736,7 +799,7 @@ app.on('web-contents-created', (_event, contents) => {
           width: 560,
           height: 700,
           autoHideMenuBar: true,
-          backgroundColor: '#0D0E10',
+          backgroundColor: getWindowBackgroundColor(currentResolvedTheme),
           webPreferences: {
             contextIsolation: true,
             nodeIntegration: false,
@@ -876,7 +939,7 @@ ipcMain.handle(
       height,
       minWidth: 460,
       minHeight: 380,
-      backgroundColor: '#0D0E10',
+      backgroundColor: getWindowBackgroundColor(currentResolvedTheme),
       autoHideMenuBar: true,
       title: `[${SERVICE_META[service].label} / ${params.accountName || 'Account'}] 新規ポスト - MultiTimeline`,
       icon: windowIcon.isEmpty() ? undefined : windowIcon,

@@ -63,6 +63,15 @@ export function NotificationHistoryDrawer({
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   useEffect(() => {
+    if (
+      accountFilter !== 'all' &&
+      !accounts.some((account) => account.id === accountFilter)
+    ) {
+      setAccountFilter('all');
+    }
+  }, [accounts, accountFilter]);
+
+  useEffect(() => {
     if (!open) {
       return;
     }
