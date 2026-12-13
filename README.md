@@ -18,6 +18,18 @@ X（旧Twitter）・Bluesky・Threads・Mastodon・Misskey の複数アカウン
 - **キーボードショートカット**: `Ctrl+R`（全カラム再読み込み）、`Ctrl+1〜9`（カラムへフォーカス＆スクロール）、`Ctrl+Shift+L`（フォーカス中カラムの閲覧専用ロック切替）、`Ctrl+Shift+T`（全カラム先頭へ移動）、`Ctrl+Shift+P`（クイックポスト／クロスポスト）、`Ctrl+K`（クロスサービス一括検索）、`Ctrl+N`（カラム追加）、`Ctrl+/`（ショートカット一覧）。
 - **安全なリンク・認証制御**: X 以外の外部リンクは OS の既定ブラウザで起動。X / Google / Apple の認証ポップアップはログインフローを妨げないよう許可。
 
+## ダウンロード（リリース版）
+
+Windows 向けのビルド済み実行ファイルは [GitHub Releases（最新版）](https://github.com/son1do/MultiTimeline/releases/latest) からダウンロードできます（過去のバージョンは [Releases 一覧](https://github.com/son1do/MultiTimeline/releases) を参照）。
+
+最新リリースの **Assets** から、用途に合わせていずれかの `.exe` を取得してください。
+
+- **`MultiTimeline-Setup-<version>.exe`（インストーラー版）**: 通常のアプリとしてインストールし、スタートメニューやデスクトップショートカットから起動したい場合におすすめです。
+- **`MultiTimeline-Portable-<version>.exe`（ポータブル版）**: インストール不要で、ダウンロードした `.exe` をそのまま実行できます。
+
+> **初回起動時の注意（Windows SmartScreen）**
+> コード署名を行っていないため、初回起動時に「Windows によって PC が保護されました」と表示される場合があります。その場合は **「詳細情報」** → **「実行」** を選択して起動してください。
+
 ## 技術スタック
 
 - Electron 36
