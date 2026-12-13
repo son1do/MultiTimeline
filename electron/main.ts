@@ -1,10 +1,26 @@
-import { app, BrowserWindow, ipcMain, Notification, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, screen, session, shell } from 'electron';
+import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { DesktopNotificationPayload, WorkspaceState } from '../shared/types';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
+const WINDOW_STATE_FILE_NAME = 'window-state.json';
 const APP_USER_MODEL_ID = 'com.multitimeline.app';
+
+interface WindowState {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+  isMaximized: boolean;
+}
+
+const DEFAULT_WINDOW_STATE: WindowState = {
+  width: 1480,
+  height: 920,
+  isMaximized: false,
+};
 
 let primaryWindow: BrowserWindow | null = null;
 
@@ -21,6 +37,87 @@ const ALLOWED_POPUP_HOSTS = new Set([
 
 function getWorkspacePath(): string {
   return path.join(app.getPath('userData'), WORKSPACE_FILE_NAME);
+}
+
+function getWindowStatePath(): string {
+  return path.join(app.getPath('userData'), WINDOW_STATE_FILE_NAME);
+}
+
+function isRectVisibleOnAnyDisplay(rect: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): boolean {
+  const displays = screen.getAllDisplays();
+  const minVisibleEdge = 80;
+  return displays.some(({ workArea }) => {
+    const overlapX =
+      Math.min(rect.x + rect.width, workArea.x + workArea.width) -
+      Math.max(rect.x, workArea.x);
+    const overlapY =
+      Math.min(rect.y + rect.height, workArea.y + workArea.height) -
+      Math.max(rect.y, workArea.y);
+    return overlapX >= minVisibleEdge && overlapY >= minVisibleEdge;
+  });
+}
+
+function loadWindowState(): WindowState {
+  try {
+    const raw = fsSync.readFileSync(getWindowStatePath(), 'utf-8');
+    const parsed = JSON.parse(raw) as Partial<WindowState>;
+    const primaryWorkArea = screen.getPrimaryDisplay().workArea;
+    const width = Math.max(
+      780,
+      Math.min(
+        typeof parsed.width === 'number' && Number.isFinite(parsed.width)
+          ? Math.round(parsed.width)
+          : DEFAULT_WINDOW_STATE.width,
+        primaryWorkArea.width
+      )
+    );
+    const height = Math.max(
+      540,
+      Math.min(
+        typeof parsed.height === 'number' && Number.isFinite(parsed.height)
+          ? Math.round(parsed.height)
+          : DEFAULT_WINDOW_STATE.height,
+        primaryWorkArea.height
+      )
+    );
+    const isMaximized = Boolean(parsed.isMaximized);
+
+    if (
+      typeof parsed.x === 'number' &&
+      Number.isFinite(parsed.x) &&
+      typeof parsed.y === 'number' &&
+      Number.isFinite(parsed.y)
+    ) {
+      const candidate = {
+        x: Math.round(parsed.x),
+        y: Math.round(parsed.y),
+        width,
+        height,
+      };
+      if (isRectVisibleOnAnyDisplay(candidate)) {
+        return { ...candidate, isMaximized };
+      }
+    }
+
+    return { width, height, isMaximized };
+  } catch {
+    return { ...DEFAULT_WINDOW_STATE };
+  }
+}
+
+function saveWindowStateSync(state: WindowState): void {
+  try {
+    const targetPath = getWindowStatePath();
+    fsSync.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fsSync.writeFileSync(targetPath, JSON.stringify(state, null, 2), 'utf-8');
+  } catch {
+    // Ignore disk write errors on shutdown
+  }
 }
 
 function getCleanChromeUserAgent(rawUa: string): string {
@@ -54,9 +151,20 @@ function isSafeExternalUrl(rawUrl: string): boolean {
 }
 
 async function createMainWindow(): Promise<BrowserWindow> {
+  const initialWindowState = loadWindowState();
+  let lastNormalBounds = {
+    x: initialWindowState.x,
+    y: initialWindowState.y,
+    width: initialWindowState.width,
+    height: initialWindowState.height,
+  };
+  let saveStateTimer: NodeJS.Timeout | null = null;
+
   const mainWindow = new BrowserWindow({
-    width: 1480,
-    height: 920,
+    x: initialWindowState.x,
+    y: initialWindowState.y,
+    width: initialWindowState.width,
+    height: initialWindowState.height,
     minWidth: 780,
     minHeight: 540,
     backgroundColor: '#0D0E10',
@@ -69,6 +177,51 @@ async function createMainWindow(): Promise<BrowserWindow> {
       webviewTag: true,
     },
   });
+
+  const captureWindowState = (): WindowState => {
+    const isMaximized = mainWindow.isMaximized();
+    if (!isMaximized && !mainWindow.isMinimized()) {
+      const bounds = mainWindow.getBounds();
+      lastNormalBounds = {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+      };
+    }
+    return {
+      ...lastNormalBounds,
+      isMaximized,
+    };
+  };
+
+  const scheduleWindowStateSave = () => {
+    if (saveStateTimer) {
+      clearTimeout(saveStateTimer);
+    }
+    saveStateTimer = setTimeout(() => {
+      saveStateTimer = null;
+      if (!mainWindow.isDestroyed()) {
+        saveWindowStateSync(captureWindowState());
+      }
+    }, 300);
+  };
+
+  mainWindow.on('move', scheduleWindowStateSave);
+  mainWindow.on('resize', scheduleWindowStateSave);
+  mainWindow.on('maximize', scheduleWindowStateSave);
+  mainWindow.on('unmaximize', scheduleWindowStateSave);
+  mainWindow.on('close', () => {
+    if (saveStateTimer) {
+      clearTimeout(saveStateTimer);
+      saveStateTimer = null;
+    }
+    saveWindowStateSync(captureWindowState());
+  });
+
+  if (initialWindowState.isMaximized) {
+    mainWindow.maximize();
+  }
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) {
