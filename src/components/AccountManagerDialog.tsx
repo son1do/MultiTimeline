@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, Plus, Trash2, X } from 'lucide-react';
+import { Check, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { AccentColorId, AccountProfile } from '../../shared/types';
 import { ACCENT_COLORS } from '../../shared/types';
 
@@ -15,6 +15,7 @@ interface AccountManagerDialogProps {
     defaultReadOnly: boolean;
     openHomeColumn: boolean;
   }) => void;
+  onRenameAccount: (accountId: string, nextName: string) => void;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
 }
@@ -27,6 +28,7 @@ export function AccountManagerDialog({
   columnCountByAccount,
   onClose,
   onAddAccount,
+  onRenameAccount,
   onResetSession,
   onDeleteAccount,
 }: AccountManagerDialogProps) {
@@ -37,6 +39,8 @@ export function AccountManagerDialog({
   const [defaultReadOnly, setDefaultReadOnly] = useState(false);
   const [openHomeColumn, setOpenHomeColumn] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,6 +54,8 @@ export function AccountManagerDialog({
       setHandle('');
       setDefaultReadOnly(false);
       setOpenHomeColumn(true);
+      setEditingAccountId(null);
+      setEditingName('');
       if (!dialog.open) {
         dialog.showModal();
       }
@@ -89,6 +95,26 @@ export function AccountManagerDialog({
     }
   };
 
+  const handleStartRename = (account: AccountProfile) => {
+    setEditingAccountId(account.id);
+    setEditingName(account.name);
+  };
+
+  const handleCancelRename = () => {
+    setEditingAccountId(null);
+    setEditingName('');
+  };
+
+  const handleConfirmRename = (accountId: string) => {
+    const trimmed = editingName.trim();
+    if (!trimmed) {
+      return;
+    }
+    onRenameAccount(accountId, trimmed);
+    setEditingAccountId(null);
+    setEditingName('');
+  };
+
   return (
     <dialog
       ref={dialogRef}
@@ -124,6 +150,7 @@ export function AccountManagerDialog({
             ) : (
               accounts.map((account) => {
                 const count = columnCountByAccount[account.id] ?? 0;
+                const isEditing = editingAccountId === account.id;
                 return (
                   <div key={account.id} className="account-row">
                     <div className="account-row-main">
@@ -131,37 +158,98 @@ export function AccountManagerDialog({
                         className="color-dot"
                         style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
                       />
-                      <div className="account-row-text">
-                        <span className="account-row-name">
-                          {account.name}
-                          {account.handle ? ` (@${account.handle})` : ''}
-                        </span>
-                        <span className="account-row-sub">
-                          {count} col{account.defaultReadOnly ? ' · default RO' : ''}
-                        </span>
-                      </div>
+                      {isEditing ? (
+                        <form
+                          className="account-rename-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleConfirmRename(account.id);
+                          }}
+                        >
+                          <input
+                            type="text"
+                            className="text-input account-rename-input"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleCancelRename();
+                              }
+                            }}
+                            aria-label="アカウント名を変更"
+                            autoFocus
+                          />
+                        </form>
+                      ) : (
+                        <div className="account-row-text">
+                          <span className="account-row-name">
+                            {account.name}
+                            {account.handle ? ` (@${account.handle})` : ''}
+                          </span>
+                          <span className="account-row-sub">
+                            {count} col{account.defaultReadOnly ? ' · default RO' : ''}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="account-row-actions">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        disabled={busyAccountId === account.id}
-                        onClick={() => void handleClearSession(account)}
-                        title="このアカウントのログイン情報（Cookie）を初期化"
-                        aria-label={`${account.name}のセッションをリセット`}
-                      >
-                        <LogOut size={14} strokeWidth={1.75} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onDeleteAccount(account.id)}
-                        title="アカウントと関連カラムを削除"
-                        aria-label={`${account.name}を削除`}
-                      >
-                        <Trash2 size={14} strokeWidth={1.75} />
-                      </button>
+                      {isEditing ? (
+                        <>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            disabled={!editingName.trim()}
+                            onClick={() => handleConfirmRename(account.id)}
+                            title="名前を保存"
+                            aria-label="名前を保存"
+                          >
+                            <Check size={14} strokeWidth={2} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={handleCancelRename}
+                            title="キャンセル"
+                            aria-label="キャンセル"
+                          >
+                            <X size={14} strokeWidth={1.75} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => handleStartRename(account)}
+                            title="アカウント名を変更"
+                            aria-label={`${account.name}の名前を変更`}
+                          >
+                            <Pencil size={13} strokeWidth={1.75} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            disabled={busyAccountId === account.id}
+                            onClick={() => void handleClearSession(account)}
+                            title="このアカウントのログイン情報（Cookie）を初期化"
+                            aria-label={`${account.name}のセッションをリセット`}
+                          >
+                            <LogOut size={14} strokeWidth={1.75} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => onDeleteAccount(account.id)}
+                            title="アカウントと関連カラムを削除"
+                            aria-label={`${account.name}を削除`}
+                          >
+                            <Trash2 size={14} strokeWidth={1.75} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 );

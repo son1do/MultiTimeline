@@ -226,6 +226,24 @@ export function App() {
     setReloadSignal((n) => n + 1);
   };
 
+  const handleRenameAccount = (accountId: string, nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed) {
+      return;
+    }
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      return {
+        ...prev,
+        accounts: prev.accounts.map((account) =>
+          account.id === accountId ? { ...account, name: trimmed } : account
+        ),
+      };
+    });
+  };
+
   const handleToggleTheme = () => {
     setWorkspace((prev) =>
       prev
@@ -317,6 +335,7 @@ export function App() {
         columnCountByAccount={columnCountByAccount}
         onClose={() => setAccountManagerOpen(false)}
         onAddAccount={handleAddAccount}
+        onRenameAccount={handleRenameAccount}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}
       />

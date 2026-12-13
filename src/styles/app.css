@@ -717,6 +717,16 @@ select:focus-visible {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  flex: 1;
+}
+
+.account-rename-form {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-rename-input {
+  height: 26px;
 }
 
 .account-row-text {
