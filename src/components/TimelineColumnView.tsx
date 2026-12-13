@@ -87,6 +87,16 @@ const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }>
   { value: 600, label: '10分ごと' },
 ];
 
+function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, Math.ceil(seconds));
+  if (clamped < 60) {
+    return `${clamped}秒`;
+  }
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}分${String(secs).padStart(2, '0')}秒`;
+}
+
 function normalizeServiceUrl(
   raw: string,
   service: ServiceKind,
@@ -233,6 +243,10 @@ export function TimelineColumnView({
   const [isResizing, setIsResizing] = useState(false);
   const [resizeHudY, setResizeHudY] = useState(56);
   const [isSnapped, setIsSnapped] = useState(false);
+  const [autoRefreshRemainingSec, setAutoRefreshRemainingSec] = useState<number | null>(
+    null
+  );
+  const nextAutoRefreshAtRef = useRef<number | null>(null);
 
   const isElectronRuntime = Boolean(window.desktop);
   const accent = ACCENT_COLORS[account.color];
@@ -502,8 +516,12 @@ export function TimelineColumnView({
     }
     setLoadError(null);
     setIsSurfaceReady(false);
+    if (column.autoRefreshSec > 0) {
+      nextAutoRefreshAtRef.current = Date.now() + column.autoRefreshSec * 1000;
+      setAutoRefreshRemainingSec(column.autoRefreshSec);
+    }
     webviewRef.current?.reload();
-  }, [reloadSignal]);
+  }, [reloadSignal, column.autoRefreshSec]);
 
   useEffect(() => {
     if (safeReloadSignal === 0 || !isElectronRuntime) {
@@ -531,10 +549,33 @@ export function TimelineColumnView({
   }, [scrollTopSignal]);
 
   useEffect(() => {
-    if (!isElectronRuntime || column.autoRefreshSec <= 0) {
+    if (column.autoRefreshSec <= 0) {
+      nextAutoRefreshAtRef.current = null;
+      setAutoRefreshRemainingSec(null);
       return;
     }
+
+    const intervalMs = column.autoRefreshSec * 1000;
+    nextAutoRefreshAtRef.current = Date.now() + intervalMs;
+    setAutoRefreshRemainingSec(column.autoRefreshSec);
+
     const timer = window.setInterval(() => {
+      const targetAt = nextAutoRefreshAtRef.current;
+      if (targetAt === null) {
+        return;
+      }
+      const remaining = Math.ceil((targetAt - Date.now()) / 1000);
+      if (remaining > 0) {
+        setAutoRefreshRemainingSec(remaining);
+        return;
+      }
+
+      nextAutoRefreshAtRef.current = Date.now() + intervalMs;
+      setAutoRefreshRemainingSec(column.autoRefreshSec);
+
+      if (!isElectronRuntime) {
+        return;
+      }
       const webview = webviewRef.current;
       if (!webview || !isDomReadyRef.current) {
         return;
@@ -547,7 +588,8 @@ export function TimelineColumnView({
           }
         })
         .catch(() => {});
-    }, column.autoRefreshSec * 1000);
+    }, 1000);
+
     return () => window.clearInterval(timer);
   }, [column.autoRefreshSec, isElectronRuntime]);
 
@@ -589,6 +631,10 @@ export function TimelineColumnView({
   const handleReload = () => {
     setLoadError(null);
     setIsSurfaceReady(false);
+    if (column.autoRefreshSec > 0) {
+      nextAutoRefreshAtRef.current = Date.now() + column.autoRefreshSec * 1000;
+      setAutoRefreshRemainingSec(column.autoRefreshSec);
+    }
     webviewRef.current?.reload();
   };
 
@@ -819,7 +865,11 @@ export function TimelineColumnView({
             type="button"
             className="icon-btn"
             onClick={handleReload}
-            title="再読み込み"
+            title={
+              autoRefreshRemainingSec !== null
+                ? `再読み込み（次回自動更新まで残り ${formatCountdown(autoRefreshRemainingSec)}）`
+                : '再読み込み'
+            }
             aria-label="再読み込み"
           >
             <RefreshCw size={13} strokeWidth={1.75} />
@@ -908,7 +958,17 @@ export function TimelineColumnView({
           </form>
 
           <div className="column-settings-row">
-            <span className="column-settings-label">自動更新</span>
+            <span className="column-settings-label">
+              自動更新
+              {autoRefreshRemainingSec !== null && (
+                <>
+                  {' '}
+                  <span className="mono-value">
+                    （残り {formatCountdown(autoRefreshRemainingSec)}）
+                  </span>
+                </>
+              )}
+            </span>
             <select
               className="select-input"
               value={column.autoRefreshSec}
