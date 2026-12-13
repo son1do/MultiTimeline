@@ -5,19 +5,15 @@ import type {
   AccountProfile,
   AppShortcutAction,
   ColumnViewKind,
-  NotificationCategory,
-  NotificationFeedItem,
   NotificationHistoryEntry,
   NotificationPreferences,
   ResolvedTheme,
   ServiceKind,
   ThemeMode,
   TimelineColumn,
-  UnreadCounts,
   WorkspaceState,
 } from '../shared/types';
 import {
-  DEFAULT_NOTIFICATION_PREFERENCES,
   getAccountService,
   getServiceComposeUrl,
   getServiceSearchUrl,
@@ -25,14 +21,6 @@ import {
   SERVICE_META,
   THEME_META,
 } from '../shared/types';
-
-const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
-  reply: '返信・メンション',
-  like: 'いいね',
-  repost: 'リポスト',
-  follow: 'フォロー',
-  other: '新着通知',
-};
 import {
   createAccount,
   createColumn,
@@ -55,6 +43,8 @@ import { useToast } from './hooks/useToast';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useNotificationHistory } from './hooks/useNotificationHistory';
+import { useAppShortcuts } from './hooks/useAppShortcuts';
+import { useUnreadNotifications } from './hooks/useUnreadNotifications';
 
 function withUpdatedColumns(
   prev: WorkspaceState,
@@ -134,34 +124,31 @@ export function App() {
     columnId: string;
     edge: 'left' | 'right';
   } | null>(null);
-  const [columnUnreadMap, setColumnUnreadMap] = useState<
-    Record<string, { accountId: string; counts: UnreadCounts }>
-  >({});
-
   const deckStageRef = useRef<HTMLElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
-  const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
-  const lastNotifiedAtRef = useRef<Record<string, number>>({});
-  const rawColumnUnreadRef = useRef<
-    Record<string, { accountId: string; counts: UnreadCounts }>
-  >({});
-  const staleBaselineRef = useRef<Record<string, UnreadCounts>>({});
-  const detailNotifColumnsRef = useRef<Record<string, string>>({});
-  const seenNotifIdsByAccountRef = useRef<Record<string, Set<string>>>({});
-  const notifyWarmupUntilRef = useRef<number>(Date.now() + 8000);
-  const readCooldownUntilRef = useRef<
-    Record<string, { notifications: number; dm: number }>
-  >({});
 
-  const extendNotifyWarmup = useCallback((durationMs = 8000) => {
-    const nextUntil = Date.now() + durationMs;
-    if (nextUntil > notifyWarmupUntilRef.current) {
-      notifyWarmupUntilRef.current = nextUntil;
-    }
-  }, []);
+  const {
+    columnUnreadMap,
+    unreadByAccount,
+    notificationPreferences,
+    extendNotifyWarmup,
+    handleReportUnreadCounts,
+    handleReportNotificationItems,
+    handleMarkAccountRead,
+    cleanupColumnUnread,
+    cleanupAccountUnread,
+    resetAllUnread,
+  } = useUnreadNotifications({
+    workspace,
+    latestWorkspaceRef,
+    onlineRecoverSignal,
+    reloadSignal,
+    appendNotificationHistory,
+    markHistoryAccountKindRead,
+  });
 
   useEffect(() => {
     let active = true;
@@ -350,410 +337,6 @@ export function App() {
     return workspace.columns.filter((col) => !hiddenAccountIds.includes(col.accountId));
   }, [workspace, hiddenAccountIds]);
 
-  const unreadByAccount = useMemo(() => {
-    const aggregated: Record<string, UnreadCounts> = {};
-    for (const entry of Object.values(columnUnreadMap)) {
-      const current = aggregated[entry.accountId] ?? { notifications: 0, dm: 0 };
-      aggregated[entry.accountId] = {
-        notifications: Math.max(current.notifications, entry.counts.notifications),
-        dm: Math.max(current.dm, entry.counts.dm),
-      };
-    }
-    return aggregated;
-  }, [columnUnreadMap]);
-
-  const notificationPreferences = useMemo<NotificationPreferences>(() => {
-    const raw = workspace?.notificationPreferences;
-    if (!raw) {
-      return DEFAULT_NOTIFICATION_PREFERENCES;
-    }
-    return {
-      categories: {
-        ...DEFAULT_NOTIFICATION_PREFERENCES.categories,
-        ...(raw.categories ?? {}),
-      },
-      silentNotifications: Boolean(raw.silentNotifications),
-      silentDm: Boolean(raw.silentDm),
-    };
-  }, [workspace?.notificationPreferences]);
-
-  useEffect(() => {
-    if (onlineRecoverSignal > 0) {
-      extendNotifyWarmup(8000);
-    }
-  }, [onlineRecoverSignal, extendNotifyWarmup]);
-
-  useEffect(() => {
-    if (reloadSignal > 0) {
-      extendNotifyWarmup(8000);
-    }
-  }, [reloadSignal, extendNotifyWarmup]);
-
-  useEffect(() => {
-    if (!workspace) {
-      return;
-    }
-    const now = Date.now();
-    const isWarmingUp = now < notifyWarmupUntilRef.current;
-    const detailActiveAccountIds = new Set(Object.values(detailNotifColumnsRef.current));
-    for (const account of workspace.accounts) {
-      const current = unreadByAccount[account.id];
-      if (!current) {
-        continue;
-      }
-
-      const prev = prevUnreadByAccountRef.current[account.id];
-      prevUnreadByAccountRef.current[account.id] = current;
-
-      if (!prev || isWarmingUp) {
-        continue;
-      }
-
-      const cooldown = readCooldownUntilRef.current[account.id];
-      const notifInCooldown = Boolean(cooldown && now < cooldown.notifications);
-      const dmInCooldown = Boolean(cooldown && now < cooldown.dm);
-
-      const notifEnabled =
-        account.notificationsEnabled !== false &&
-        !detailActiveAccountIds.has(account.id) &&
-        !notifInCooldown;
-      const dmEnabled =
-        (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false &&
-        !dmInCooldown;
-
-      const notifIncreased = notifEnabled && current.notifications > prev.notifications;
-      const dmIncreased = dmEnabled && current.dm > prev.dm;
-      if (!notifIncreased && !dmIncreased) {
-        continue;
-      }
-
-      const lastNotified = lastNotifiedAtRef.current[account.id] ?? 0;
-      if (now - lastNotified < 5000) {
-        continue;
-      }
-      lastNotifiedAtRef.current[account.id] = now;
-
-      let title = `[${account.name}] 新着通知`;
-      let body = `未読通知が ${current.notifications} 件あります`;
-      let silent = notificationPreferences.silentNotifications;
-      if (notifIncreased && dmIncreased) {
-        title = `[${account.name}] 新着通知・DM`;
-        body = `未読通知 ${current.notifications} 件 / 未読DM ${current.dm} 件`;
-        silent =
-          notificationPreferences.silentNotifications &&
-          notificationPreferences.silentDm;
-      } else if (dmIncreased) {
-        title = `[${account.name}] 新着DM`;
-        body = `未読DMが ${current.dm} 件あります`;
-        silent = notificationPreferences.silentDm;
-      }
-
-      if (window.desktop) {
-        void window.desktop.showNotification({ title, body, silent }).catch(() => {});
-      }
-
-      const historyBatch: NotificationHistoryEntry[] = [];
-      const service = getAccountService(account);
-      if (notifIncreased) {
-        historyBatch.push({
-          id: `nh-${now}-${account.id}-notif-${Math.random().toString(36).slice(2, 7)}`,
-          accountId: account.id,
-          accountName: account.name,
-          accountColor: account.color,
-          service,
-          kind: 'notifications',
-          title: `[${account.name}] 新着通知`,
-          body: `未読通知が ${current.notifications} 件あります`,
-          timestamp: now,
-          read: false,
-        });
-      }
-      if (dmIncreased) {
-        historyBatch.push({
-          id: `nh-${now}-${account.id}-dm-${Math.random().toString(36).slice(2, 7)}`,
-          accountId: account.id,
-          accountName: account.name,
-          accountColor: account.color,
-          service,
-          kind: 'dm',
-          title: `[${account.name}] 新着DM`,
-          body: `未読DMが ${current.dm} 件あります`,
-          timestamp: now,
-          read: false,
-        });
-      }
-      if (historyBatch.length > 0) {
-        appendNotificationHistory(historyBatch);
-      }
-    }
-  }, [workspace, unreadByAccount, notificationPreferences, appendNotificationHistory]);
-
-  useEffect(() => {
-    if (!window.desktop) {
-      return;
-    }
-    let totalUnread = 0;
-    for (const counts of Object.values(unreadByAccount)) {
-      totalUnread += counts.notifications + counts.dm;
-    }
-    void window.desktop.setTrayUnreadBadge(totalUnread > 0, totalUnread).catch(() => {});
-  }, [unreadByAccount]);
-
-  const handleReportUnreadCounts = useCallback(
-    (columnId: string, accountId: string, rawCounts: UnreadCounts) => {
-      rawColumnUnreadRef.current[columnId] = { accountId, counts: rawCounts };
-
-      const baseline = staleBaselineRef.current[columnId] ?? { notifications: 0, dm: 0 };
-      let nextNotifBaseline = baseline.notifications;
-      let effectiveNotifications = rawCounts.notifications;
-      if (nextNotifBaseline > 0) {
-        if (rawCounts.notifications <= nextNotifBaseline) {
-          nextNotifBaseline = rawCounts.notifications;
-          effectiveNotifications = 0;
-        } else {
-          effectiveNotifications = rawCounts.notifications - nextNotifBaseline;
-          nextNotifBaseline = 0;
-        }
-      }
-
-      let nextDmBaseline = baseline.dm;
-      let effectiveDm = rawCounts.dm;
-      if (nextDmBaseline > 0) {
-        if (rawCounts.dm <= nextDmBaseline) {
-          nextDmBaseline = rawCounts.dm;
-          effectiveDm = 0;
-        } else {
-          effectiveDm = rawCounts.dm - nextDmBaseline;
-          nextDmBaseline = 0;
-        }
-      }
-
-      if (nextNotifBaseline === 0 && nextDmBaseline === 0) {
-        delete staleBaselineRef.current[columnId];
-      } else {
-        staleBaselineRef.current[columnId] = {
-          notifications: nextNotifBaseline,
-          dm: nextDmBaseline,
-        };
-      }
-
-      const effectiveCounts: UnreadCounts = {
-        notifications: effectiveNotifications,
-        dm: effectiveDm,
-      };
-
-      setColumnUnreadMap((prev) => {
-        const existing = prev[columnId];
-        if (
-          existing &&
-          existing.accountId === accountId &&
-          existing.counts.notifications === effectiveCounts.notifications &&
-          existing.counts.dm === effectiveCounts.dm
-        ) {
-          return prev;
-        }
-        return {
-          ...prev,
-          [columnId]: { accountId, counts: effectiveCounts },
-        };
-      });
-    },
-    []
-  );
-
-  const handleReportNotificationItems = useCallback(
-    (
-      columnId: string,
-      accountId: string,
-      items: NotificationFeedItem[] | null,
-      scrolledDown = false
-    ) => {
-      if (items === null) {
-        delete detailNotifColumnsRef.current[columnId];
-        return;
-      }
-
-      detailNotifColumnsRef.current[columnId] = accountId;
-
-      if (items.length === 0) {
-        return;
-      }
-
-      const existingSet = seenNotifIdsByAccountRef.current[accountId];
-      if (!existingSet) {
-        seenNotifIdsByAccountRef.current[accountId] = new Set(
-          items.map((item) => item.id)
-        );
-        return;
-      }
-
-      const now = Date.now();
-      const cooldown = readCooldownUntilRef.current[accountId];
-      const suppressNotification =
-        scrolledDown ||
-        now < notifyWarmupUntilRef.current ||
-        Boolean(cooldown && now < cooldown.notifications);
-
-      const freshItems: NotificationFeedItem[] = [];
-      let hitSeen = false;
-      for (const item of items) {
-        if (existingSet.has(item.id)) {
-          hitSeen = true;
-          continue;
-        }
-        existingSet.add(item.id);
-        if (!suppressNotification && !hitSeen) {
-          freshItems.push(item);
-        }
-      }
-
-      if (existingSet.size > 160) {
-        const trimmed = Array.from(existingSet).slice(-100);
-        seenNotifIdsByAccountRef.current[accountId] = new Set(trimmed);
-      }
-
-      if (freshItems.length === 0) {
-        return;
-      }
-
-      const currentWorkspace = latestWorkspaceRef.current;
-      const account = currentWorkspace?.accounts.find((a) => a.id === accountId);
-      if (!account || account.notificationsEnabled === false) {
-        return;
-      }
-
-      const prefs: NotificationPreferences = {
-        categories: {
-          ...DEFAULT_NOTIFICATION_PREFERENCES.categories,
-          ...(currentWorkspace?.notificationPreferences?.categories ?? {}),
-        },
-        silentNotifications: Boolean(
-          currentWorkspace?.notificationPreferences?.silentNotifications
-        ),
-        silentDm: Boolean(currentWorkspace?.notificationPreferences?.silentDm),
-      };
-
-      const anyCategoryEnabled = Object.values(prefs.categories).some(Boolean);
-      const matched = freshItems.filter((item) => {
-        if (item.category === 'other') {
-          return anyCategoryEnabled;
-        }
-        return prefs.categories[item.category];
-      });
-
-      if (matched.length === 0) {
-        return;
-      }
-
-      const lastNotified = lastNotifiedAtRef.current[accountId] ?? 0;
-      if (now - lastNotified < 4000) {
-        return;
-      }
-      lastNotifiedAtRef.current[accountId] = now;
-
-      const first = matched[0];
-      const categoryLabel = NOTIFICATION_CATEGORY_LABELS[first.category];
-      const title =
-        matched.length === 1
-          ? `[${account.name}] ${categoryLabel}`
-          : `[${account.name}] ${categoryLabel} ほか ${matched.length} 件`;
-      const body = first.summary;
-
-      if (window.desktop) {
-        void window.desktop
-          .showNotification({
-            title,
-            body,
-            silent: prefs.silentNotifications,
-          })
-          .catch(() => {});
-      }
-
-      const service = getAccountService(account);
-      const historyItems: NotificationHistoryEntry[] = matched.map((item, idx) => ({
-        id: `nh-${now}-${account.id}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-        accountId: account.id,
-        accountName: account.name,
-        accountColor: account.color,
-        service,
-        kind: 'notifications',
-        category: item.category,
-        title: `[${account.name}] ${NOTIFICATION_CATEGORY_LABELS[item.category]}`,
-        body: item.summary,
-        timestamp: now,
-        read: false,
-      }));
-      appendNotificationHistory(historyItems);
-    },
-    [appendNotificationHistory]
-  );
-
-  const handleMarkAccountRead = useCallback(
-    (accountId: string, kind: 'notifications' | 'dm') => {
-      const cooldownUntil = Date.now() + 12_000;
-      const prevCooldown = readCooldownUntilRef.current[accountId] ?? {
-        notifications: 0,
-        dm: 0,
-      };
-      readCooldownUntilRef.current[accountId] = {
-        notifications:
-          kind === 'notifications' ? cooldownUntil : prevCooldown.notifications,
-        dm: kind === 'dm' ? cooldownUntil : prevCooldown.dm,
-      };
-
-      for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
-        if (entry.accountId !== accountId) {
-          continue;
-        }
-        const currentBaseline = staleBaselineRef.current[colId] ?? {
-          notifications: 0,
-          dm: 0,
-        };
-        staleBaselineRef.current[colId] = {
-          notifications:
-            kind === 'notifications'
-              ? entry.counts.notifications
-              : currentBaseline.notifications,
-          dm: kind === 'dm' ? entry.counts.dm : currentBaseline.dm,
-        };
-      }
-
-      const prevAccountUnread = prevUnreadByAccountRef.current[accountId];
-      if (prevAccountUnread) {
-        prevUnreadByAccountRef.current[accountId] = {
-          notifications: kind === 'notifications' ? 0 : prevAccountUnread.notifications,
-          dm: kind === 'dm' ? 0 : prevAccountUnread.dm,
-        };
-      }
-
-      setColumnUnreadMap((prev) => {
-        let changed = false;
-        const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
-        for (const [colId, entry] of Object.entries(prev)) {
-          if (entry.accountId === accountId) {
-            const updated: UnreadCounts = {
-              notifications: kind === 'notifications' ? 0 : entry.counts.notifications,
-              dm: kind === 'dm' ? 0 : entry.counts.dm,
-            };
-            if (
-              updated.notifications !== entry.counts.notifications ||
-              updated.dm !== entry.counts.dm
-            ) {
-              changed = true;
-            }
-            next[colId] = { accountId, counts: updated };
-          } else {
-            next[colId] = entry;
-          }
-        }
-        return changed ? next : prev;
-      });
-
-      markHistoryAccountKindRead(accountId, kind);
-    },
-    [markHistoryAccountKindRead]
-  );
-
   const executeShortcut = useCallback(
     (action: AppShortcutAction) => {
       if (action.type === 'open-shortcuts-help') {
@@ -890,95 +473,7 @@ export function App() {
     };
   }, [updateScrollFade, workspace, hiddenAccountIds]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
-        return;
-      }
-
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      const key = event.key.toLowerCase();
-
-      if (!event.shiftKey && key === 'r') {
-        event.preventDefault();
-        executeShortcut({ type: 'reload-all' });
-        return;
-      }
-
-      if (!event.shiftKey && key === 'n') {
-        event.preventDefault();
-        executeShortcut({ type: 'add-column' });
-        return;
-      }
-
-      if (event.shiftKey && key === 'n') {
-        event.preventDefault();
-        executeShortcut({ type: 'toggle-notification-history' });
-        return;
-      }
-
-      if (event.shiftKey && key === 't') {
-        event.preventDefault();
-        executeShortcut({ type: 'scroll-all-top' });
-        return;
-      }
-
-      if (event.shiftKey && key === 'l') {
-        event.preventDefault();
-        executeShortcut({ type: 'toggle-active-readonly' });
-        return;
-      }
-
-      if (event.shiftKey && key === 'p') {
-        event.preventDefault();
-        executeShortcut({ type: 'open-quick-post' });
-        return;
-      }
-
-      if (!event.shiftKey && key === 'k') {
-        event.preventDefault();
-        executeShortcut({ type: 'open-cross-search' });
-        return;
-      }
-
-      if (!event.shiftKey && key === 'f') {
-        event.preventDefault();
-        executeShortcut({ type: 'find-in-column' });
-        return;
-      }
-
-      if (!event.shiftKey && (key === '/' || key === '?')) {
-        event.preventDefault();
-        executeShortcut({ type: 'open-shortcuts-help' });
-        return;
-      }
-
-      if (!event.shiftKey && /^[1-9]$/.test(key)) {
-        event.preventDefault();
-        executeShortcut({
-          type: 'focus-column',
-          index: Number.parseInt(key, 10) - 1,
-        });
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    const unsubscribeDesktopShortcut = window.desktop?.onAppShortcut(executeShortcut);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      unsubscribeDesktopShortcut?.();
-    };
-  }, [executeShortcut]);
+  useAppShortcuts(executeShortcut);
 
   if (!workspace) {
     return <div className="app-shell" />;
@@ -1079,17 +574,7 @@ export function App() {
     }
     setRemovingColumnIds((prev) => [...prev, columnId]);
     window.setTimeout(() => {
-      delete rawColumnUnreadRef.current[columnId];
-      delete staleBaselineRef.current[columnId];
-      delete detailNotifColumnsRef.current[columnId];
-      setColumnUnreadMap((prev) => {
-        if (!(columnId in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[columnId];
-        return next;
-      });
+      cleanupColumnUnread(columnId);
       setWorkspace((prev) => {
         if (!prev) {
           return prev;
@@ -1138,10 +623,7 @@ export function App() {
   };
 
   const resetColumnUnreadTracking = () => {
-    rawColumnUnreadRef.current = {};
-    staleBaselineRef.current = {};
-    detailNotifColumnsRef.current = {};
-    setColumnUnreadMap({});
+    resetAllUnread(false);
   };
 
   const handleSelectPreset = (presetId: string) => {
@@ -1321,33 +803,8 @@ export function App() {
     if (target && window.desktop) {
       void window.desktop.clearAccountSession(target.partition).catch(() => {});
     }
-    delete prevUnreadByAccountRef.current[accountId];
-    delete lastNotifiedAtRef.current[accountId];
-    delete seenNotifIdsByAccountRef.current[accountId];
-    for (const [colId, acctId] of Object.entries(detailNotifColumnsRef.current)) {
-      if (acctId === accountId) {
-        delete detailNotifColumnsRef.current[colId];
-      }
-    }
-    for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
-      if (entry.accountId === accountId) {
-        delete rawColumnUnreadRef.current[colId];
-        delete staleBaselineRef.current[colId];
-      }
-    }
+    cleanupAccountUnread(accountId);
     removeAccountHistory(accountId);
-    setColumnUnreadMap((prev) => {
-      const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
-      let changed = false;
-      for (const [colId, entry] of Object.entries(prev)) {
-        if (entry.accountId === accountId) {
-          changed = true;
-        } else {
-          next[colId] = entry;
-        }
-      }
-      return changed ? next : prev;
-    });
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -1726,10 +1183,7 @@ export function App() {
       return false;
     }
     const normalized = normalizeWorkspaceState(imported);
-    prevUnreadByAccountRef.current = {};
-    lastNotifiedAtRef.current = {};
-    seenNotifIdsByAccountRef.current = {};
-    resetColumnUnreadTracking();
+    resetAllUnread(true);
     setActiveColumnId(null);
     setWorkspace(normalized);
     if (window.desktop) {
