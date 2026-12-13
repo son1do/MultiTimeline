@@ -429,6 +429,10 @@ select:focus-visible {
   border-right: 1px solid var(--border-subtle);
 }
 
+.timeline-column[hidden] {
+  display: none;
+}
+
 .timeline-column[data-active='true'] .column-header {
   background: var(--bg-elevated);
 }

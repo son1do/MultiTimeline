@@ -39,6 +39,7 @@ interface TimelineColumnViewProps {
   unreadCounts: UnreadCounts;
   index: number;
   totalCount: number;
+  isHidden: boolean;
   isActive: boolean;
   isDragging: boolean;
   dropEdge: 'left' | 'right' | null;
@@ -89,6 +90,7 @@ export function TimelineColumnView({
   unreadCounts,
   index,
   totalCount,
+  isHidden,
   isActive,
   isDragging,
   dropEdge,
@@ -110,6 +112,12 @@ export function TimelineColumnView({
   const compactCssKeyRef = useRef<string | null>(null);
   const readOnlyCssKeyRef = useRef<string | null>(null);
   const isDomReadyRef = useRef(false);
+  const compactModeRef = useRef(column.compactMode);
+  const readOnlyRef = useRef(column.readOnly);
+  const styleSyncChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  compactModeRef.current = column.compactMode;
+  readOnlyRef.current = column.readOnly;
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
@@ -122,36 +130,42 @@ export function TimelineColumnView({
   const isElectronRuntime = Boolean(window.desktop);
   const accent = ACCENT_COLORS[account.color];
 
-  const syncInjectedStyles = async (
+  const enqueueStyleSync = (
     webview: ElectronWebViewElement,
     compactMode: boolean,
     readOnly: boolean
-  ) => {
-    if (!isDomReadyRef.current) {
-      return;
-    }
+  ): Promise<void> => {
+    const run = async () => {
+      if (!isDomReadyRef.current) {
+        return;
+      }
 
-    try {
-      if (compactMode && !compactCssKeyRef.current) {
-        compactCssKeyRef.current = await webview.insertCSS(COMPACT_MODE_CSS);
-      } else if (!compactMode && compactCssKeyRef.current) {
-        await webview.removeInsertedCSS(compactCssKeyRef.current);
+      try {
+        if (compactMode && !compactCssKeyRef.current) {
+          compactCssKeyRef.current = await webview.insertCSS(COMPACT_MODE_CSS);
+        } else if (!compactMode && compactCssKeyRef.current) {
+          await webview.removeInsertedCSS(compactCssKeyRef.current);
+          compactCssKeyRef.current = null;
+        }
+      } catch {
         compactCssKeyRef.current = null;
       }
-    } catch {
-      compactCssKeyRef.current = null;
-    }
 
-    try {
-      if (readOnly && !readOnlyCssKeyRef.current) {
-        readOnlyCssKeyRef.current = await webview.insertCSS(READ_ONLY_LOCK_CSS);
-      } else if (!readOnly && readOnlyCssKeyRef.current) {
-        await webview.removeInsertedCSS(readOnlyCssKeyRef.current);
+      try {
+        if (readOnly && !readOnlyCssKeyRef.current) {
+          readOnlyCssKeyRef.current = await webview.insertCSS(READ_ONLY_LOCK_CSS);
+        } else if (!readOnly && readOnlyCssKeyRef.current) {
+          await webview.removeInsertedCSS(readOnlyCssKeyRef.current);
+          readOnlyCssKeyRef.current = null;
+        }
+      } catch {
         readOnlyCssKeyRef.current = null;
       }
-    } catch {
-      readOnlyCssKeyRef.current = null;
-    }
+    };
+
+    const next = styleSyncChainRef.current.then(run, run);
+    styleSyncChainRef.current = next;
+    return next;
   };
 
   useEffect(() => {
@@ -219,9 +233,11 @@ export function TimelineColumnView({
       isDomReadyRef.current = true;
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
-      void syncInjectedStyles(webview, column.compactMode, column.readOnly).finally(() => {
-        scheduleReveal(80);
-      });
+      void enqueueStyleSync(webview, compactModeRef.current, readOnlyRef.current).finally(
+        () => {
+          scheduleReveal(80);
+        }
+      );
       void pollUnreadCounts();
     };
 
@@ -265,14 +281,14 @@ export function TimelineColumnView({
       webview.removeEventListener('did-navigate', handleDidNavigate);
       webview.removeEventListener('did-navigate-in-page', handleDidNavigate);
     };
-  }, [isElectronRuntime, column.id, account.id, column.compactMode, column.readOnly]);
+  }, [isElectronRuntime, column.id, account.id]);
 
   useEffect(() => {
     const webview = webviewRef.current;
     if (!webview || !isElectronRuntime) {
       return;
     }
-    void syncInjectedStyles(webview, column.compactMode, column.readOnly);
+    void enqueueStyleSync(webview, column.compactMode, column.readOnly);
   }, [column.compactMode, column.readOnly, isElectronRuntime]);
 
   useEffect(() => {
@@ -447,6 +463,7 @@ export function TimelineColumnView({
     <section
       className="timeline-column"
       style={{ width: `${column.width}px` }}
+      hidden={isHidden}
       data-column-id={column.id}
       data-active={isActive}
       data-dragging={isDragging}

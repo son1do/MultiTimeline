@@ -55,6 +55,8 @@ export function App() {
   >({});
 
   const saveTimerRef = useRef<number | null>(null);
+  const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
+  const hasPendingSaveRef = useRef(false);
   const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
   const lastNotifiedAtRef = useRef<Record<string, number>>({});
 
@@ -74,12 +76,16 @@ export function App() {
     if (!workspace) {
       return;
     }
+    latestWorkspaceRef.current = workspace;
+    hasPendingSaveRef.current = true;
     document.documentElement.dataset.theme = workspace.theme;
 
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
     }
     saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      hasPendingSaveRef.current = false;
       void saveWorkspaceState(workspace);
     }, 250);
 
@@ -89,6 +95,25 @@ export function App() {
       }
     };
   }, [workspace]);
+
+  useEffect(() => {
+    const flushWorkspaceSave = () => {
+      if (!hasPendingSaveRef.current || !latestWorkspaceRef.current) {
+        return;
+      }
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      hasPendingSaveRef.current = false;
+      void saveWorkspaceState(latestWorkspaceRef.current);
+    };
+
+    window.addEventListener('beforeunload', flushWorkspaceSave);
+    return () => {
+      window.removeEventListener('beforeunload', flushWorkspaceSave);
+    };
+  }, []);
 
   const accountMap = useMemo(() => {
     const map = new Map<string, AccountProfile>();
@@ -312,14 +337,19 @@ export function App() {
       if (!prev) {
         return prev;
       }
-      const idx = prev.columns.findIndex((c) => c.id === columnId);
-      const targetIdx = idx + direction;
-      if (idx < 0 || targetIdx < 0 || targetIdx >= prev.columns.length) {
+      const matchingIndices = prev.columns
+        .map((col, idx) => ({ col, idx }))
+        .filter(({ col }) => !filterAccountId || col.accountId === filterAccountId);
+      const pos = matchingIndices.findIndex(({ col }) => col.id === columnId);
+      const targetPos = pos + direction;
+      if (pos < 0 || targetPos < 0 || targetPos >= matchingIndices.length) {
         return prev;
       }
+      const fromIdx = matchingIndices[pos].idx;
+      const toIdx = matchingIndices[targetPos].idx;
       const nextColumns = [...prev.columns];
-      const [moved] = nextColumns.splice(idx, 1);
-      nextColumns.splice(targetIdx, 0, moved);
+      const [moved] = nextColumns.splice(fromIdx, 1);
+      nextColumns.splice(toIdx, 0, moved);
       return withUpdatedColumns(prev, nextColumns);
     });
   };
@@ -558,6 +588,20 @@ export function App() {
     if (filterAccountId === accountId) {
       setFilterAccountId(null);
     }
+    delete prevUnreadByAccountRef.current[accountId];
+    delete lastNotifiedAtRef.current[accountId];
+    setColumnUnreadMap((prev) => {
+      const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
+      let changed = false;
+      for (const [colId, entry] of Object.entries(prev)) {
+        if (entry.accountId === accountId) {
+          changed = true;
+        } else {
+          next[colId] = entry;
+        }
+      }
+      return changed ? next : prev;
+    });
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -665,7 +709,7 @@ export function App() {
       />
 
       <main className="deck-stage" data-dragging={Boolean(draggingColumnId)}>
-        {visibleColumns.length === 0 ? (
+        {visibleColumns.length === 0 && (
           <div className="deck-empty">
             <h2>表示中のカラムがありません</h2>
             <p>
@@ -690,60 +734,62 @@ export function App() {
               )}
             </div>
           </div>
-        ) : (
-          visibleColumns.map((column, idx) => {
-            const account = accountMap.get(column.accountId);
-            if (!account) {
-              return null;
-            }
-            return (
-              <TimelineColumnView
-                key={column.id}
-                column={column}
-                account={account}
-                unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
-                index={idx}
-                totalCount={visibleColumns.length}
-                isActive={activeColumnId === column.id}
-                isDragging={draggingColumnId === column.id}
-                dropEdge={
-                  dropTarget &&
-                  dropTarget.columnId === column.id &&
-                  draggingColumnId !== column.id
-                    ? dropTarget.edge
-                    : null
-                }
-                reloadSignal={reloadSignal}
-                scrollTopSignal={scrollTopSignal}
-                onFocusColumn={setActiveColumnId}
-                onUpdateColumn={handleUpdateColumn}
-                onMoveColumn={handleMoveColumn}
-                onRemoveColumn={handleRemoveColumn}
-                onResizeStateChange={setIsAnyResizing}
-                onReportUnreadCounts={handleReportUnreadCounts}
-                onDragStartColumn={setDraggingColumnId}
-                onDragOverColumn={(columnId, edge) =>
-                  setDropTarget((prev) =>
-                    prev && prev.columnId === columnId && prev.edge === edge
-                      ? prev
-                      : { columnId, edge }
-                  )
-                }
-                onDropColumn={(targetId, edge) => {
-                  if (draggingColumnId) {
-                    handleReorderColumn(draggingColumnId, targetId, edge);
-                  }
-                  setDraggingColumnId(null);
-                  setDropTarget(null);
-                }}
-                onDragEndColumn={() => {
-                  setDraggingColumnId(null);
-                  setDropTarget(null);
-                }}
-              />
-            );
-          })
         )}
+        {workspace.columns.map((column) => {
+          const account = accountMap.get(column.accountId);
+          if (!account) {
+            return null;
+          }
+          const isHidden = Boolean(filterAccountId && column.accountId !== filterAccountId);
+          const visibleIndex = visibleColumns.findIndex((c) => c.id === column.id);
+          return (
+            <TimelineColumnView
+              key={column.id}
+              column={column}
+              account={account}
+              unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
+              index={visibleIndex >= 0 ? visibleIndex : 0}
+              totalCount={visibleColumns.length}
+              isHidden={isHidden}
+              isActive={activeColumnId === column.id}
+              isDragging={draggingColumnId === column.id}
+              dropEdge={
+                dropTarget &&
+                dropTarget.columnId === column.id &&
+                draggingColumnId !== column.id
+                  ? dropTarget.edge
+                  : null
+              }
+              reloadSignal={reloadSignal}
+              scrollTopSignal={scrollTopSignal}
+              onFocusColumn={setActiveColumnId}
+              onUpdateColumn={handleUpdateColumn}
+              onMoveColumn={handleMoveColumn}
+              onRemoveColumn={handleRemoveColumn}
+              onResizeStateChange={setIsAnyResizing}
+              onReportUnreadCounts={handleReportUnreadCounts}
+              onDragStartColumn={setDraggingColumnId}
+              onDragOverColumn={(columnId, edge) =>
+                setDropTarget((prev) =>
+                  prev && prev.columnId === columnId && prev.edge === edge
+                    ? prev
+                    : { columnId, edge }
+                )
+              }
+              onDropColumn={(targetId, edge) => {
+                if (draggingColumnId) {
+                  handleReorderColumn(draggingColumnId, targetId, edge);
+                }
+                setDraggingColumnId(null);
+                setDropTarget(null);
+              }}
+              onDragEndColumn={() => {
+                setDraggingColumnId(null);
+                setDropTarget(null);
+              }}
+            />
+          );
+        })}
       </main>
 
       {isAnyResizing && <div className="resize-overlay-shield" />}
