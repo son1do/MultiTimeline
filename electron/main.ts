@@ -751,6 +751,7 @@ ipcMain.handle(
       title,
       body,
       icon: resolveBuildAssetPath('icon.png'),
+      silent: Boolean(payload?.silent),
     });
     notification.on('click', () => {
       focusPrimaryWindow();

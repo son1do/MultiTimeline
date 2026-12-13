@@ -34,9 +34,40 @@ export interface UnreadCounts {
   dm: number;
 }
 
+export type NotificationCategory = 'reply' | 'like' | 'repost' | 'follow' | 'other';
+
+export interface NotificationPreferences {
+  categories: {
+    reply: boolean;
+    like: boolean;
+    repost: boolean;
+    follow: boolean;
+  };
+  silentNotifications: boolean;
+  silentDm: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  categories: {
+    reply: true,
+    like: true,
+    repost: true,
+    follow: true,
+  },
+  silentNotifications: false,
+  silentDm: false,
+};
+
+export interface NotificationFeedItem {
+  id: string;
+  category: NotificationCategory;
+  summary: string;
+}
+
 export interface DesktopNotificationPayload {
   title: string;
   body: string;
+  silent?: boolean;
 }
 
 export type AppShortcutAction =
@@ -75,6 +106,7 @@ export interface WorkspaceState {
   theme: ThemeMode;
   minimizeToTray?: boolean;
   mutedKeywords?: string[];
+  notificationPreferences?: NotificationPreferences;
   accounts: AccountProfile[];
   columns: TimelineColumn[];
   presets?: WorkspacePreset[];
