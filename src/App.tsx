@@ -20,6 +20,8 @@ import { TimelineColumnView } from './components/TimelineColumnView';
 import { AddColumnDialog } from './components/AddColumnDialog';
 import { AccountManagerDialog } from './components/AccountManagerDialog';
 import { PresetManagerDialog } from './components/PresetManagerDialog';
+import { QuickPostDialog } from './components/QuickPostDialog';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
 
 function withUpdatedColumns(
   prev: WorkspaceState,
@@ -36,12 +38,27 @@ function withUpdatedColumns(
   };
 }
 
+function withUpdatedHiddenAccounts(
+  prev: WorkspaceState,
+  nextHiddenIds: string[]
+): WorkspaceState {
+  const presets = prev.presets ?? [];
+  const activeId = prev.activePresetId;
+  return {
+    ...prev,
+    presets: presets.map((preset) =>
+      preset.id === activeId ? { ...preset, hiddenAccountIds: nextHiddenIds } : preset
+    ),
+  };
+}
+
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
-  const [hiddenAccountIds, setHiddenAccountIds] = useState<string[]>([]);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
   const [presetManagerOpen, setPresetManagerOpen] = useState(false);
+  const [quickPostOpen, setQuickPostOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [reloadSignal, setReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
     Record<string, number>
@@ -151,6 +168,14 @@ export function App() {
     return counts;
   }, [workspace]);
 
+  const hiddenAccountIds = useMemo(() => {
+    if (!workspace) {
+      return [];
+    }
+    const active = (workspace.presets ?? []).find((p) => p.id === workspace.activePresetId);
+    return active?.hiddenAccountIds ?? [];
+  }, [workspace]);
+
   const visibleColumns = useMemo(() => {
     if (!workspace) {
       return [];
@@ -191,12 +216,12 @@ export function App() {
         continue;
       }
 
-      if (account.notificationsEnabled === false) {
-        continue;
-      }
+      const notifEnabled = account.notificationsEnabled !== false;
+      const dmEnabled =
+        (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
 
-      const notifIncreased = current.notifications > prev.notifications;
-      const dmIncreased = current.dm > prev.dm;
+      const notifIncreased = notifEnabled && current.notifications > prev.notifications;
+      const dmIncreased = dmEnabled && current.dm > prev.dm;
       if (!notifIncreased && !dmIncreased) {
         continue;
       }
@@ -340,7 +365,18 @@ export function App() {
 
   const executeShortcut = useCallback(
     (action: AppShortcutAction) => {
-      if (addColumnOpen || accountManagerOpen || presetManagerOpen) {
+      if (action.type === 'open-shortcuts-help') {
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      if (
+        addColumnOpen ||
+        accountManagerOpen ||
+        presetManagerOpen ||
+        quickPostOpen ||
+        shortcutsOpen
+      ) {
         return;
       }
 
@@ -351,6 +387,11 @@ export function App() {
         case 'add-column':
           if (workspace && workspace.accounts.length > 0) {
             setAddColumnOpen(true);
+          }
+          break;
+        case 'open-quick-post':
+          if (workspace && workspace.accounts.length > 0) {
+            setQuickPostOpen(true);
           }
           break;
         case 'scroll-all-top':
@@ -394,6 +435,8 @@ export function App() {
       addColumnOpen,
       accountManagerOpen,
       presetManagerOpen,
+      quickPostOpen,
+      shortcutsOpen,
     ]
   );
 
@@ -466,6 +509,18 @@ export function App() {
       if (event.shiftKey && key === 'l') {
         event.preventDefault();
         executeShortcut({ type: 'toggle-active-readonly' });
+        return;
+      }
+
+      if (event.shiftKey && key === 'p') {
+        event.preventDefault();
+        executeShortcut({ type: 'open-quick-post' });
+        return;
+      }
+
+      if (!event.shiftKey && (key === '/' || key === '?')) {
+        event.preventDefault();
+        executeShortcut({ type: 'open-shortcuts-help' });
         return;
       }
 
@@ -626,7 +681,6 @@ export function App() {
     if (presetId === activePresetId) {
       return;
     }
-    setHiddenAccountIds([]);
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -648,9 +702,9 @@ export function App() {
   const handleCreatePreset = (payload: { name: string; copyCurrent: boolean }) => {
     const nextPreset = createPreset(
       payload.name,
-      payload.copyCurrent ? workspace.columns : []
+      payload.copyCurrent ? workspace.columns : [],
+      payload.copyCurrent ? hiddenAccountIds : []
     );
-    setHiddenAccountIds([]);
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -689,8 +743,11 @@ export function App() {
     if (!source) {
       return;
     }
-    const duplicated = createPreset(`${source.name} (コピー)`, source.columns);
-    setHiddenAccountIds([]);
+    const duplicated = createPreset(
+      `${source.name} (コピー)`,
+      source.columns,
+      source.hiddenAccountIds ?? []
+    );
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -730,7 +787,6 @@ export function App() {
       };
     });
     if (activePresetId === presetId) {
-      setHiddenAccountIds([]);
       setActiveColumnId(null);
       resetColumnUnreadTracking();
     }
@@ -742,6 +798,7 @@ export function App() {
     color: AccentColorId;
     defaultReadOnly: boolean;
     notificationsEnabled: boolean;
+    dmNotificationsEnabled: boolean;
     openHomeColumn: boolean;
   }) => {
     const nextAccount = createAccount({
@@ -750,6 +807,7 @@ export function App() {
       color: payload.color,
       defaultReadOnly: payload.defaultReadOnly,
       notificationsEnabled: payload.notificationsEnabled,
+      dmNotificationsEnabled: payload.dmNotificationsEnabled,
     });
     const createdColumn = payload.openHomeColumn
       ? createColumn({
@@ -787,7 +845,6 @@ export function App() {
     if (target && window.desktop) {
       void window.desktop.clearAccountSession(target.partition).catch(() => {});
     }
-    setHiddenAccountIds((prev) => prev.filter((id) => id !== accountId));
     delete prevUnreadByAccountRef.current[accountId];
     delete lastNotifiedAtRef.current[accountId];
     for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
@@ -815,6 +872,9 @@ export function App() {
       const nextPresets = (prev.presets ?? []).map((preset) => ({
         ...preset,
         columns: preset.columns.filter((c) => c.accountId !== accountId),
+        hiddenAccountIds: (preset.hiddenAccountIds ?? []).filter(
+          (id) => id !== accountId
+        ),
       }));
       return {
         ...prev,
@@ -888,16 +948,44 @@ export function App() {
     });
   };
 
+  const handleToggleAccountDmNotifications = (accountId: string) => {
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      return {
+        ...prev,
+        accounts: prev.accounts.map((account) => {
+          if (account.id !== accountId) {
+            return account;
+          }
+          const currentDmOn =
+            (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
+          return {
+            ...account,
+            dmNotificationsEnabled: !currentDmOn,
+          };
+        }),
+      };
+    });
+  };
+
   const handleToggleAccountVisibility = (accountId: string) => {
-    setHiddenAccountIds((prev) =>
-      prev.includes(accountId)
-        ? prev.filter((id) => id !== accountId)
-        : [...prev, accountId]
-    );
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const active = (prev.presets ?? []).find((p) => p.id === prev.activePresetId);
+      const current = active?.hiddenAccountIds ?? [];
+      const next = current.includes(accountId)
+        ? current.filter((id) => id !== accountId)
+        : [...current, accountId];
+      return withUpdatedHiddenAccounts(prev, next);
+    });
   };
 
   const handleShowAllAccounts = () => {
-    setHiddenAccountIds([]);
+    setWorkspace((prev) => (prev ? withUpdatedHiddenAccounts(prev, []) : prev));
   };
 
   const handleJumpToAccountUnread = (accountId: string) => {
@@ -920,9 +1008,19 @@ export function App() {
       }) ??
       accountColumns[0];
 
-    setHiddenAccountIds((prev) =>
-      prev.includes(accountId) ? prev.filter((id) => id !== accountId) : prev
-    );
+    if (hiddenAccountIds.includes(accountId)) {
+      setWorkspace((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const active = (prev.presets ?? []).find((p) => p.id === prev.activePresetId);
+        const current = active?.hiddenAccountIds ?? [];
+        return withUpdatedHiddenAccounts(
+          prev,
+          current.filter((id) => id !== accountId)
+        );
+      });
+    }
 
     setActiveColumnId(targetCol.id);
     setHighlightedColumnId(targetCol.id);
@@ -938,6 +1036,27 @@ export function App() {
       const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
       el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     });
+  };
+
+  const handleToggleMinimizeToTray = () => {
+    const next = !Boolean(workspace.minimizeToTray);
+    setWorkspace((prev) => (prev ? { ...prev, minimizeToTray: next } : prev));
+    if (window.desktop) {
+      void window.desktop.setMinimizeToTray(next).catch(() => {});
+    }
+  };
+
+  const handleOpenQuickPostAccount = (account: AccountProfile) => {
+    if (window.desktop) {
+      void window.desktop
+        .openQuickPost({
+          partition: account.partition,
+          accountName: account.name,
+        })
+        .catch(() => {});
+    } else {
+      window.open('https://x.com/compose/post', '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleToggleTheme = () => {
@@ -959,6 +1078,7 @@ export function App() {
         visibleColumnCount={visibleColumns.length}
         hiddenAccountIds={hiddenAccountIds}
         theme={workspace.theme}
+        minimizeToTray={Boolean(workspace.minimizeToTray)}
         onSelectPreset={handleSelectPreset}
         onOpenPresetManager={() => setPresetManagerOpen(true)}
         onToggleAccountVisibility={handleToggleAccountVisibility}
@@ -966,8 +1086,11 @@ export function App() {
         onJumpToAccountUnread={handleJumpToAccountUnread}
         onReloadAll={() => setReloadSignal((n) => n + 1)}
         onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
+        onOpenQuickPost={() => setQuickPostOpen(true)}
         onOpenAddColumn={() => setAddColumnOpen(true)}
         onOpenAccountManager={() => setAccountManagerOpen(true)}
+        onOpenShortcutsHelp={() => setShortcutsOpen(true)}
+        onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleTheme={handleToggleTheme}
       />
 
@@ -1094,6 +1217,7 @@ export function App() {
         onAddAccount={handleAddAccount}
         onUpdateAccount={handleUpdateAccount}
         onToggleNotifications={handleToggleAccountNotifications}
+        onToggleDmNotifications={handleToggleAccountDmNotifications}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}
       />
@@ -1108,6 +1232,18 @@ export function App() {
         onRenamePreset={handleRenamePreset}
         onDuplicatePreset={handleDuplicatePreset}
         onDeletePreset={handleDeletePreset}
+      />
+
+      <QuickPostDialog
+        open={quickPostOpen}
+        accounts={workspace.accounts}
+        onClose={() => setQuickPostOpen(false)}
+        onSelectAccount={handleOpenQuickPostAccount}
+      />
+
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
     </div>
   );

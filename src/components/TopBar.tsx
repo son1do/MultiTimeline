@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
 import {
+  ArrowDownToLine,
   ArrowUpToLine,
+  Keyboard,
   Layers,
   Moon,
+  PenSquare,
   Plus,
   RefreshCw,
   Sun,
@@ -25,6 +28,7 @@ interface TopBarProps {
   visibleColumnCount: number;
   hiddenAccountIds: string[];
   theme: ThemeMode;
+  minimizeToTray: boolean;
   onSelectPreset: (presetId: string) => void;
   onOpenPresetManager: () => void;
   onToggleAccountVisibility: (accountId: string) => void;
@@ -32,8 +36,11 @@ interface TopBarProps {
   onJumpToAccountUnread: (accountId: string) => void;
   onReloadAll: () => void;
   onScrollAllTop: () => void;
+  onOpenQuickPost: () => void;
   onOpenAddColumn: () => void;
   onOpenAccountManager: () => void;
+  onOpenShortcutsHelp: () => void;
+  onToggleMinimizeToTray: () => void;
   onToggleTheme: () => void;
 }
 
@@ -46,6 +53,7 @@ export function TopBar({
   visibleColumnCount,
   hiddenAccountIds,
   theme,
+  minimizeToTray,
   onSelectPreset,
   onOpenPresetManager,
   onToggleAccountVisibility,
@@ -53,8 +61,11 @@ export function TopBar({
   onJumpToAccountUnread,
   onReloadAll,
   onScrollAllTop,
+  onOpenQuickPost,
   onOpenAddColumn,
   onOpenAccountManager,
+  onOpenShortcutsHelp,
+  onToggleMinimizeToTray,
   onToggleTheme,
 }: TopBarProps) {
   const presetStripRef = useRef<HTMLDivElement | null>(null);
@@ -120,7 +131,10 @@ export function TopBar({
             onClick={onShowAllAccounts}
             title="全アカウントを表示"
           >
-            すべて
+            <span>すべて</span>
+            {hiddenAccountIds.length > 0 && (
+              <span className="all-hidden-count">({hiddenAccountIds.length}非表示)</span>
+            )}
           </button>
           {accounts.map((account) => {
             const isVisible = !hiddenAccountIds.includes(account.id);
@@ -201,6 +215,17 @@ export function TopBar({
         <button
           type="button"
           className="btn"
+          onClick={onOpenQuickPost}
+          disabled={accounts.length === 0}
+          title="送信元アカウントを選んで新規ポストを開く (Ctrl+Shift+P)"
+        >
+          <PenSquare size={13} strokeWidth={1.75} />
+          <span>投稿</span>
+        </button>
+
+        <button
+          type="button"
+          className="btn"
           onClick={onOpenAccountManager}
         >
           <Users size={14} strokeWidth={1.75} />
@@ -215,6 +240,31 @@ export function TopBar({
         >
           <Plus size={14} strokeWidth={2} />
           <span>カラム追加</span>
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          data-active={minimizeToTray}
+          onClick={onToggleMinimizeToTray}
+          title={
+            minimizeToTray
+              ? 'トレイ常駐 ON（×ボタンでバックグラウンド常駐）'
+              : 'トレイ常駐 OFF（×ボタンで終了）'
+          }
+          aria-label="トレイ常駐モード切替"
+        >
+          <ArrowDownToLine size={14} strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onOpenShortcutsHelp}
+          title="キーボードショートカット一覧 (Ctrl+/)"
+          aria-label="キーボードショートカット一覧"
+        >
+          <Keyboard size={14} strokeWidth={1.75} />
         </button>
 
         <button

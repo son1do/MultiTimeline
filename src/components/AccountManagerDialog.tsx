@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, Check, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
+import {
+  Bell,
+  BellOff,
+  Check,
+  LogOut,
+  Mail,
+  MailX,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { AccentColorId, AccountProfile } from '../../shared/types';
 import { ACCENT_COLORS } from '../../shared/types';
 
@@ -14,6 +25,7 @@ interface AccountManagerDialogProps {
     color: AccentColorId;
     defaultReadOnly: boolean;
     notificationsEnabled: boolean;
+    dmNotificationsEnabled: boolean;
     openHomeColumn: boolean;
   }) => void;
   onUpdateAccount: (
@@ -26,6 +38,7 @@ interface AccountManagerDialogProps {
     }
   ) => void;
   onToggleNotifications: (accountId: string) => void;
+  onToggleDmNotifications: (accountId: string) => void;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
 }
@@ -40,6 +53,7 @@ export function AccountManagerDialog({
   onAddAccount,
   onUpdateAccount,
   onToggleNotifications,
+  onToggleDmNotifications,
   onResetSession,
   onDeleteAccount,
 }: AccountManagerDialogProps) {
@@ -49,6 +63,7 @@ export function AccountManagerDialog({
   const [color, setColor] = useState<AccentColorId>('sage');
   const [defaultReadOnly, setDefaultReadOnly] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [dmNotificationsEnabled, setDmNotificationsEnabled] = useState(true);
   const [openHomeColumn, setOpenHomeColumn] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -69,6 +84,7 @@ export function AccountManagerDialog({
       setHandle('');
       setDefaultReadOnly(false);
       setNotificationsEnabled(true);
+      setDmNotificationsEnabled(true);
       setOpenHomeColumn(true);
       setEditingAccountId(null);
       setEditingName('');
@@ -100,6 +116,7 @@ export function AccountManagerDialog({
       color,
       defaultReadOnly,
       notificationsEnabled,
+      dmNotificationsEnabled,
       openHomeColumn,
     });
     setName('');
@@ -279,6 +296,8 @@ export function AccountManagerDialog({
                   );
                 }
 
+                const notifOn = account.notificationsEnabled !== false;
+                const dmOn = (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
                 return (
                   <div key={account.id} className="account-row">
                     <div className="account-row-main">
@@ -293,8 +312,8 @@ export function AccountManagerDialog({
                         </span>
                         <span className="account-row-sub">
                           {count} col
-                          {account.defaultReadOnly ? ' · default RO' : ''}
-                          {account.notificationsEnabled === false ? ' · notify OFF' : ' · notify ON'}
+                          {account.defaultReadOnly ? ' · RO' : ''}
+                          {` · 通知:${notifOn ? 'ON' : 'OFF'} / DM:${dmOn ? 'ON' : 'OFF'}`}
                         </span>
                       </div>
                     </div>
@@ -303,19 +322,37 @@ export function AccountManagerDialog({
                       <button
                         type="button"
                         className="icon-btn"
-                        data-active={account.notificationsEnabled !== false}
+                        data-active={notifOn}
                         onClick={() => onToggleNotifications(account.id)}
                         title={
-                          account.notificationsEnabled !== false
-                            ? 'デスクトップ通知をオフにする'
-                            : 'デスクトップ通知をオンにする'
+                          notifOn
+                            ? '通常通知のデスクトップ通知をオフにする'
+                            : '通常通知のデスクトップ通知をオンにする'
                         }
-                        aria-label={`${account.name}のデスクトップ通知を切替`}
+                        aria-label={`${account.name}の通常通知を切替`}
                       >
-                        {account.notificationsEnabled !== false ? (
+                        {notifOn ? (
                           <Bell size={13} strokeWidth={1.75} />
                         ) : (
                           <BellOff size={13} strokeWidth={1.75} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        data-active={dmOn}
+                        onClick={() => onToggleDmNotifications(account.id)}
+                        title={
+                          dmOn
+                            ? 'DMのデスクトップ通知をオフにする'
+                            : 'DMのデスクトップ通知をオンにする'
+                        }
+                        aria-label={`${account.name}のDM通知を切替`}
+                      >
+                        {dmOn ? (
+                          <Mail size={13} strokeWidth={1.75} />
+                        ) : (
+                          <MailX size={13} strokeWidth={1.75} />
                         )}
                       </button>
                       <button
@@ -425,7 +462,16 @@ export function AccountManagerDialog({
               checked={notificationsEnabled}
               onChange={(e) => setNotificationsEnabled(e.target.checked)}
             />
-            <span>新着通知・DMをWindowsデスクトップ通知で受け取る</span>
+            <span>通常通知を Windows デスクトップ通知で受け取る</span>
+          </label>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={dmNotificationsEnabled}
+              onChange={(e) => setDmNotificationsEnabled(e.target.checked)}
+            />
+            <span>新着 DM を Windows デスクトップ通知で受け取る</span>
           </label>
 
           <label className="checkbox-row">

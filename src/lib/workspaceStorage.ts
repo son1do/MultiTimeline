@@ -21,8 +21,10 @@ export function createAccount(params: {
   color: AccentColorId;
   defaultReadOnly?: boolean;
   notificationsEnabled?: boolean;
+  dmNotificationsEnabled?: boolean;
 }): AccountProfile {
   const id = createId('acct');
+  const notificationsEnabled = params.notificationsEnabled ?? true;
   return {
     id,
     name: params.name.trim() || 'Account',
@@ -30,7 +32,8 @@ export function createAccount(params: {
     color: params.color,
     partition: `persist:account-${id}`,
     defaultReadOnly: Boolean(params.defaultReadOnly),
-    notificationsEnabled: params.notificationsEnabled ?? true,
+    notificationsEnabled,
+    dmNotificationsEnabled: params.dmNotificationsEnabled ?? notificationsEnabled,
     createdAt: Date.now(),
   };
 }
@@ -60,12 +63,14 @@ export function createColumn(params: {
 
 export function createPreset(
   name: string,
-  columns: TimelineColumn[] = []
+  columns: TimelineColumn[] = [],
+  hiddenAccountIds: string[] = []
 ): WorkspacePreset {
   return {
     id: createId('preset'),
     name: name.trim() || 'プリセット',
     columns: columns.map((col) => ({ ...col, id: createId('col') })),
+    hiddenAccountIds: [...hiddenAccountIds],
   };
 }
 
@@ -75,12 +80,16 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
       ? state.presets.map((preset) => ({
           ...preset,
           columns: Array.isArray(preset.columns) ? preset.columns : [],
+          hiddenAccountIds: Array.isArray(preset.hiddenAccountIds)
+            ? preset.hiddenAccountIds
+            : [],
         }))
       : [
           {
             id: 'preset_default',
             name: 'デフォルト',
             columns: Array.isArray(state.columns) ? state.columns : [],
+            hiddenAccountIds: [],
           },
         ];
 
