@@ -13,8 +13,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { AccentColorId, AccountProfile } from '../../shared/types';
-import { ACCENT_COLORS } from '../../shared/types';
+import type { AccentColorId, AccountProfile, ServiceKind } from '../../shared/types';
+import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
 
 interface AccountManagerDialogProps {
   open: boolean;
@@ -24,6 +24,7 @@ interface AccountManagerDialogProps {
   onAddAccount: (payload: {
     name: string;
     handle: string;
+    service: ServiceKind;
     color: AccentColorId;
     defaultReadOnly: boolean;
     notificationsEnabled: boolean;
@@ -64,6 +65,7 @@ export function AccountManagerDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
+  const [service, setService] = useState<ServiceKind>('x');
   const [color, setColor] = useState<AccentColorId>('sage');
   const [defaultReadOnly, setDefaultReadOnly] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -87,6 +89,7 @@ export function AccountManagerDialog({
       setColor(nextColor);
       setName('');
       setHandle('');
+      setService('x');
       setDefaultReadOnly(false);
       setNotificationsEnabled(true);
       setDmNotificationsEnabled(true);
@@ -119,6 +122,7 @@ export function AccountManagerDialog({
     onAddAccount({
       name: name.trim(),
       handle: handle.trim().replace(/^@/, ''),
+      service,
       color,
       defaultReadOnly,
       notificationsEnabled,
@@ -303,6 +307,7 @@ export function AccountManagerDialog({
                   );
                 }
 
+                const accountService = getAccountService(account);
                 const notifOn = account.notificationsEnabled !== false;
                 const dmOn = (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
                 return (
@@ -314,6 +319,9 @@ export function AccountManagerDialog({
                       />
                       <div className="account-row-text">
                         <span className="account-row-name">
+                          <span className="service-badge" data-service={accountService}>
+                            {SERVICE_META[accountService].shortLabel}
+                          </span>
                           {account.name}
                           {account.handle ? ` (@${account.handle})` : ''}
                         </span>
@@ -446,6 +454,25 @@ export function AccountManagerDialog({
 
         <form onSubmit={handleCreateSubmit} className="field-group" style={{ gap: '12px' }}>
           <span className="field-label">新しいアカウント枠を追加</span>
+
+          <div className="field-group">
+            <span className="field-label">サービス</span>
+            <div className="service-selector" role="radiogroup" aria-label="サービス選択">
+              {(['x', 'bluesky'] as ServiceKind[]).map((svc) => (
+                <button
+                  key={svc}
+                  type="button"
+                  role="radio"
+                  aria-checked={service === svc}
+                  className="service-option-btn"
+                  data-selected={service === svc}
+                  onClick={() => setService(svc)}
+                >
+                  {SERVICE_META[svc].label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="field-group">
             <label className="field-label" htmlFor="acct-name">

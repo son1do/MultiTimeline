@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { PenSquare, X } from 'lucide-react';
 import type { AccountProfile } from '../../shared/types';
-import { ACCENT_COLORS } from '../../shared/types';
+import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
 
 interface QuickPostDialogProps {
   open: boolean;
@@ -70,35 +70,42 @@ export function QuickPostDialog({
         </span>
 
         <div className="account-list">
-          {accounts.map((account, idx) => (
-            <button
-              key={account.id}
-              ref={idx === 0 ? firstOptionRef : undefined}
-              type="button"
-              className="quick-post-option"
-              onClick={() => {
-                onSelectAccount(account);
-                onClose();
-              }}
-            >
-              <div className="account-row-main">
-                <span
-                  className="color-dot"
-                  style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
-                />
-                <div className="account-row-text">
-                  <span className="account-row-name">
-                    {account.name}
-                    {account.handle ? ` (@${account.handle})` : ''}
-                  </span>
-                  <span className="account-row-sub">
-                    {account.defaultReadOnly ? 'default RO' : '通常アカウント'}
-                  </span>
+          {accounts.map((account, idx) => {
+            const svc = getAccountService(account);
+            return (
+              <button
+                key={account.id}
+                ref={idx === 0 ? firstOptionRef : undefined}
+                type="button"
+                className="quick-post-option"
+                onClick={() => {
+                  onSelectAccount(account);
+                  onClose();
+                }}
+              >
+                <div className="account-row-main">
+                  <span
+                    className="color-dot"
+                    style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
+                  />
+                  <div className="account-row-text">
+                    <span className="account-row-name">
+                      <span className="service-badge" data-service={svc}>
+                        {SERVICE_META[svc].shortLabel}
+                      </span>
+                      {account.name}
+                      {account.handle ? ` (@${account.handle})` : ''}
+                    </span>
+                    <span className="account-row-sub">
+                      {SERVICE_META[svc].label}
+                      {account.defaultReadOnly ? ' · default RO' : ''}
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <PenSquare size={14} strokeWidth={1.75} className="quick-post-icon" />
-            </button>
-          ))}
+                <PenSquare size={14} strokeWidth={1.75} className="quick-post-icon" />
+              </button>
+            );
+          })}
         </div>
       </div>
 

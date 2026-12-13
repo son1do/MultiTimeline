@@ -4,7 +4,11 @@ import type {
   AccountProfile,
   ColumnViewKind,
 } from '../../shared/types';
-import { VIEW_PRESETS } from '../../shared/types';
+import {
+  getAccountService,
+  SERVICE_META,
+  VIEW_PRESETS_BY_SERVICE,
+} from '../../shared/types';
 
 interface AddColumnDialogProps {
   open: boolean;
@@ -36,6 +40,10 @@ export function AddColumnDialog({
   const [readOnly, setReadOnly] = useState(false);
   const [compactMode, setCompactMode] = useState(true);
 
+  const selectedAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  const selectedService = getAccountService(selectedAccount);
+  const servicePresets = VIEW_PRESETS_BY_SERVICE[selectedService];
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) {
@@ -45,12 +53,13 @@ export function AddColumnDialog({
     if (open) {
       const targetAccount =
         accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
+      const targetService = getAccountService(targetAccount);
       if (targetAccount) {
         setAccountId(targetAccount.id);
         setReadOnly(targetAccount.defaultReadOnly);
       }
       setViewKind('home');
-      setCustomUrl(VIEW_PRESETS.home.defaultUrl);
+      setCustomUrl(VIEW_PRESETS_BY_SERVICE[targetService].home.defaultUrl);
       setWidth(440);
       setCompactMode(true);
       if (!dialog.open) {
@@ -66,13 +75,17 @@ export function AddColumnDialog({
     const matched = accounts.find((a) => a.id === nextAccountId);
     if (matched) {
       setReadOnly(matched.defaultReadOnly);
+      const nextService = getAccountService(matched);
+      if (viewKind !== 'custom') {
+        setCustomUrl(VIEW_PRESETS_BY_SERVICE[nextService][viewKind].defaultUrl);
+      }
     }
   };
 
   const handleViewKindChange = (nextKind: ColumnViewKind) => {
     setViewKind(nextKind);
     if (nextKind !== 'custom') {
-      setCustomUrl(VIEW_PRESETS[nextKind].defaultUrl);
+      setCustomUrl(servicePresets[nextKind].defaultUrl);
     }
   };
 
@@ -90,7 +103,7 @@ export function AddColumnDialog({
     onSubmit({
       accountId,
       viewKind,
-      customUrl: viewKind === 'custom' ? customUrl : VIEW_PRESETS[viewKind].defaultUrl,
+      customUrl: viewKind === 'custom' ? customUrl : servicePresets[viewKind].defaultUrl,
       width,
       readOnly,
       compactMode,
@@ -132,12 +145,15 @@ export function AddColumnDialog({
               value={accountId}
               onChange={(e) => handleAccountChange(e.target.value)}
             >
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                  {account.handle ? ` (@${account.handle})` : ''}
-                </option>
-              ))}
+              {accounts.map((account) => {
+                const svc = getAccountService(account);
+                return (
+                  <option key={account.id} value={account.id}>
+                    [{SERVICE_META[svc].label}] {account.name}
+                    {account.handle ? ` (@${account.handle})` : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -151,9 +167,9 @@ export function AddColumnDialog({
               value={viewKind}
               onChange={(e) => handleViewKindChange(e.target.value as ColumnViewKind)}
             >
-              {(Object.keys(VIEW_PRESETS) as ColumnViewKind[]).map((kind) => (
+              {(Object.keys(servicePresets) as ColumnViewKind[]).map((kind) => (
                 <option key={kind} value={kind}>
-                  {VIEW_PRESETS[kind].label}
+                  {servicePresets[kind].label}
                 </option>
               ))}
             </select>
@@ -170,7 +186,11 @@ export function AddColumnDialog({
                 className="text-input"
                 value={customUrl}
                 onChange={(e) => setCustomUrl(e.target.value)}
-                placeholder="https://x.com/i/lists/..."
+                placeholder={
+                  selectedService === 'bluesky'
+                    ? 'https://bsky.app/profile/...'
+                    : 'https://x.com/i/lists/...'
+                }
                 required
               />
               <span className="field-hint">

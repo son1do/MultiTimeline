@@ -23,18 +23,24 @@ import type {
   AccountProfile,
   AutoRefreshInterval,
   ColumnViewKind,
+  ServiceKind,
   TimelineColumn,
   UnreadCounts,
 } from '../../shared/types';
-import { ACCENT_COLORS, VIEW_PRESETS } from '../../shared/types';
+import {
+  ACCENT_COLORS,
+  getAccountService,
+  SERVICE_META,
+  VIEW_PRESETS_BY_SERVICE,
+} from '../../shared/types';
 import type { ElectronWebViewElement } from '../types/webview';
 import {
   buildCleanFilterScript,
   buildReadOnlyKeyGuardScript,
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
-  COMPACT_MODE_CSS,
-  READ_ONLY_LOCK_CSS,
-  READ_UNREAD_COUNTS_SCRIPT,
+  getCompactModeCss,
+  getReadOnlyLockCss,
+  getReadUnreadCountsScript,
   SCROLL_TO_TOP_SCRIPT,
 } from '../lib/webviewScripts';
 
@@ -80,37 +86,68 @@ const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }>
   { value: 600, label: '10分ごと' },
 ];
 
-function normalizeXUrl(raw: string): string {
+function normalizeServiceUrl(raw: string, service: ServiceKind): string {
   const trimmed = raw.trim();
+  const origin = SERVICE_META[service].origin;
+  const fallback = VIEW_PRESETS_BY_SERVICE[service].home.defaultUrl;
   if (!trimmed) {
-    return 'https://x.com/home';
+    return fallback;
   }
   if (/^https?:\/\//i.test(trimmed)) {
     return trimmed;
   }
   if (trimmed.startsWith('/')) {
-    return `https://x.com${trimmed}`;
+    return `${origin}${trimmed}`;
   }
-  return `https://x.com/${trimmed}`;
+  return `${origin}/${trimmed}`;
 }
 
 const IGNORED_PATH_PREFIXES = new Set([
   'home',
   'notifications',
   'explore',
+  'search',
   'messages',
   'compose',
   'settings',
+  'feeds',
+  'lists',
   'i',
 ]);
 
 function extractPageHintFromUrl(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl);
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+
+    if (parsed.hostname === 'bsky.app' || parsed.hostname.endsWith('.bsky.app')) {
+      if (pathname === '/search') {
+        const q = parsed.searchParams.get('q')?.trim();
+        return q ? `「${q}」` : null;
+      }
+      const profileMatch = pathname.match(/^\/profile\/([^/]+)(?:\/(post|feed|lists)\/([^/]+))?/);
+      if (profileMatch) {
+        const handle = profileMatch[1];
+        const shortHandle = handle.endsWith('.bsky.social')
+          ? handle.slice(0, -'.bsky.social'.length)
+          : handle;
+        if (profileMatch[2] === 'post') {
+          return `@${shortHandle} · ポスト`;
+        }
+        if (profileMatch[2] === 'feed') {
+          return `Feed · @${shortHandle}`;
+        }
+        if (profileMatch[2] === 'lists') {
+          return `List · @${shortHandle}`;
+        }
+        return `@${shortHandle}`;
+      }
+      return null;
+    }
+
     if (!parsed.hostname.endsWith('x.com') && !parsed.hostname.endsWith('twitter.com')) {
       return parsed.hostname;
     }
-    const pathname = parsed.pathname.replace(/\/+$/, '');
     if (pathname === '/search') {
       const q = parsed.searchParams.get('q')?.trim();
       return q ? `「${q}」` : null;
@@ -194,6 +231,8 @@ export function TimelineColumnView({
 
   const isElectronRuntime = Boolean(window.desktop);
   const accent = ACCENT_COLORS[account.color];
+  const service = getAccountService(account);
+  const servicePresets = VIEW_PRESETS_BY_SERVICE[service];
 
   const enqueueStyleSync = (
     webview: ElectronWebViewElement,
@@ -207,7 +246,7 @@ export function TimelineColumnView({
 
       try {
         if (compactMode && !compactCssKeyRef.current) {
-          compactCssKeyRef.current = await webview.insertCSS(COMPACT_MODE_CSS);
+          compactCssKeyRef.current = await webview.insertCSS(getCompactModeCss(service));
         } else if (!compactMode && compactCssKeyRef.current) {
           await webview.removeInsertedCSS(compactCssKeyRef.current);
           compactCssKeyRef.current = null;
@@ -218,7 +257,7 @@ export function TimelineColumnView({
 
       try {
         if (readOnly && !readOnlyCssKeyRef.current) {
-          readOnlyCssKeyRef.current = await webview.insertCSS(READ_ONLY_LOCK_CSS);
+          readOnlyCssKeyRef.current = await webview.insertCSS(getReadOnlyLockCss(service));
         } else if (!readOnly && readOnlyCssKeyRef.current) {
           await webview.removeInsertedCSS(readOnlyCssKeyRef.current);
           readOnlyCssKeyRef.current = null;
@@ -228,14 +267,14 @@ export function TimelineColumnView({
       }
 
       try {
-        await webview.executeJavaScript(buildReadOnlyKeyGuardScript(readOnly));
+        await webview.executeJavaScript(buildReadOnlyKeyGuardScript(readOnly, service));
       } catch {
         // Ignore transient script errors during navigation
       }
 
       try {
         await webview.executeJavaScript(
-          buildCleanFilterScript(cleanModeRef.current, mutedKeywordsRef.current)
+          buildCleanFilterScript(cleanModeRef.current, mutedKeywordsRef.current, service)
         );
       } catch {
         // Ignore transient script errors during navigation
@@ -268,7 +307,7 @@ export function TimelineColumnView({
       }
       try {
         const result = (await webview.executeJavaScript(
-          READ_UNREAD_COUNTS_SCRIPT
+          getReadUnreadCountsScript(service)
         )) as Partial<UnreadCounts> | null;
         if (result && typeof result === 'object') {
           const notifications =
@@ -439,9 +478,11 @@ export function TimelineColumnView({
       return;
     }
     void webview
-      .executeJavaScript(buildCleanFilterScript(Boolean(column.cleanMode), mutedKeywords))
+      .executeJavaScript(
+        buildCleanFilterScript(Boolean(column.cleanMode), mutedKeywords, service)
+      )
       .catch(() => {});
-  }, [column.cleanMode, mutedKeywords, isElectronRuntime]);
+  }, [column.cleanMode, mutedKeywords, service, isElectronRuntime]);
 
   useEffect(() => {
     if (reloadSignal === 0) {
@@ -499,10 +540,10 @@ export function TimelineColumnView({
   }, [column.autoRefreshSec, isElectronRuntime]);
 
   const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
-    const normalized = normalizeXUrl(targetUrl);
+    const normalized = normalizeServiceUrl(targetUrl, service);
     onUpdateColumn(column.id, {
       url: normalized,
-      ...(viewKind ? { viewKind, title: VIEW_PRESETS[viewKind].label } : {}),
+      ...(viewKind ? { viewKind, title: servicePresets[viewKind].label } : {}),
     });
     setUrlDraft(normalized);
     if (webviewRef.current && isElectronRuntime) {
@@ -519,11 +560,11 @@ export function TimelineColumnView({
       onMarkAccountRead(account.id, 'dm');
     }
     if (nextKind === 'custom') {
-      onUpdateColumn(column.id, { viewKind: 'custom', title: VIEW_PRESETS.custom.label });
+      onUpdateColumn(column.id, { viewKind: 'custom', title: servicePresets.custom.label });
       setSettingsOpen(true);
       return;
     }
-    navigateTo(VIEW_PRESETS[nextKind].defaultUrl, nextKind);
+    navigateTo(servicePresets[nextKind].defaultUrl, nextKind);
   };
 
   const handleGoBack = () => {
@@ -683,7 +724,9 @@ export function TimelineColumnView({
           <span
             className="color-dot column-color-dot"
             style={{ backgroundColor: accent.hex, color: accent.hex }}
-            title={account.handle ? `${account.name} (@${account.handle})` : account.name}
+            title={`[${SERVICE_META[service].label}] ${
+              account.handle ? `${account.name} (@${account.handle})` : account.name
+            }`}
             aria-label={account.name}
           />
 
@@ -693,9 +736,9 @@ export function TimelineColumnView({
             onChange={(e) => handleViewChange(e.target.value as ColumnViewKind)}
             aria-label="表示ビュー"
           >
-            {(Object.keys(VIEW_PRESETS) as ColumnViewKind[]).map((kind) => (
+            {(Object.keys(servicePresets) as ColumnViewKind[]).map((kind) => (
               <option key={kind} value={kind}>
-                {VIEW_PRESETS[kind].label}
+                {servicePresets[kind].label}
               </option>
             ))}
           </select>
@@ -844,7 +887,9 @@ export function TimelineColumnView({
               className="text-input"
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}
-              placeholder="https://x.com/..."
+              placeholder={
+                service === 'bluesky' ? 'https://bsky.app/...' : 'https://x.com/...'
+              }
               aria-label="カスタムURL"
             />
             <button type="submit" className="btn">

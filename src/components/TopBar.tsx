@@ -20,7 +20,7 @@ import type {
   UnreadCounts,
   WorkspacePreset,
 } from '../../shared/types';
-import { ACCENT_COLORS } from '../../shared/types';
+import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
 
 interface TopBarProps {
   presets: WorkspacePreset[];
@@ -191,9 +191,10 @@ export function TopBar({
             const isVisible = !hiddenAccountIds.includes(account.id);
             const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
             const totalUnread = unread.notifications + unread.dm;
-            const accountTitle = account.handle
-              ? `${account.name} (@${account.handle})`
-              : account.name;
+            const svc = getAccountService(account);
+            const accountTitle = `[${SERVICE_META[svc].label}] ${
+              account.handle ? `${account.name} (@${account.handle})` : account.name
+            }`;
             const unreadDetailParts: string[] = [];
             if (unread.notifications > 0) {
               unreadDetailParts.push(`通知 ${unread.notifications}件`);

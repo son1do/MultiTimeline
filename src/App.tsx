@@ -4,10 +4,12 @@ import type {
   AccountProfile,
   AppShortcutAction,
   ColumnViewKind,
+  ServiceKind,
   TimelineColumn,
   UnreadCounts,
   WorkspaceState,
 } from '../shared/types';
+import { getAccountService, SERVICE_META } from '../shared/types';
 import {
   createAccount,
   createColumn,
@@ -891,6 +893,7 @@ export function App() {
   const handleAddAccount = (payload: {
     name: string;
     handle: string;
+    service: ServiceKind;
     color: AccentColorId;
     defaultReadOnly: boolean;
     notificationsEnabled: boolean;
@@ -900,6 +903,7 @@ export function App() {
     const nextAccount = createAccount({
       name: payload.name,
       handle: payload.handle,
+      service: payload.service,
       color: payload.color,
       defaultReadOnly: payload.defaultReadOnly,
       notificationsEnabled: payload.notificationsEnabled,
@@ -1230,15 +1234,17 @@ export function App() {
   };
 
   const handleOpenQuickPostAccount = (account: AccountProfile) => {
+    const service = getAccountService(account);
     if (window.desktop) {
       void window.desktop
         .openQuickPost({
           partition: account.partition,
           accountName: account.name,
+          service,
         })
         .catch(() => {});
     } else {
-      window.open('https://x.com/compose/post', '_blank', 'noopener,noreferrer');
+      window.open(SERVICE_META[service].composeUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
