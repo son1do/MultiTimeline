@@ -132,6 +132,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.dataset.platform = window.desktop?.getPlatform() ?? 'web';
+  }, []);
+
+  useEffect(() => {
     if (!workspace) {
       return;
     }
@@ -145,6 +149,9 @@ export function App() {
           : workspace.theme;
       document.documentElement.dataset.theme = resolved;
       setResolvedTheme(resolved);
+      if (window.desktop) {
+        void window.desktop.setWindowThemeOverlay(resolved).catch(() => {});
+      }
     };
 
     applyResolvedTheme();

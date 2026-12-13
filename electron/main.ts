@@ -419,6 +419,20 @@ function isSafeExternalUrl(rawUrl: string): boolean {
   }
 }
 
+function getTitleBarOverlayOptions(resolvedTheme: 'dark' | 'light') {
+  return resolvedTheme === 'light'
+    ? {
+        color: '#f6f6f3',
+        symbolColor: '#525866',
+        height: 41,
+      }
+    : {
+        color: '#121417',
+        symbolColor: '#98a1b0',
+        height: 41,
+      };
+}
+
 async function createMainWindow(): Promise<BrowserWindow> {
   const initialWindowState = loadWindowState();
   let lastNormalBounds = {
@@ -443,6 +457,10 @@ async function createMainWindow(): Promise<BrowserWindow> {
     minHeight: 540,
     backgroundColor: '#0D0E10',
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'win32'
+      ? { titleBarOverlay: getTitleBarOverlayOptions('dark') }
+      : {}),
     title: 'MultiTimeline',
     icon: windowIcon.isEmpty() ? undefined : windowIcon,
     webPreferences: {
@@ -968,6 +986,20 @@ ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
   }
   throw new Error('無効なワークスペースJSON形式です');
 });
+
+ipcMain.handle(
+  'window:setThemeOverlay',
+  async (_event, resolvedTheme: 'dark' | 'light'): Promise<void> => {
+    if (
+      process.platform !== 'win32' ||
+      !primaryWindow ||
+      primaryWindow.isDestroyed()
+    ) {
+      return;
+    }
+    primaryWindow.setTitleBarOverlay(getTitleBarOverlayOptions(resolvedTheme));
+  }
+);
 
 ipcMain.handle('startup:get', async (): Promise<boolean> => {
   return Boolean(app.getLoginItemSettings().openAtLogin);

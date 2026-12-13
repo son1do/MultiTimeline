@@ -29,6 +29,8 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>
     ipcRenderer.invoke('tray:setUnreadBadge', hasUnread, count),
+  setWindowThemeOverlay: (resolvedTheme: 'dark' | 'light') =>
+    ipcRenderer.invoke('window:setThemeOverlay', resolvedTheme),
   getAutoStart: () => ipcRenderer.invoke('startup:get'),
   setAutoStart: (enabled: boolean) => ipcRenderer.invoke('startup:set', enabled),
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => {
