@@ -42,6 +42,15 @@ export const COMPACT_MODE_CSS = `
 `;
 
 export const READ_ONLY_LOCK_CSS = `
+  /* Hide inline post/reply composer boxes completely in read-only mode */
+  [data-testid="primaryColumn"] div:has([data-testid="tweetButtonInline"]):not(:has([data-testid="cellInnerDiv"])):not(:has(article)):not(:has(section)),
+  [data-testid="cellInnerDiv"]:has([data-testid="tweetButtonInline"]):not(:has(article)),
+  [data-testid="SideNav_NewTweet_Button"],
+  a[href="/compose/post"],
+  a[href="/compose/tweet"] {
+    display: none !important;
+  }
+
   /* Disable engagement, compose, and follow actions to prevent accidental interactions */
   [data-testid="like"],
   [data-testid="unlike"],
@@ -52,13 +61,10 @@ export const READ_ONLY_LOCK_CSS = `
   [data-testid="removeBookmark"],
   [data-testid="tweetButton"],
   [data-testid="tweetButtonInline"],
-  [data-testid="SideNav_NewTweet_Button"],
   [data-testid="tweetTextarea_0"],
   [data-testid="tweetTextarea_0RichTextInputContainer"],
   [data-testid$="-follow"],
-  [data-testid$="-unfollow"],
-  a[href="/compose/post"],
-  a[href="/compose/tweet"] {
+  [data-testid$="-unfollow"] {
     pointer-events: none !important;
     opacity: 0.3 !important;
     filter: grayscale(1) !important;
