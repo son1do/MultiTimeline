@@ -181,6 +181,9 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (input.shift && key === 'p') {
     return { type: 'open-quick-post' };
   }
+  if (!input.shift && key === 'k') {
+    return { type: 'open-cross-search' };
+  }
   if (!input.shift && (key === '/' || key === '?')) {
     return { type: 'open-shortcuts-help' };
   }
@@ -765,19 +768,37 @@ ipcMain.handle(
       accountName: string;
       service?: ServiceKind;
       instanceUrl?: string;
+      initialText?: string;
+      windowOffset?: number;
     }
   ): Promise<void> => {
     if (!params?.partition || !params.partition.startsWith('persist:account-')) {
       throw new Error('Invalid partition identifier');
     }
     const service = getAccountService({ service: params.service });
-    const composeUrl = getServiceComposeUrl(service, params.instanceUrl);
+    const composeUrl = getServiceComposeUrl(
+      service,
+      params.instanceUrl,
+      params.initialText
+    );
     const windowIconPath = resolveBuildAssetPath(
       process.platform === 'win32' ? 'icon.ico' : 'icon.png'
     );
     const windowIcon = nativeImage.createFromPath(windowIconPath);
 
+    const offset =
+      typeof params.windowOffset === 'number' && Number.isFinite(params.windowOffset)
+        ? Math.max(0, Math.min(240, Math.round(params.windowOffset)))
+        : 0;
+    const primaryBounds = primaryWindow && !primaryWindow.isDestroyed()
+      ? primaryWindow.getBounds()
+      : screen.getPrimaryDisplay().workArea;
+    const x = Math.round(primaryBounds.x + (primaryBounds.width - 600) / 2 + offset);
+    const y = Math.round(primaryBounds.y + (primaryBounds.height - 520) / 2 + offset);
+
     const composeWindow = new BrowserWindow({
+      x,
+      y,
       width: 600,
       height: 520,
       minWidth: 460,

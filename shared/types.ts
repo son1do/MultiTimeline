@@ -45,6 +45,7 @@ export type AppShortcutAction =
   | { type: 'add-column' }
   | { type: 'toggle-active-readonly' }
   | { type: 'open-quick-post' }
+  | { type: 'open-cross-search' }
   | { type: 'open-shortcuts-help' }
   | { type: 'focus-column'; index: number };
 
@@ -98,6 +99,8 @@ export interface DesktopBridge {
     accountName: string;
     service: ServiceKind;
     instanceUrl?: string;
+    initialText?: string;
+    windowOffset?: number;
   }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
@@ -213,22 +216,60 @@ export function normalizeInstanceOrigin(
   }
 }
 
+export const SERVICE_CHAR_LIMITS: Record<ServiceKind, number> = {
+  x: 280,
+  bluesky: 300,
+  threads: 500,
+  mastodon: 500,
+  misskey: 3000,
+};
+
 export function getServiceComposeUrl(
   service: ServiceKind,
+  instanceUrl?: string,
+  initialText?: string
+): string {
+  const origin = normalizeInstanceOrigin(service, instanceUrl);
+  const text = initialText?.trim();
+  const encoded = text ? encodeURIComponent(text) : '';
+  switch (service) {
+    case 'x':
+      return encoded
+        ? `https://x.com/intent/post?text=${encoded}`
+        : 'https://x.com/compose/post';
+    case 'bluesky':
+      return encoded
+        ? `https://bsky.app/intent/compose?text=${encoded}`
+        : 'https://bsky.app/intent/compose';
+    case 'threads':
+      return encoded
+        ? `https://www.threads.com/intent/post?text=${encoded}`
+        : 'https://www.threads.com/intent/post';
+    case 'mastodon':
+      return encoded ? `${origin}/share?text=${encoded}` : `${origin}/publish`;
+    case 'misskey':
+      return encoded ? `${origin}/share?text=${encoded}` : `${origin}/share`;
+  }
+}
+
+export function getServiceSearchUrl(
+  service: ServiceKind,
+  query: string,
   instanceUrl?: string
 ): string {
   const origin = normalizeInstanceOrigin(service, instanceUrl);
+  const encoded = encodeURIComponent(query.trim());
   switch (service) {
     case 'x':
-      return 'https://x.com/compose/post';
+      return `https://x.com/search?q=${encoded}&f=live`;
     case 'bluesky':
-      return 'https://bsky.app/intent/compose';
+      return `https://bsky.app/search?q=${encoded}`;
     case 'threads':
-      return 'https://www.threads.com/intent/post';
+      return `https://www.threads.com/search?q=${encoded}&serp_type=default`;
     case 'mastodon':
-      return `${origin}/publish`;
+      return `${origin}/search?q=${encoded}`;
     case 'misskey':
-      return `${origin}/share`;
+      return `${origin}/search?q=${encoded}`;
   }
 }
 

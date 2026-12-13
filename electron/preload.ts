@@ -22,6 +22,8 @@ const desktopBridge: DesktopBridge = {
     accountName: string;
     service: ServiceKind;
     instanceUrl?: string;
+    initialText?: string;
+    windowOffset?: number;
   }) => ipcRenderer.invoke('compose:open', params),
   setMinimizeToTray: (enabled: boolean) =>
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
