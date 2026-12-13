@@ -6,7 +6,6 @@ import {
   ipcMain,
   Menu,
   nativeImage,
-  nativeTheme,
   Notification,
   powerMonitor,
   screen,
@@ -14,13 +13,11 @@ import {
   shell,
   Tray,
 } from 'electron';
-import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type {
   AccountProfile,
   AppShortcutAction,
-  AppUpdateInfo,
   DesktopNotificationPayload,
   ResolvedTheme,
   ServiceKind,
@@ -33,24 +30,21 @@ import {
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../shared/types';
+import {
+  loadWindowState,
+  saveWindowStateSync,
+  type WindowState,
+} from './windowState';
+import {
+  getTitleBarOverlayOptions,
+  getWindowBackgroundColor,
+  loadInitialThemeSync,
+  syncNativeThemeAndXCookies,
+} from './themeSync';
+import { checkForAppUpdate } from './updateChecker';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
-const WINDOW_STATE_FILE_NAME = 'window-state.json';
 const APP_USER_MODEL_ID = 'com.multitimeline.app';
-
-interface WindowState {
-  x?: number;
-  y?: number;
-  width: number;
-  height: number;
-  isMaximized: boolean;
-}
-
-const DEFAULT_WINDOW_STATE: WindowState = {
-  width: 1480,
-  height: 920,
-  isMaximized: false,
-};
 
 let primaryWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
@@ -299,87 +293,6 @@ function getWorkspacePath(): string {
   return path.join(app.getPath('userData'), WORKSPACE_FILE_NAME);
 }
 
-function getWindowStatePath(): string {
-  return path.join(app.getPath('userData'), WINDOW_STATE_FILE_NAME);
-}
-
-function isRectVisibleOnAnyDisplay(rect: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}): boolean {
-  const displays = screen.getAllDisplays();
-  const minVisibleEdge = 80;
-  return displays.some(({ workArea }) => {
-    const overlapX =
-      Math.min(rect.x + rect.width, workArea.x + workArea.width) -
-      Math.max(rect.x, workArea.x);
-    const overlapY =
-      Math.min(rect.y + rect.height, workArea.y + workArea.height) -
-      Math.max(rect.y, workArea.y);
-    return overlapX >= minVisibleEdge && overlapY >= minVisibleEdge;
-  });
-}
-
-function loadWindowState(): WindowState {
-  try {
-    const raw = fsSync.readFileSync(getWindowStatePath(), 'utf-8');
-    const parsed = JSON.parse(raw) as Partial<WindowState>;
-    const primaryWorkArea = screen.getPrimaryDisplay().workArea;
-    const width = Math.max(
-      780,
-      Math.min(
-        typeof parsed.width === 'number' && Number.isFinite(parsed.width)
-          ? Math.round(parsed.width)
-          : DEFAULT_WINDOW_STATE.width,
-        primaryWorkArea.width
-      )
-    );
-    const height = Math.max(
-      540,
-      Math.min(
-        typeof parsed.height === 'number' && Number.isFinite(parsed.height)
-          ? Math.round(parsed.height)
-          : DEFAULT_WINDOW_STATE.height,
-        primaryWorkArea.height
-      )
-    );
-    const isMaximized = Boolean(parsed.isMaximized);
-
-    if (
-      typeof parsed.x === 'number' &&
-      Number.isFinite(parsed.x) &&
-      typeof parsed.y === 'number' &&
-      Number.isFinite(parsed.y)
-    ) {
-      const candidate = {
-        x: Math.round(parsed.x),
-        y: Math.round(parsed.y),
-        width,
-        height,
-      };
-      if (isRectVisibleOnAnyDisplay(candidate)) {
-        return { ...candidate, isMaximized };
-      }
-    }
-
-    return { width, height, isMaximized };
-  } catch {
-    return { ...DEFAULT_WINDOW_STATE };
-  }
-}
-
-function saveWindowStateSync(state: WindowState): void {
-  try {
-    const targetPath = getWindowStatePath();
-    fsSync.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fsSync.writeFileSync(targetPath, JSON.stringify(state, null, 2), 'utf-8');
-  } catch {
-    // Ignore disk write errors on shutdown
-  }
-}
-
 function getCleanChromeUserAgent(rawUa: string): string {
   return rawUa
     .replace(/\sElectron\/[\d.]+/g, '')
@@ -429,138 +342,27 @@ function isSafeExternalUrl(rawUrl: string): boolean {
   }
 }
 
-function getWindowBackgroundColor(resolvedTheme: ResolvedTheme): string {
-  switch (resolvedTheme) {
-    case 'slate':
-      return '#0d1117';
-    case 'light':
-      return '#f6f6f3';
-    case 'paper':
-      return '#f3efe6';
-    default:
-      return '#0b0c0e';
-  }
-}
-
-function loadInitialThemeSync(): {
-  resolvedTheme: ResolvedTheme;
-  themeMode: ThemeMode;
-} {
-  let themeMode: ThemeMode = 'dark';
-  try {
-    const filePath = getWorkspacePath();
-    if (fsSync.existsSync(filePath)) {
-      const raw = fsSync.readFileSync(filePath, 'utf-8');
-      const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
-      if (
-        parsed.theme === 'dark' ||
-        parsed.theme === 'slate' ||
-        parsed.theme === 'light' ||
-        parsed.theme === 'paper' ||
-        parsed.theme === 'system'
-      ) {
-        themeMode = parsed.theme;
-      }
-    }
-  } catch {
-    // Fallback to dark theme
-  }
-
-  const resolvedTheme: ResolvedTheme =
-    themeMode === 'system'
-      ? nativeTheme.shouldUseDarkColors
-        ? 'dark'
-        : 'light'
-      : themeMode;
-
-  nativeTheme.themeSource =
-    themeMode === 'system'
-      ? 'system'
-      : resolvedTheme === 'light' || resolvedTheme === 'paper'
-        ? 'light'
-        : 'dark';
-
-  return { resolvedTheme, themeMode };
-}
-
 let currentResolvedTheme: ResolvedTheme = 'dark';
 
-function getTitleBarOverlayOptions(resolvedTheme: ResolvedTheme) {
-  switch (resolvedTheme) {
-    case 'slate':
-      return { color: '#131a24', symbolColor: '#93a4bc', height: 41 };
-    case 'light':
-      return { color: '#f6f6f3', symbolColor: '#525866', height: 41 };
-    case 'paper':
-      return { color: '#f3efe6', symbolColor: '#5e574c', height: 41 };
-    default:
-      return { color: '#121417', symbolColor: '#98a1b0', height: 41 };
-  }
-}
-
-async function syncNativeThemeAndXCookies(
+async function applyThemeAndSyncCookies(
   resolvedTheme: ResolvedTheme,
   themeMode?: ThemeMode
 ): Promise<void> {
   currentResolvedTheme = resolvedTheme;
-  const isDark = resolvedTheme === 'dark' || resolvedTheme === 'slate';
-  nativeTheme.themeSource =
-    themeMode === 'system' ? 'system' : isDark ? 'dark' : 'light';
-
-  const nightModeValue = isDark ? '2' : '0';
-  const expirationDate = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365;
-  let accountsSource = cachedAccounts;
-  if (accountsSource.length === 0) {
-    try {
-      const filePath = getWorkspacePath();
-      if (fsSync.existsSync(filePath)) {
-        const raw = fsSync.readFileSync(filePath, 'utf-8');
-        const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
-        if (Array.isArray(parsed.accounts)) {
-          cachedAccounts = parsed.accounts;
-          accountsSource = parsed.accounts;
-        }
-      }
-    } catch {
-      // Ignore fallback read errors
-    }
-  }
-  const xAccounts = accountsSource.filter((acc) => getAccountService(acc) === 'x');
-  await Promise.all(
-    xAccounts.map(async (acc) => {
-      try {
-        const targetSession = session.fromPartition(acc.partition);
-        const targets: Array<{ url: string; domain: string }> = [
-          { url: 'https://x.com', domain: '.x.com' },
-          { url: 'https://twitter.com', domain: '.twitter.com' },
-        ];
-        await Promise.all(
-          targets.map(async ({ url, domain }) => {
-            await targetSession.cookies.remove(url, 'night_mode').catch(() => {});
-            await targetSession.cookies
-              .set({
-                url,
-                domain,
-                name: 'night_mode',
-                value: nightModeValue,
-                path: '/',
-                secure: true,
-                sameSite: 'no_restriction',
-                expirationDate,
-              })
-              .catch(() => {});
-          })
-        );
-      } catch {
-        // Ignore cookie sync errors for individual partitions
-      }
-    })
-  );
+  await syncNativeThemeAndXCookies({
+    resolvedTheme,
+    themeMode,
+    accounts: cachedAccounts,
+    workspacePath: getWorkspacePath(),
+    onFallbackAccountsLoaded: (accounts) => {
+      cachedAccounts = accounts;
+    },
+  });
 }
 
 async function createMainWindow(): Promise<BrowserWindow> {
   const initialWindowState = loadWindowState();
-  const { resolvedTheme: initialTheme } = loadInitialThemeSync();
+  const { resolvedTheme: initialTheme } = loadInitialThemeSync(getWorkspacePath());
   currentResolvedTheme = initialTheme;
   let lastNormalBounds = {
     x: initialWindowState.x,
@@ -873,7 +675,7 @@ ipcMain.handle('workspace:save', async (_event, state: WorkspaceState): Promise<
       (acc) => getAccountService(acc) === 'x' && !prevXIds.has(acc.id)
     );
     if (hasNewX) {
-      void syncNativeThemeAndXCookies(currentResolvedTheme, state.theme).catch(() => {});
+      void applyThemeAndSyncCookies(currentResolvedTheme, state.theme).catch(() => {});
     }
   }
   const targetPath = getWorkspacePath();
@@ -1171,7 +973,7 @@ ipcMain.handle(
     resolvedTheme: ResolvedTheme,
     themeMode?: ThemeMode
   ): Promise<void> => {
-    await syncNativeThemeAndXCookies(resolvedTheme, themeMode);
+    await applyThemeAndSyncCookies(resolvedTheme, themeMode);
     if (
       process.platform !== 'win32' ||
       !primaryWindow ||
@@ -1192,90 +994,7 @@ ipcMain.handle('startup:set', async (_event, enabled: boolean): Promise<boolean>
   return Boolean(app.getLoginItemSettings().openAtLogin);
 });
 
-const GITHUB_RELEASES_API_URL =
-  'https://api.github.com/repos/son1do/MultiTimeline/releases/latest';
-const GITHUB_RELEASES_FALLBACK_URL =
-  'https://github.com/son1do/MultiTimeline/releases/latest';
-
-function compareSemver(a: string, b: string): number {
-  const parse = (v: string) =>
-    v
-      .trim()
-      .replace(/^v/i, '')
-      .split('-')[0]
-      .split('.')
-      .map((part) => Number.parseInt(part, 10) || 0);
-  const pa = parse(a);
-  const pb = parse(b);
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i += 1) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (diff !== 0) {
-      return diff;
-    }
-  }
-  return 0;
-}
-
-ipcMain.handle('app:checkUpdate', async (): Promise<AppUpdateInfo> => {
-  const currentVersion = app.getVersion();
-  const checkedAt = Date.now();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(GITHUB_RELEASES_API_URL, {
-      headers: {
-        'User-Agent': `MultiTimeline/${currentVersion}`,
-        Accept: 'application/vnd.github+json',
-      },
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const data = (await response.json()) as {
-      tag_name?: string;
-      html_url?: string;
-    };
-    const latestVersion = (data.tag_name ?? currentVersion).replace(/^v/i, '');
-    const releaseUrl =
-      typeof data.html_url === 'string' && data.html_url.startsWith('https://')
-        ? data.html_url
-        : GITHUB_RELEASES_FALLBACK_URL;
-    return {
-      currentVersion,
-      latestVersion,
-      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
-      releaseUrl,
-      checkedAt,
-    };
-  } catch (err) {
-    let errorMessage = '確認に失敗しました';
-    if (err instanceof Error) {
-      if (err.name === 'AbortError') {
-        errorMessage = '接続がタイムアウトしました';
-      } else if (err.message.includes('HTTP 403')) {
-        errorMessage = 'API 利用制限に達しました。しばらくしてからお試しください';
-      } else if (err.message.includes('HTTP 404')) {
-        errorMessage = '公開リリースが見つかりませんでした';
-      } else if (/HTTP 5\d\d/.test(err.message)) {
-        errorMessage = 'GitHub サーバーが一時的に応答していません';
-      } else if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(err.message)) {
-        errorMessage = 'ネットワークに接続できませんでした';
-      }
-    }
-    return {
-      currentVersion,
-      latestVersion: currentVersion,
-      hasUpdate: false,
-      releaseUrl: GITHUB_RELEASES_FALLBACK_URL,
-      checkedAt,
-      error: errorMessage,
-    };
-  } finally {
-    clearTimeout(timeout);
-  }
-});
+ipcMain.handle('app:checkUpdate', () => checkForAppUpdate());
 
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
