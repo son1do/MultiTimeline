@@ -2130,6 +2130,7 @@ export function App() {
               reloadSignal={reloadSignal + (reloadSignalByAccount[account.id] ?? 0)}
               safeReloadSignal={safeReloadSignal}
               onlineRecoverSignal={onlineRecoverSignal}
+              isOffline={isOffline}
               scrollTopSignal={scrollTopSignal}
               findOpenSignal={findSignalByColumn[column.id] ?? 0}
               onFocusColumn={setActiveColumnId}

@@ -24,6 +24,7 @@ import {
   Trash2,
   Volume2,
   VolumeX,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -81,6 +82,7 @@ interface TimelineColumnViewProps {
   reloadSignal: number;
   safeReloadSignal: number;
   onlineRecoverSignal: number;
+  isOffline: boolean;
   scrollTopSignal: number;
   findOpenSignal: number;
   onFocusColumn: (columnId: string) => void;
@@ -230,6 +232,7 @@ export function TimelineColumnView({
   reloadSignal,
   safeReloadSignal,
   onlineRecoverSignal,
+  isOffline,
   scrollTopSignal,
   findOpenSignal,
   onFocusColumn,
@@ -1622,19 +1625,45 @@ export function TimelineColumnView({
                 </div>
               ))}
             </div>
-            {loadError && (
-              <div className="webview-error-overlay" role="alert">
-                <AlertCircle size={20} strokeWidth={1.6} />
-                <div className="webview-error-title">ページを読み込めませんでした</div>
-                <div className="webview-error-detail">
-                  {loadError.description} (code {loadError.code})
+            {loadError && (() => {
+              const offlineError =
+                isOffline ||
+                loadError.code === -106 ||
+                /INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/i.test(
+                  loadError.description
+                );
+              return (
+                <div className="webview-error-overlay" role="alert">
+                  <div className="webview-error-card" data-offline={offlineError}>
+                    <div className="webview-error-icon">
+                      {offlineError ? (
+                        <WifiOff size={18} strokeWidth={1.7} />
+                      ) : (
+                        <AlertCircle size={18} strokeWidth={1.7} />
+                      )}
+                    </div>
+                    <div className="webview-error-title">
+                      {offlineError
+                        ? 'オフラインのため読み込めません'
+                        : 'ページを読み込めませんでした'}
+                    </div>
+                    <div className="webview-error-detail">
+                      {offlineError
+                        ? 'ネットワーク復帰時に自動で再読み込みします'
+                        : `${loadError.description} (code ${loadError.code})`}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={handleReload}
+                    >
+                      <RefreshCw size={13} strokeWidth={1.75} />
+                      <span>再試行</span>
+                    </button>
+                  </div>
                 </div>
-                <button type="button" className="btn btn-primary" onClick={handleReload}>
-                  <RefreshCw size={13} strokeWidth={1.75} />
-                  <span>再読み込み</span>
-                </button>
-              </div>
-            )}
+              );
+            })()}
             <div
               className="column-zoom-hud"
               data-visible={zoomHudVisible}

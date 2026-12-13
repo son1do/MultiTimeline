@@ -773,8 +773,11 @@ select:focus-visible {
 }
 
 .timeline-column[data-dragging='true'] {
-  opacity: 0.45;
-  transform: scale(0.992);
+  opacity: 0.42;
+  transform: scale(0.99);
+  border-style: dashed;
+  border-color: var(--border-strong);
+  filter: saturate(0.55);
 }
 
 .timeline-column[data-drop-edge='left']::before,
@@ -2255,7 +2258,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .notif-history-item:hover {
@@ -2291,10 +2294,13 @@ select:focus-visible {
   background: var(--focus-ring);
   flex-shrink: 0;
   opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .notif-history-unread-dot[data-visible='true'] {
   opacity: 1;
+  transform: scale(1);
 }
 
 .notif-history-account-name {
@@ -2679,4 +2685,70 @@ select:focus-visible {
   height: 1px;
   background: var(--border-subtle);
   margin: 3px 4px;
+}
+
+/* Error overlay refined card */
+.webview-error-card {
+  width: min(280px, 100%);
+  padding: 18px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.webview-error-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.webview-error-card[data-offline='true'] .webview-error-icon {
+  border-color: var(--accent-readonly-border);
+  background: var(--accent-readonly-bg);
+  color: var(--accent-readonly-text);
+}
+
+/* Quick post 2px char-limit progress bar */
+.char-limit-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 92px;
+}
+
+.char-limit-text {
+  line-height: 1.2;
+}
+
+.char-limit-bar {
+  width: 100%;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.char-limit-fill {
+  display: block;
+  height: 100%;
+  background: var(--focus-ring);
+  transition: width 0.14s ease-out, background-color 0.14s ease;
+}
+
+.char-limit-fill[data-state='warn'] {
+  background: var(--accent-readonly-text);
+}
+
+.char-limit-fill[data-state='over'] {
+  background: var(--danger-text);
 }

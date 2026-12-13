@@ -129,19 +129,36 @@ export function QuickPostDialog({
                 {selectedServices.map((svc) => {
                   const limit = SERVICE_CHAR_LIMITS[svc];
                   const weightedCount = countServiceChars(svc, draftText);
-                  const over = weightedCount > limit;
+                  const ratio = limit > 0 ? weightedCount / limit : 0;
+                  const state =
+                    weightedCount > limit
+                      ? 'over'
+                      : ratio >= 0.85
+                        ? 'warn'
+                        : 'ok';
+                  const percent = Math.min(100, Math.round(ratio * 100));
                   return (
                     <span
                       key={svc}
                       className="char-limit-chip"
-                      data-over={over}
+                      data-over={state === 'over'}
+                      data-state={state}
                       title={
                         svc === 'x'
                           ? 'X は全角 2 カウント・URL は 23 カウント（日本語最大 140 字）'
                           : undefined
                       }
                     >
-                      {SERVICE_META[svc].label}: {weightedCount}/{limit}
+                      <span className="char-limit-text">
+                        {SERVICE_META[svc].label}: {weightedCount}/{limit}
+                      </span>
+                      <span className="char-limit-bar" aria-hidden="true">
+                        <span
+                          className="char-limit-fill"
+                          data-state={state}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </span>
                     </span>
                   );
                 })}
