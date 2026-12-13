@@ -10,12 +10,14 @@ interface SettingsDialogProps {
   theme: ThemeMode;
   minimizeToTray: boolean;
   unifyBackgroundTheme: boolean;
+  quietColumnHeaders: boolean;
   mutedKeywords: string[];
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
   onSelectTheme: (theme: ThemeMode) => void;
   onToggleMinimizeToTray: () => void;
   onToggleUnifyBackgroundTheme: () => void;
+  onToggleQuietColumnHeaders: () => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
@@ -27,12 +29,14 @@ export function SettingsDialog({
   theme,
   minimizeToTray,
   unifyBackgroundTheme,
+  quietColumnHeaders,
   mutedKeywords,
   notificationPreferences,
   onClose,
   onSelectTheme,
   onToggleMinimizeToTray,
   onToggleUnifyBackgroundTheme,
+  onToggleQuietColumnHeaders,
   onUpdateMutedKeywords,
   onUpdateNotificationPreferences,
   onExportWorkspace,
@@ -195,6 +199,15 @@ export function SettingsDialog({
               onChange={onToggleUnifyBackgroundTheme}
             />
             <span>X・Bluesky 等のタイムライン背景色と境界線をアプリと統一する</span>
+          </label>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={quietColumnHeaders}
+              onChange={onToggleQuietColumnHeaders}
+            />
+            <span>静音ヘッダー（ホバー時のみカラム操作ボタンを表示）</span>
           </label>
         </div>
 

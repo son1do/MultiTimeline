@@ -811,6 +811,7 @@ export function TimelineColumnView({
       data-column-id={column.id}
       data-active={isActive}
       data-readonly={column.readOnly}
+      data-settings-open={settingsOpen}
       data-highlighted={isHighlighted}
       data-removing={isRemoving}
       data-dragging={isDragging}
@@ -910,84 +911,86 @@ export function TimelineColumnView({
         </div>
 
         <div className="column-actions">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={handleGoBack}
-            title="戻る"
-            aria-label="戻る"
-          >
-            <ChevronLeft size={14} strokeWidth={1.75} />
-          </button>
+          <div className="column-secondary-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={handleGoBack}
+              title="戻る"
+              aria-label="戻る"
+            >
+              <ChevronLeft size={14} strokeWidth={1.75} />
+            </button>
 
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={handleScrollTop}
-            title="先頭へスクロール"
-            aria-label="先頭へスクロール"
-          >
-            <ArrowUpToLine size={13} strokeWidth={1.75} />
-          </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={handleScrollTop}
+              title="先頭へスクロール"
+              aria-label="先頭へスクロール"
+            >
+              <ArrowUpToLine size={13} strokeWidth={1.75} />
+            </button>
 
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={handleReload}
-            title={
-              autoRefreshRemainingSec !== null
-                ? `再読み込み（次回自動更新まで残り ${formatCountdown(autoRefreshRemainingSec)}）`
-                : '再読み込み'
-            }
-            aria-label="再読み込み"
-          >
-            <RefreshCw size={13} strokeWidth={1.75} />
-          </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={handleReload}
+              title={
+                autoRefreshRemainingSec !== null
+                  ? `再読み込み（次回自動更新まで残り ${formatCountdown(autoRefreshRemainingSec)}）`
+                  : '再読み込み'
+              }
+              aria-label="再読み込み"
+            >
+              <RefreshCw size={13} strokeWidth={1.75} />
+            </button>
 
-          <button
-            type="button"
-            className="icon-btn"
-            data-active={Boolean(column.muted)}
-            onClick={() => onUpdateColumn(column.id, { muted: !column.muted })}
-            title={column.muted ? '音声ミュートを解除' : 'このカラムの音声をミュート'}
-            aria-label={column.muted ? '音声ミュートを解除' : 'このカラムの音声をミュート'}
-          >
-            {column.muted ? (
-              <VolumeX size={13} strokeWidth={1.75} />
-            ) : (
-              <Volume2 size={13} strokeWidth={1.75} />
-            )}
-          </button>
+            <button
+              type="button"
+              className="icon-btn"
+              data-active={Boolean(column.muted)}
+              onClick={() => onUpdateColumn(column.id, { muted: !column.muted })}
+              title={column.muted ? '音声ミュートを解除' : 'このカラムの音声をミュート'}
+              aria-label={column.muted ? '音声ミュートを解除' : 'このカラムの音声をミュート'}
+            >
+              {column.muted ? (
+                <VolumeX size={13} strokeWidth={1.75} />
+              ) : (
+                <Volume2 size={13} strokeWidth={1.75} />
+              )}
+            </button>
 
-          <button
-            type="button"
-            className="icon-btn"
-            data-locked={column.readOnly}
-            onClick={() => onUpdateColumn(column.id, { readOnly: !column.readOnly })}
-            title={column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化（誤爆防止）'}
-            aria-label={column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化'}
-          >
-            {column.readOnly ? (
-              <Lock size={13} strokeWidth={1.8} />
-            ) : (
-              <LockOpen size={13} strokeWidth={1.75} />
-            )}
-          </button>
+            <button
+              type="button"
+              className="icon-btn"
+              data-locked={column.readOnly}
+              onClick={() => onUpdateColumn(column.id, { readOnly: !column.readOnly })}
+              title={column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化（誤爆防止）'}
+              aria-label={column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化'}
+            >
+              {column.readOnly ? (
+                <Lock size={13} strokeWidth={1.8} />
+              ) : (
+                <LockOpen size={13} strokeWidth={1.75} />
+              )}
+            </button>
 
-          <button
-            type="button"
-            className="icon-btn"
-            data-active={column.compactMode}
-            onClick={() => onUpdateColumn(column.id, { compactMode: !column.compactMode })}
-            title={column.compactMode ? '標準レイアウトに戻す' : 'コンパクト表示（サイドバー非表示）'}
-            aria-label="コンパクト表示切替"
-          >
-            {column.compactMode ? (
-              <Minimize2 size={13} strokeWidth={1.75} />
-            ) : (
-              <Maximize2 size={13} strokeWidth={1.75} />
-            )}
-          </button>
+            <button
+              type="button"
+              className="icon-btn"
+              data-active={column.compactMode}
+              onClick={() => onUpdateColumn(column.id, { compactMode: !column.compactMode })}
+              title={column.compactMode ? '標準レイアウトに戻す' : 'コンパクト表示（サイドバー非表示）'}
+              aria-label="コンパクト表示切替"
+            >
+              {column.compactMode ? (
+                <Minimize2 size={13} strokeWidth={1.75} />
+              ) : (
+                <Maximize2 size={13} strokeWidth={1.75} />
+              )}
+            </button>
+          </div>
 
           <button
             type="button"

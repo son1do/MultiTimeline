@@ -864,6 +864,28 @@ select:focus-visible {
   flex-shrink: 0;
 }
 
+.column-secondary-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 0.16s ease, max-width 0.18s ease;
+}
+
+.app-shell[data-quiet-headers='true'] .column-secondary-actions {
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.app-shell[data-quiet-headers='true'] .column-header:hover .column-secondary-actions,
+.app-shell[data-quiet-headers='true'] .column-header:focus-within .column-secondary-actions,
+.app-shell[data-quiet-headers='true'] .timeline-column[data-settings-open='true'] .column-secondary-actions {
+  opacity: 1;
+  max-width: 180px;
+  pointer-events: auto;
+}
+
 .column-loading-bar {
   height: 2px;
   width: 100%;

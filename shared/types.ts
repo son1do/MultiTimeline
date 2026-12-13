@@ -148,6 +148,7 @@ export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
   unifyBackgroundTheme?: boolean;
+  quietColumnHeaders?: boolean;
   minimizeToTray?: boolean;
   mutedKeywords?: string[];
   notificationPreferences?: NotificationPreferences;

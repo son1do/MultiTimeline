@@ -1335,6 +1335,14 @@ export function App() {
     );
   };
 
+  const handleToggleQuietColumnHeaders = () => {
+    setWorkspace((prev) =>
+      prev
+        ? { ...prev, quietColumnHeaders: !Boolean(prev.quietColumnHeaders) }
+        : prev
+    );
+  };
+
   const handleEqualizeColumnWidths = () => {
     if (visibleColumns.length === 0) {
       return;
@@ -1524,7 +1532,10 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      data-quiet-headers={Boolean(workspace.quietColumnHeaders)}
+    >
       <TopBar
         presets={presets}
         activePresetId={activePresetId}
@@ -1718,12 +1729,14 @@ export function App() {
         theme={workspace.theme}
         minimizeToTray={Boolean(workspace.minimizeToTray)}
         unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
+        quietColumnHeaders={Boolean(workspace.quietColumnHeaders)}
         mutedKeywords={workspace.mutedKeywords ?? []}
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
         onSelectTheme={handleSelectTheme}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
+        onToggleQuietColumnHeaders={handleToggleQuietColumnHeaders}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}
