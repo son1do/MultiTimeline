@@ -2078,6 +2078,7 @@ export function App() {
               onReportUnreadCounts={handleReportUnreadCounts}
               onReportNotificationItems={handleReportNotificationItems}
               onMarkAccountRead={handleMarkAccountRead}
+              onExtendNotifyWarmup={() => extendNotifyWarmup(8000)}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) =>
                 setDropTarget((prev) =>

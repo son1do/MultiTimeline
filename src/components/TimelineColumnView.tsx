@@ -94,6 +94,7 @@ interface TimelineColumnViewProps {
     scrolledDown?: boolean
   ) => void;
   onMarkAccountRead: (accountId: string, kind: 'notifications' | 'dm') => void;
+  onExtendNotifyWarmup?: () => void;
   onDragStartColumn: (columnId: string) => void;
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
   onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
@@ -256,6 +257,7 @@ export function TimelineColumnView({
   onReportUnreadCounts,
   onReportNotificationItems,
   onMarkAccountRead,
+  onExtendNotifyWarmup,
   onDragStartColumn,
   onDragOverColumn,
   onDropColumn,
@@ -468,6 +470,8 @@ export function TimelineColumnView({
   reportNotificationItemsRef.current = onReportNotificationItems;
   const markReadRef = useRef(onMarkAccountRead);
   markReadRef.current = onMarkAccountRead;
+  const extendWarmupRef = useRef(onExtendNotifyWarmup);
+  extendWarmupRef.current = onExtendNotifyWarmup;
 
   useEffect(() => {
     const webview = webviewRef.current;
@@ -535,6 +539,7 @@ export function TimelineColumnView({
     const handleStartLoading = () => {
       setIsLoading(true);
       setLoadError(null);
+      extendWarmupRef.current?.();
     };
     const handleStopLoading = () => {
       setIsLoading(false);

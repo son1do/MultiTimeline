@@ -6,24 +6,26 @@ export const SCROLL_TO_TOP_SCRIPT = `
 
 export const READ_UNREAD_COUNTS_SCRIPT = `
 (() => {
-  const parseCountFromLink = (selector) => {
-    const link = document.querySelector(selector);
-    if (!link) return 0;
+  const parseCountFromSelectors = (selectors) => {
+    for (const selector of selectors) {
+      const links = document.querySelectorAll(selector);
+      for (const link of links) {
+        const ariaNodes = [link, ...link.querySelectorAll('[aria-label]')];
+        for (const node of ariaNodes) {
+          const label = node.getAttribute('aria-label') || '';
+          const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件の未読|unread)/i);
+          if (match) {
+            return Number.parseInt(match[1], 10) || 0;
+          }
+        }
 
-    const ariaNodes = [link, ...link.querySelectorAll('[aria-label]')];
-    for (const node of ariaNodes) {
-      const label = node.getAttribute('aria-label') || '';
-      const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件の未読|unread)/i);
-      if (match) {
-        return Number.parseInt(match[1], 10) || 0;
-      }
-    }
-
-    const badgeCandidates = link.querySelectorAll('div[aria-live="polite"], span');
-    for (const el of badgeCandidates) {
-      const text = (el.textContent || '').trim();
-      if (/^\\d+\\+?$/.test(text)) {
-        return Number.parseInt(text.replace('+', ''), 10) || 0;
+        const badgeCandidates = link.querySelectorAll('div[aria-live="polite"], span');
+        for (const el of badgeCandidates) {
+          const text = (el.textContent || '').trim();
+          if (/^\\d+\\+?$/.test(text)) {
+            return Number.parseInt(text.replace('+', ''), 10) || 0;
+          }
+        }
       }
     }
     return 0;
@@ -33,20 +35,20 @@ export const READ_UNREAD_COUNTS_SCRIPT = `
   const isOnNotifications = pathname.startsWith('/notifications');
   const isOnMessages = pathname.startsWith('/messages');
 
-  let notifications = isOnNotifications
+  const notifications = isOnNotifications
     ? 0
-    : parseCountFromLink('a[data-testid="AppTabBar_Notifications_Link"]');
+    : parseCountFromSelectors([
+        'a[data-testid="AppTabBar_Notifications_Link"]',
+        'nav a[href="/notifications"]',
+        'header a[href="/notifications"]',
+      ]);
   const dm = isOnMessages
     ? 0
-    : parseCountFromLink('a[data-testid="AppTabBar_DirectMessage_Link"]');
-
-  if (!isOnNotifications && notifications === 0) {
-    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
-    if (titleMatch) {
-      const titleCount = Number.parseInt(titleMatch[1], 10) || 0;
-      notifications = Math.max(0, titleCount - dm);
-    }
-  }
+    : parseCountFromSelectors([
+        'a[data-testid="AppTabBar_DirectMessage_Link"]',
+        'nav a[href="/messages"]',
+        'header a[href="/messages"]',
+      ]);
 
   return { notifications, dm };
 })();
