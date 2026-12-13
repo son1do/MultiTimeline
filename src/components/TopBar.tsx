@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   ArrowUpToLine,
   Layers,
@@ -56,6 +57,17 @@ export function TopBar({
   onOpenAccountManager,
   onToggleTheme,
 }: TopBarProps) {
+  const presetStripRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const strip = presetStripRef.current;
+    if (!strip || !activePresetId) {
+      return;
+    }
+    const activeTab = strip.querySelector(`[data-preset-id="${activePresetId}"]`);
+    activeTab?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+  }, [activePresetId]);
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -66,7 +78,12 @@ export function TopBar({
           </span>
         </div>
 
-        <div className="preset-strip" role="tablist" aria-label="ワークスペースプリセット">
+        <div
+          ref={presetStripRef}
+          className="preset-strip"
+          role="tablist"
+          aria-label="ワークスペースプリセット"
+        >
           {presets.map((preset) => (
             <button
               key={preset.id}
@@ -74,6 +91,7 @@ export function TopBar({
               role="tab"
               aria-selected={preset.id === activePresetId}
               className="preset-tab"
+              data-preset-id={preset.id}
               data-active={preset.id === activePresetId}
               onClick={() => onSelectPreset(preset.id)}
               title={`${preset.name}（${preset.columns.length}カラム）`}

@@ -63,6 +63,7 @@ export function App() {
 
   const deckStageRef = useRef<HTMLElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
   const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
@@ -124,6 +125,9 @@ export function App() {
     window.addEventListener('beforeunload', flushWorkspaceSave);
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
     };
   }, []);
 
@@ -569,10 +573,14 @@ export function App() {
         if (!prev) {
           return prev;
         }
-        return withUpdatedColumns(
-          prev,
-          prev.columns.filter((col) => col.id !== columnId)
-        );
+        return {
+          ...prev,
+          columns: prev.columns.filter((col) => col.id !== columnId),
+          presets: (prev.presets ?? []).map((preset) => ({
+            ...preset,
+            columns: preset.columns.filter((col) => col.id !== columnId),
+          })),
+        };
       });
       setRemovingColumnIds((prev) => prev.filter((id) => id !== columnId));
     }, 150);
@@ -743,22 +751,20 @@ export function App() {
       defaultReadOnly: payload.defaultReadOnly,
       notificationsEnabled: payload.notificationsEnabled,
     });
+    const createdColumn = payload.openHomeColumn
+      ? createColumn({
+          account: nextAccount,
+          viewKind: 'home',
+          width: 440,
+          readOnly: nextAccount.defaultReadOnly,
+          compactMode: true,
+        })
+      : null;
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
       }
-      const nextColumns = payload.openHomeColumn
-        ? [
-            ...prev.columns,
-            createColumn({
-              account: nextAccount,
-              viewKind: 'home',
-              width: 440,
-              readOnly: nextAccount.defaultReadOnly,
-              compactMode: true,
-            }),
-          ]
-        : prev.columns;
+      const nextColumns = createdColumn ? [...prev.columns, createdColumn] : prev.columns;
       return withUpdatedColumns(
         {
           ...prev,
@@ -767,6 +773,13 @@ export function App() {
         nextColumns
       );
     });
+    if (createdColumn) {
+      setActiveColumnId(createdColumn.id);
+      window.requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-column-id="${createdColumn.id}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+      });
+    }
   };
 
   const handleDeleteAccount = (accountId: string) => {
@@ -874,8 +887,6 @@ export function App() {
       };
     });
   };
-
-  const highlightTimerRef = useRef<number | null>(null);
 
   const handleToggleAccountVisibility = (accountId: string) => {
     setHiddenAccountIds((prev) =>
