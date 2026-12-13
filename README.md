@@ -47,6 +47,17 @@ npm run build
 npm start
 ```
 
+### Windows 向け exe ビルド（インストーラー版 & ポータブル版）
+
+```bash
+npm run dist
+```
+
+1 回のビルドで `release/` 配下に以下の両方が生成されます。
+
+- `MultiTimeline-Setup-<version>.exe`（NSIS インストーラー版）
+- `MultiTimeline-Portable-<version>.exe`（インストール不要のポータブル版）
+
 ### 型チェック
 
 ```bash
