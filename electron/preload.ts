@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  AppShortcutAction,
   DesktopBridge,
   DesktopNotificationPayload,
   WorkspaceState,
@@ -12,6 +13,15 @@ const desktopBridge: DesktopBridge = {
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   showNotification: (payload: DesktopNotificationPayload) =>
     ipcRenderer.invoke('notification:show', payload),
+  onAppShortcut: (listener: (action: AppShortcutAction) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, action: AppShortcutAction) => {
+      listener(action);
+    };
+    ipcRenderer.on('app:shortcut', wrapped);
+    return () => {
+      ipcRenderer.removeListener('app:shortcut', wrapped);
+    };
+  },
   getPlatform: () => process.platform,
 };
 

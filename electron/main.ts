@@ -13,7 +13,11 @@ import {
 import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { DesktopNotificationPayload, WorkspaceState } from '../shared/types';
+import type {
+  AppShortcutAction,
+  DesktopNotificationPayload,
+  WorkspaceState,
+} from '../shared/types';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
 const WINDOW_STATE_FILE_NAME = 'window-state.json';
@@ -35,6 +39,31 @@ const DEFAULT_WINDOW_STATE: WindowState = {
 
 let primaryWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
+let workspaceSaveQueue: Promise<void> = Promise.resolve();
+let workspaceSaveSeq = 0;
+
+function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
+  if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) {
+    return null;
+  }
+  const key = input.key.toLowerCase();
+  if (!input.shift && key === 'r') {
+    return { type: 'reload-all' };
+  }
+  if (!input.shift && key === 'n') {
+    return { type: 'add-column' };
+  }
+  if (input.shift && key === 't') {
+    return { type: 'scroll-all-top' };
+  }
+  if (input.shift && key === 'l') {
+    return { type: 'toggle-active-readonly' };
+  }
+  if (!input.shift && /^[1-9]$/.test(key)) {
+    return { type: 'focus-column', index: Number.parseInt(key, 10) - 1 };
+  }
+  return null;
+}
 
 function resolveBuildAssetPath(fileName: string): string {
   return path.join(__dirname, '..', '..', 'build', fileName);
@@ -321,6 +350,17 @@ app.on('web-contents-created', (_event, contents) => {
   const cleanUa = getCleanChromeUserAgent(contents.getUserAgent());
   contents.setUserAgent(cleanUa);
 
+  contents.on('before-input-event', (event, input) => {
+    const action = matchAppShortcut(input);
+    if (!action) {
+      return;
+    }
+    event.preventDefault();
+    if (primaryWindow && !primaryWindow.isDestroyed()) {
+      primaryWindow.webContents.send('app:shortcut', action);
+    }
+  });
+
   contents.setWindowOpenHandler(({ url }) => {
     if (isAllowedPopupUrl(url)) {
       return {
@@ -360,10 +400,17 @@ ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
 
 ipcMain.handle('workspace:save', async (_event, state: WorkspaceState): Promise<void> => {
   const targetPath = getWorkspacePath();
-  const tempPath = `${targetPath}.tmp`;
-  await fs.mkdir(path.dirname(targetPath), { recursive: true });
-  await fs.writeFile(tempPath, JSON.stringify(state, null, 2), 'utf-8');
-  await fs.rename(tempPath, targetPath);
+  const payload = JSON.stringify(state, null, 2);
+
+  const runSave = async () => {
+    const tempPath = `${targetPath}.${process.pid}.${++workspaceSaveSeq}.tmp`;
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.writeFile(tempPath, payload, 'utf-8');
+    await fs.rename(tempPath, targetPath);
+  };
+
+  workspaceSaveQueue = workspaceSaveQueue.then(runSave, runSave);
+  await workspaceSaveQueue;
 });
 
 ipcMain.handle('session:clear', async (_event, partition: string): Promise<void> => {

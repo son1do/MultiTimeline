@@ -34,6 +34,13 @@ export interface DesktopNotificationPayload {
   body: string;
 }
 
+export type AppShortcutAction =
+  | { type: 'reload-all' }
+  | { type: 'scroll-all-top' }
+  | { type: 'add-column' }
+  | { type: 'toggle-active-readonly' }
+  | { type: 'focus-column'; index: number };
+
 export interface TimelineColumn {
   id: string;
   accountId: string;
@@ -67,6 +74,7 @@ export interface DesktopBridge {
   clearAccountSession: (partition: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
   showNotification: (payload: DesktopNotificationPayload) => Promise<void>;
+  onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
   getPlatform: () => string;
 }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AccentColorId,
   AccountProfile,
+  AppShortcutAction,
   ColumnViewKind,
   TimelineColumn,
   UnreadCounts,
@@ -42,6 +43,9 @@ export function App() {
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
   const [presetManagerOpen, setPresetManagerOpen] = useState(false);
   const [reloadSignal, setReloadSignal] = useState(0);
+  const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
+    Record<string, number>
+  >({});
   const [scrollTopSignal, setScrollTopSignal] = useState(0);
   const [isAnyResizing, setIsAnyResizing] = useState(false);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
@@ -326,12 +330,68 @@ export function App() {
     []
   );
 
+  const executeShortcut = useCallback(
+    (action: AppShortcutAction) => {
+      if (addColumnOpen || accountManagerOpen || presetManagerOpen) {
+        return;
+      }
+
+      switch (action.type) {
+        case 'reload-all':
+          setReloadSignal((n) => n + 1);
+          break;
+        case 'add-column':
+          if (workspace && workspace.accounts.length > 0) {
+            setAddColumnOpen(true);
+          }
+          break;
+        case 'scroll-all-top':
+          setScrollTopSignal((n) => n + 1);
+          break;
+        case 'toggle-active-readonly': {
+          const targetCol =
+            visibleColumns.find((c) => c.id === activeColumnId) ?? visibleColumns[0];
+          if (targetCol) {
+            setActiveColumnId(targetCol.id);
+            setWorkspace((prev) =>
+              prev
+                ? withUpdatedColumns(
+                    prev,
+                    prev.columns.map((col) =>
+                      col.id === targetCol.id
+                        ? { ...col, readOnly: !col.readOnly }
+                        : col
+                    )
+                  )
+                : prev
+            );
+          }
+          break;
+        }
+        case 'focus-column': {
+          const targetCol = visibleColumns[action.index];
+          if (targetCol) {
+            setActiveColumnId(targetCol.id);
+            const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
+            el?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+          }
+          break;
+        }
+      }
+    },
+    [
+      workspace,
+      visibleColumns,
+      activeColumnId,
+      addColumnOpen,
+      accountManagerOpen,
+      presetManagerOpen,
+    ]
+  );
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) {
-        return;
-      }
-      if (addColumnOpen || accountManagerOpen || presetManagerOpen) {
         return;
       }
 
@@ -350,66 +410,44 @@ export function App() {
 
       if (!event.shiftKey && key === 'r') {
         event.preventDefault();
-        setReloadSignal((n) => n + 1);
+        executeShortcut({ type: 'reload-all' });
         return;
       }
 
       if (!event.shiftKey && key === 'n') {
         event.preventDefault();
-        if (workspace && workspace.accounts.length > 0) {
-          setAddColumnOpen(true);
-        }
+        executeShortcut({ type: 'add-column' });
         return;
       }
 
       if (event.shiftKey && key === 't') {
         event.preventDefault();
-        setScrollTopSignal((n) => n + 1);
+        executeShortcut({ type: 'scroll-all-top' });
         return;
       }
 
       if (event.shiftKey && key === 'l') {
         event.preventDefault();
-        const targetCol =
-          visibleColumns.find((c) => c.id === activeColumnId) ?? visibleColumns[0];
-        if (targetCol) {
-          setActiveColumnId(targetCol.id);
-          setWorkspace((prev) =>
-            prev
-              ? withUpdatedColumns(
-                  prev,
-                  prev.columns.map((col) =>
-                    col.id === targetCol.id ? { ...col, readOnly: !col.readOnly } : col
-                  )
-                )
-              : prev
-          );
-        }
+        executeShortcut({ type: 'toggle-active-readonly' });
         return;
       }
 
       if (!event.shiftKey && /^[1-9]$/.test(key)) {
-        const targetIndex = Number.parseInt(key, 10) - 1;
-        const targetCol = visibleColumns[targetIndex];
-        if (targetCol) {
-          event.preventDefault();
-          setActiveColumnId(targetCol.id);
-          const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
-          el?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-        }
+        event.preventDefault();
+        executeShortcut({
+          type: 'focus-column',
+          index: Number.parseInt(key, 10) - 1,
+        });
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    workspace,
-    visibleColumns,
-    activeColumnId,
-    addColumnOpen,
-    accountManagerOpen,
-    presetManagerOpen,
-  ]);
+    const unsubscribeDesktopShortcut = window.desktop?.onAppShortcut(executeShortcut);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      unsubscribeDesktopShortcut?.();
+    };
+  }, [executeShortcut]);
 
   if (!workspace) {
     return <div className="app-shell" />;
@@ -525,13 +563,19 @@ export function App() {
     );
   };
 
+  const resetColumnUnreadTracking = () => {
+    rawColumnUnreadRef.current = {};
+    staleBaselineRef.current = {};
+    setColumnUnreadMap({});
+  };
+
   const handleSelectPreset = (presetId: string) => {
     if (presetId === activePresetId) {
       return;
     }
     setFilterAccountId(null);
     setActiveColumnId(null);
-    setColumnUnreadMap({});
+    resetColumnUnreadTracking();
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -555,7 +599,7 @@ export function App() {
     );
     setFilterAccountId(null);
     setActiveColumnId(null);
-    setColumnUnreadMap({});
+    resetColumnUnreadTracking();
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -595,7 +639,7 @@ export function App() {
     const duplicated = createPreset(`${source.name} (コピー)`, source.columns);
     setFilterAccountId(null);
     setActiveColumnId(null);
-    setColumnUnreadMap({});
+    resetColumnUnreadTracking();
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -635,7 +679,7 @@ export function App() {
     if (activePresetId === presetId) {
       setFilterAccountId(null);
       setActiveColumnId(null);
-      setColumnUnreadMap({});
+      resetColumnUnreadTracking();
     }
   };
 
@@ -729,7 +773,10 @@ export function App() {
     if (window.desktop) {
       await window.desktop.clearAccountSession(account.partition);
     }
-    setReloadSignal((n) => n + 1);
+    setReloadSignalByAccount((prev) => ({
+      ...prev,
+      [account.id]: (prev[account.id] ?? 0) + 1,
+    }));
   };
 
   const handleUpdateAccount = (
@@ -866,7 +913,7 @@ export function App() {
                   ? dropTarget.edge
                   : null
               }
-              reloadSignal={reloadSignal}
+              reloadSignal={reloadSignal + (reloadSignalByAccount[account.id] ?? 0)}
               scrollTopSignal={scrollTopSignal}
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
