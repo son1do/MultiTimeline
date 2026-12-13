@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCheck, Mail, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, CheckCheck, Mail, Search, Trash2, X } from 'lucide-react';
 import type {
   AccountProfile,
   NotificationCategory,
@@ -83,7 +83,9 @@ export function NotificationHistoryDrawer({
 }: NotificationHistoryDrawerProps) {
   const [filterKind, setFilterKind] = useState<HistoryFilterKind>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (
@@ -105,6 +107,13 @@ export function NotificationHistoryDrawer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (
+          document.activeElement === searchInputRef.current &&
+          searchInputRef.current?.value
+        ) {
+          setSearchQuery('');
+          return;
+        }
         onClose();
       }
     };
@@ -121,6 +130,12 @@ export function NotificationHistoryDrawer({
   );
 
   const filteredEntries = useMemo(() => {
+    const terms = searchQuery
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+
     return entries.filter((entry) => {
       if (accountFilter !== 'all' && entry.accountId !== accountFilter) {
         return false;
@@ -134,9 +149,16 @@ export function NotificationHistoryDrawer({
       if (filterKind === 'unread' && entry.read) {
         return false;
       }
+      if (terms.length > 0) {
+        const haystack =
+          `${entry.accountName} ${entry.title} ${entry.body}`.toLowerCase();
+        if (!terms.every((term) => haystack.includes(term))) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [entries, accountFilter, filterKind]);
+  }, [entries, accountFilter, filterKind, searchQuery]);
 
   if (!open) {
     return null;
@@ -237,6 +259,33 @@ export function NotificationHistoryDrawer({
                 </option>
               ))}
             </select>
+          )}
+        </div>
+
+        <div className="notif-drawer-search">
+          <Search size={13} strokeWidth={1.8} className="notif-drawer-search-icon" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            className="notif-drawer-search-input"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="相手名やキーワードで絞り込み…"
+            aria-label="通知履歴をキーワードで絞り込み"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="notif-drawer-search-clear"
+              onClick={() => {
+                setSearchQuery('');
+                searchInputRef.current?.focus();
+              }}
+              title="検索をクリア"
+              aria-label="検索をクリア"
+            >
+              <X size={12} strokeWidth={1.9} />
+            </button>
           )}
         </div>
 
