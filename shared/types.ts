@@ -19,34 +19,45 @@ export type ThemeMode = ResolvedTheme | 'system';
 
 export const THEME_META: Record<
   ThemeMode,
-  { label: string; isDark: boolean; previewBg: string; previewSurface: string; previewBorder: string }
+  {
+    label: string;
+    isDark: boolean;
+    previewBg: string;
+    previewSurface: string;
+    previewAccent: string;
+    previewBorder: string;
+  }
 > = {
   dark: {
     label: 'Obsidian',
     isDark: true,
     previewBg: '#101215',
-    previewSurface: '#121417',
+    previewSurface: '#171a1f',
+    previewAccent: '#5e8ef7',
     previewBorder: '#2c313b',
   },
   slate: {
     label: 'Midnight Slate',
     isDark: true,
     previewBg: '#111720',
-    previewSurface: '#131a24',
+    previewSurface: '#192230',
+    previewAccent: '#6ea2f8',
     previewBorder: '#2a394e',
   },
   light: {
     label: 'Crisp Light',
     isDark: false,
     previewBg: '#ffffff',
-    previewSurface: '#f6f6f3',
+    previewSurface: '#ecece7',
+    previewAccent: '#2563eb',
     previewBorder: '#d2d2ca',
   },
   paper: {
     label: 'Warm Paper',
     isDark: false,
     previewBg: '#faf7f0',
-    previewSurface: '#f3efe6',
+    previewSurface: '#eae3d5',
+    previewAccent: '#b46927',
     previewBorder: '#d8d1c3',
   },
   system: {
@@ -54,6 +65,7 @@ export const THEME_META: Record<
     isDark: true,
     previewBg: '#101215',
     previewSurface: '#f6f6f3',
+    previewAccent: '#5e8ef7',
     previewBorder: '#8692a6',
   },
 };

@@ -270,6 +270,10 @@ export function TimelineColumnView({
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
   const [zoomHudVisible, setZoomHudVisible] = useState(false);
+  const [roFlash, setRoFlash] = useState(false);
+  const [dotPopover, setDotPopover] = useState<{ x: number; y: number } | null>(null);
+  const prevReadOnlyForFlashRef = useRef<boolean | null>(null);
+  const dotPopoverTimerRef = useRef<number | null>(null);
   const [loadError, setLoadError] = useState<{ code: number; description: string } | null>(
     null
   );
@@ -643,9 +647,30 @@ export function TimelineColumnView({
   };
 
   useEffect(() => {
+    if (prevReadOnlyForFlashRef.current === null) {
+      prevReadOnlyForFlashRef.current = column.readOnly;
+      return;
+    }
+    if (prevReadOnlyForFlashRef.current === column.readOnly) {
+      return;
+    }
+    prevReadOnlyForFlashRef.current = column.readOnly;
+    setRoFlash(true);
+    const timer = window.setTimeout(() => {
+      setRoFlash(false);
+    }, 240);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [column.readOnly]);
+
+  useEffect(() => {
     return () => {
       if (zoomHudTimerRef.current !== null) {
         window.clearTimeout(zoomHudTimerRef.current);
+      }
+      if (dotPopoverTimerRef.current !== null) {
+        window.clearTimeout(dotPopoverTimerRef.current);
       }
     };
   }, []);
@@ -967,6 +992,7 @@ export function TimelineColumnView({
       data-column-id={column.id}
       data-active={isActive}
       data-readonly={column.readOnly}
+      data-ro-flash={roFlash}
       data-settings-open={settingsOpen}
       data-highlighted={isHighlighted}
       data-removing={isRemoving}
@@ -1001,9 +1027,28 @@ export function TimelineColumnView({
           <span
             className="color-dot column-color-dot"
             style={{ backgroundColor: accent.hex, color: accent.hex }}
-            title={`[${SERVICE_META[service].label}] ${
-              account.handle ? `${account.name} (@${account.handle})` : account.name
-            }`}
+            onMouseEnter={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = Math.min(
+                Math.max(12, rect.left),
+                Math.max(12, window.innerWidth - 236)
+              );
+              const y = rect.bottom + 8;
+              if (dotPopoverTimerRef.current !== null) {
+                window.clearTimeout(dotPopoverTimerRef.current);
+              }
+              dotPopoverTimerRef.current = window.setTimeout(() => {
+                dotPopoverTimerRef.current = null;
+                setDotPopover({ x, y });
+              }, 260);
+            }}
+            onMouseLeave={() => {
+              if (dotPopoverTimerRef.current !== null) {
+                window.clearTimeout(dotPopoverTimerRef.current);
+                dotPopoverTimerRef.current = null;
+              }
+              setDotPopover(null);
+            }}
             aria-label={account.name}
           />
           <span
@@ -1429,6 +1474,34 @@ export function TimelineColumnView({
         onPointerDown={handleResizePointerDown}
         title="ドラッグしてカラム幅を変更（40px刻みスナップ / Shiftで強制スナップ / Altで自由調整）"
       />
+
+      {dotPopover && (
+        <div
+          className="account-hover-popover"
+          style={{ left: `${dotPopover.x}px`, top: `${dotPopover.y}px` }}
+          role="tooltip"
+        >
+          <div className="account-hover-popover-top">
+            <span className="color-dot" style={{ backgroundColor: accent.hex }} />
+            <ServiceGlyph service={service} size={11} />
+            <span className="account-hover-popover-name">{account.name}</span>
+            <span className="account-hover-popover-service">
+              {SERVICE_META[service].label}
+            </span>
+          </div>
+          {account.handle && (
+            <div className="account-hover-popover-handle">@{account.handle}</div>
+          )}
+          <div className="account-hover-popover-meta">
+            <span>
+              {unreadCounts.notifications + unreadCounts.dm > 0
+                ? `未読: 通知 ${unreadCounts.notifications} / DM ${unreadCounts.dm}`
+                : '未読なし'}
+            </span>
+            <span>{column.readOnly ? '閲覧専用ロック中' : '通常操作'}</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

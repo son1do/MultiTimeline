@@ -18,6 +18,29 @@ const CATEGORY_BADGE_LABELS: Record<NotificationCategory, string> = {
   other: '通知',
 };
 
+function formatDateGroupLabel(timestamp: number, now: number): string {
+  const target = new Date(timestamp);
+  const current = new Date(now);
+  const startOfToday = new Date(
+    current.getFullYear(),
+    current.getMonth(),
+    current.getDate()
+  ).getTime();
+  const startOfTarget = new Date(
+    target.getFullYear(),
+    target.getMonth(),
+    target.getDate()
+  ).getTime();
+  const diffDays = Math.round((startOfToday - startOfTarget) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) {
+    return '今日';
+  }
+  if (diffDays === 1) {
+    return '昨日';
+  }
+  return `${target.getMonth() + 1}月${target.getDate()}日`;
+}
+
 function formatRelativeTime(timestamp: number, now: number): string {
   const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
   if (diffSec < 45) {
@@ -231,7 +254,7 @@ export function NotificationHistoryDrawer({
               </span>
             </div>
           ) : (
-            filteredEntries.map((entry) => {
+            filteredEntries.map((entry, idx) => {
               const accent = ACCENT_COLORS[entry.accountColor] ?? ACCENT_COLORS.cobalt;
               const badgeLabel =
                 entry.kind === 'dm'
@@ -239,46 +262,58 @@ export function NotificationHistoryDrawer({
                   : entry.category
                     ? CATEGORY_BADGE_LABELS[entry.category]
                     : '通知';
+              const dateLabel = formatDateGroupLabel(entry.timestamp, nowTick);
+              const prevDateLabel =
+                idx > 0
+                  ? formatDateGroupLabel(filteredEntries[idx - 1].timestamp, nowTick)
+                  : null;
+              const showDateHeader = dateLabel !== prevDateLabel;
 
               return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className="notif-history-item"
-                  data-unread={!entry.read}
-                  onClick={() => onSelectEntry(entry)}
-                >
-                  <div className="notif-history-item-top">
-                    <div className="notif-history-account">
-                      <span
-                        className="notif-history-unread-dot"
-                        data-visible={!entry.read}
-                        aria-hidden="true"
-                      />
-                      <span
-                        className="account-dot"
-                        style={{ backgroundColor: accent.hex }}
-                      />
-                      <ServiceGlyph service={entry.service} size={11} />
-                      <span className="notif-history-account-name">
-                        {entry.accountName}
-                      </span>
-                      <span
-                        className="notif-history-kind-tag"
-                        data-kind={entry.kind}
-                      >
-                        {entry.kind === 'dm' && (
-                          <Mail size={10} strokeWidth={1.9} />
-                        )}
-                        {badgeLabel}
-                      </span>
+                <div key={entry.id}>
+                  {showDateHeader && (
+                    <div className="notif-date-separator" role="separator">
+                      <span>{dateLabel}</span>
                     </div>
-                    <time className="notif-history-time">
-                      {formatRelativeTime(entry.timestamp, nowTick)}
-                    </time>
-                  </div>
-                  <div className="notif-history-body">{entry.body}</div>
-                </button>
+                  )}
+                  <button
+                    type="button"
+                    className="notif-history-item"
+                    data-unread={!entry.read}
+                    onClick={() => onSelectEntry(entry)}
+                  >
+                    <div className="notif-history-item-top">
+                      <div className="notif-history-account">
+                        <span
+                          className="notif-history-unread-dot"
+                          data-visible={!entry.read}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className="account-dot"
+                          style={{ backgroundColor: accent.hex }}
+                        />
+                        <ServiceGlyph service={entry.service} size={11} />
+                        <span className="notif-history-account-name">
+                          {entry.accountName}
+                        </span>
+                        <span
+                          className="notif-history-kind-tag"
+                          data-kind={entry.kind}
+                        >
+                          {entry.kind === 'dm' && (
+                            <Mail size={10} strokeWidth={1.9} />
+                          )}
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <time className="notif-history-time">
+                        {formatRelativeTime(entry.timestamp, nowTick)}
+                      </time>
+                    </div>
+                    <div className="notif-history-body">{entry.body}</div>
+                  </button>
+                </div>
               );
             })
           )}

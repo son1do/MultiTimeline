@@ -30,6 +30,7 @@ import {
   SERVICE_META,
   THEME_META,
 } from '../../shared/types';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface TopBarProps {
   presets: WorkspacePreset[];
@@ -97,8 +98,55 @@ export function TopBar({
   const presetStripRef = useRef<HTMLDivElement | null>(null);
   const accountStripRef = useRef<HTMLElement | null>(null);
   const [accountStripFade, setAccountStripFade] = useState({ left: false, right: false });
+  const [presetIndicator, setPresetIndicator] = useState({
+    left: 0,
+    width: 0,
+    visible: false,
+  });
+  const [hoveredAccountCard, setHoveredAccountCard] = useState<{
+    account: AccountProfile;
+    unread: UnreadCounts;
+    isVisible: boolean;
+    x: number;
+    y: number;
+  } | null>(null);
+  const hoverCardTimerRef = useRef<number | null>(null);
   const prevTotalsRef = useRef<Record<string, number>>({});
   const pulseTickRef = useRef<Record<string, number>>({});
+
+  const scheduleAccountPopover = (
+    event: React.MouseEvent<HTMLElement>,
+    account: AccountProfile,
+    unread: UnreadCounts,
+    isVisible: boolean
+  ) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - 236));
+    const y = rect.bottom + 6;
+    if (hoverCardTimerRef.current !== null) {
+      window.clearTimeout(hoverCardTimerRef.current);
+    }
+    hoverCardTimerRef.current = window.setTimeout(() => {
+      hoverCardTimerRef.current = null;
+      setHoveredAccountCard({ account, unread, isVisible, x, y });
+    }, 260);
+  };
+
+  const clearAccountPopover = () => {
+    if (hoverCardTimerRef.current !== null) {
+      window.clearTimeout(hoverCardTimerRef.current);
+      hoverCardTimerRef.current = null;
+    }
+    setHoveredAccountCard(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverCardTimerRef.current !== null) {
+        window.clearTimeout(hoverCardTimerRef.current);
+      }
+    };
+  }, []);
 
   for (const account of accounts) {
     const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
@@ -110,6 +158,28 @@ export function TopBar({
     prevTotalsRef.current[account.id] = total;
   }
 
+  const updatePresetIndicator = useCallback(() => {
+    const strip = presetStripRef.current;
+    if (!strip || !activePresetId) {
+      setPresetIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const activeTab = strip.querySelector(
+      `[data-preset-id="${activePresetId}"]`
+    ) as HTMLElement | null;
+    if (!activeTab) {
+      setPresetIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const nextLeft = activeTab.offsetLeft;
+    const nextWidth = activeTab.offsetWidth;
+    setPresetIndicator((prev) =>
+      prev.visible && prev.left === nextLeft && prev.width === nextWidth
+        ? prev
+        : { left: nextLeft, width: nextWidth, visible: true }
+    );
+  }, [activePresetId]);
+
   useEffect(() => {
     const strip = presetStripRef.current;
     if (!strip || !activePresetId) {
@@ -117,7 +187,13 @@ export function TopBar({
     }
     const activeTab = strip.querySelector(`[data-preset-id="${activePresetId}"]`);
     activeTab?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-  }, [activePresetId]);
+    updatePresetIndicator();
+    const observer = new ResizeObserver(() => updatePresetIndicator());
+    observer.observe(strip);
+    return () => {
+      observer.disconnect();
+    };
+  }, [activePresetId, presets, updatePresetIndicator]);
 
   const updateAccountStripFade = useCallback(() => {
     const strip = accountStripRef.current;
@@ -174,6 +250,15 @@ export function TopBar({
               <span>{preset.name}</span>
             </button>
           ))}
+          <span
+            className="preset-tab-indicator"
+            data-visible={presetIndicator.visible}
+            style={{
+              transform: `translateX(${presetIndicator.left}px)`,
+              width: `${presetIndicator.width}px`,
+            }}
+            aria-hidden="true"
+          />
           <button
             type="button"
             className="icon-btn"
@@ -244,8 +329,15 @@ export function TopBar({
                   className="account-pill"
                   data-active={isVisible}
                   aria-pressed={isVisible}
-                  onClick={() => onToggleAccountVisibility(account.id)}
-                  title={isVisible ? `${accountTitle} を非表示にする` : `${accountTitle} を表示する`}
+                  onClick={() => {
+                    clearAccountPopover();
+                    onToggleAccountVisibility(account.id);
+                  }}
+                  onMouseEnter={(e) =>
+                    scheduleAccountPopover(e, account, unread, isVisible)
+                  }
+                  onMouseLeave={clearAccountPopover}
+                  aria-label={isVisible ? `${accountTitle} を非表示にする` : `${accountTitle} を表示する`}
                 >
                   <span
                     className="color-dot"
@@ -437,6 +529,56 @@ export function TopBar({
           )}
         </button>
       </div>
+
+      {hoveredAccountCard && (
+        <div
+          className="account-hover-popover"
+          style={{
+            left: `${hoveredAccountCard.x}px`,
+            top: `${hoveredAccountCard.y}px`,
+          }}
+          role="tooltip"
+        >
+          <div className="account-hover-popover-top">
+            <span
+              className="color-dot"
+              style={{
+                backgroundColor:
+                  ACCENT_COLORS[hoveredAccountCard.account.color].hex,
+              }}
+            />
+            <ServiceGlyph
+              service={getAccountService(hoveredAccountCard.account)}
+              size={11}
+            />
+            <span className="account-hover-popover-name">
+              {hoveredAccountCard.account.name}
+            </span>
+            <span className="account-hover-popover-service">
+              {SERVICE_META[getAccountService(hoveredAccountCard.account)].label}
+            </span>
+          </div>
+          {hoveredAccountCard.account.handle && (
+            <div className="account-hover-popover-handle">
+              @{hoveredAccountCard.account.handle}
+            </div>
+          )}
+          <div className="account-hover-popover-meta">
+            <span>
+              {hoveredAccountCard.unread.notifications +
+                hoveredAccountCard.unread.dm >
+              0
+                ? `未読: 通知 ${hoveredAccountCard.unread.notifications} / DM ${hoveredAccountCard.unread.dm}`
+                : '未読なし'}
+            </span>
+            <span>
+              {hoveredAccountCard.isVisible
+                ? 'クリックで非表示'
+                : '非表示中・クリックで表示'}
+            </span>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

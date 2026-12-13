@@ -248,12 +248,16 @@ export function SettingsDialog({
                       style={{ borderColor: meta.previewBorder }}
                     >
                       <span
-                        className="theme-swatch-half"
+                        className="theme-swatch-band"
                         style={{ backgroundColor: meta.previewBg }}
                       />
                       <span
-                        className="theme-swatch-half"
+                        className="theme-swatch-band"
                         style={{ backgroundColor: meta.previewSurface }}
+                      />
+                      <span
+                        className="theme-swatch-accent"
+                        style={{ backgroundColor: meta.previewAccent }}
                       />
                     </span>
                     <span>{meta.label}</span>
