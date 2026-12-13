@@ -11,7 +11,7 @@ export type ColumnViewKind =
 
 export type AutoRefreshInterval = 0 | 60 | 180 | 300 | 600;
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'dark' | 'light' | 'system';
 
 export interface AccountProfile {
   id: string;
@@ -76,6 +76,11 @@ export interface WorkspaceState {
   activePresetId?: string;
 }
 
+export interface OpenUrlInAccountPayload {
+  accountId: string;
+  url: string;
+}
+
 export interface DesktopBridge {
   loadWorkspace: () => Promise<WorkspaceState | null>;
   saveWorkspace: (state: WorkspaceState) => Promise<void>;
@@ -92,6 +97,7 @@ export interface DesktopBridge {
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
   onMinimizeToTrayChanged: (listener: (enabled: boolean) => void) => () => void;
+  onOpenUrlInAccount: (listener: (payload: OpenUrlInAccountPayload) => void) => () => void;
   getPlatform: () => string;
 }
 

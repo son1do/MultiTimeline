@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -16,6 +17,7 @@ import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type {
+  AccountProfile,
   AppShortcutAction,
   DesktopNotificationPayload,
   WorkspaceState,
@@ -43,8 +45,72 @@ let primaryWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
 let minimizeToTrayEnabled = false;
 let isAppQuitting = false;
+let cachedAccounts: AccountProfile[] = [];
 let workspaceSaveQueue: Promise<void> = Promise.resolve();
 let workspaceSaveSeq = 0;
+
+function isXDomainUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      (parsed.hostname === 'x.com' ||
+        parsed.hostname === 'twitter.com' ||
+        parsed.hostname.endsWith('.x.com') ||
+        parsed.hostname.endsWith('.twitter.com'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function upgradeToOriginalImageUrl(rawUrl: string): { url: string; ext: string } {
+  try {
+    const parsed = new URL(rawUrl);
+    let ext = 'jpg';
+    const formatParam = parsed.searchParams.get('format');
+    if (formatParam && /^[a-z0-9]+$/i.test(formatParam)) {
+      ext = formatParam.toLowerCase();
+    } else {
+      const extMatch = parsed.pathname.match(/\.([a-z0-9]+)$/i);
+      if (extMatch) {
+        ext = extMatch[1].toLowerCase();
+      }
+    }
+    if (parsed.hostname === 'pbs.twimg.com' && parsed.pathname.startsWith('/media/')) {
+      parsed.searchParams.set('name', 'orig');
+      return { url: parsed.toString(), ext };
+    }
+    return { url: rawUrl, ext };
+  } catch {
+    return { url: rawUrl, ext: 'jpg' };
+  }
+}
+
+async function saveImageWithDialog(
+  contents: Electron.WebContents,
+  rawImageUrl: string
+): Promise<void> {
+  const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const saveResult = await dialog.showSaveDialog({
+    title: '画像を原寸で保存',
+    defaultPath: `x-image-${stamp}.${ext}`,
+    filters: [
+      { name: 'Images', extensions: [ext, 'jpg', 'jpeg', 'png', 'webp', 'gif'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  });
+  if (saveResult.canceled || !saveResult.filePath) {
+    return;
+  }
+  const response = await contents.session.fetch(origUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image (${response.status})`);
+  }
+  const arrayBuffer = await response.arrayBuffer();
+  await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
+}
 
 function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) {
@@ -400,6 +466,112 @@ app.on('web-contents-created', (_event, contents) => {
     }
   });
 
+  contents.on('context-menu', (_ctxEvent, params) => {
+    const menuItems: Electron.MenuItemConstructorOptions[] = [];
+
+    if (params.isEditable) {
+      menuItems.push(
+        { label: '切り取り', role: 'cut', enabled: params.editFlags.canCut },
+        { label: 'コピー', role: 'copy', enabled: params.editFlags.canCopy },
+        { label: '貼り付け', role: 'paste', enabled: params.editFlags.canPaste },
+        { label: 'すべて選択', role: 'selectAll' },
+        { type: 'separator' }
+      );
+    } else if (params.selectionText.trim().length > 0) {
+      menuItems.push(
+        {
+          label: '選択テキストをコピー',
+          click: () => clipboard.writeText(params.selectionText),
+        },
+        { type: 'separator' }
+      );
+    }
+
+    if (params.mediaType === 'image' && isSafeExternalUrl(params.srcURL)) {
+      const { url: origUrl } = upgradeToOriginalImageUrl(params.srcURL);
+      menuItems.push(
+        {
+          label: '画像を原寸で保存…',
+          click: () => {
+            void saveImageWithDialog(contents, params.srcURL).catch(() => {});
+          },
+        },
+        {
+          label: '画像 URL をコピー',
+          click: () => clipboard.writeText(origUrl),
+        },
+        { type: 'separator' }
+      );
+    }
+
+    if (params.linkURL && isSafeExternalUrl(params.linkURL)) {
+      menuItems.push(
+        {
+          label: 'リンクをコピー',
+          click: () => clipboard.writeText(params.linkURL),
+        },
+        {
+          label: 'リンクを外部ブラウザで開く',
+          click: () => {
+            void shell.openExternal(params.linkURL);
+          },
+        }
+      );
+    }
+
+    const openTargetUrl =
+      params.linkURL && isXDomainUrl(params.linkURL)
+        ? params.linkURL
+        : params.pageURL && isXDomainUrl(params.pageURL)
+          ? params.pageURL
+          : null;
+
+    if (openTargetUrl && cachedAccounts.length > 0) {
+      menuItems.push({
+        label: params.linkURL && isXDomainUrl(params.linkURL)
+          ? 'このリンクを別アカウントで開く'
+          : 'このページを別アカウントで開く',
+        submenu: cachedAccounts.map((account) => ({
+          label: account.handle ? `${account.name} (@${account.handle})` : account.name,
+          click: () => {
+            if (primaryWindow && !primaryWindow.isDestroyed()) {
+              primaryWindow.webContents.send('column:openUrlInAccount', {
+                accountId: account.id,
+                url: openTargetUrl,
+              });
+            }
+          },
+        })),
+      });
+    }
+
+    if (menuItems.length > 0 && menuItems[menuItems.length - 1].type !== 'separator') {
+      menuItems.push({ type: 'separator' });
+    }
+
+    if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
+      menuItems.push({
+        label: 'ページ URL をコピー',
+        click: () => clipboard.writeText(params.pageURL),
+      });
+    }
+
+    menuItems.push(
+      {
+        label: '戻る',
+        enabled: contents.navigationHistory.canGoBack(),
+        click: () => contents.navigationHistory.goBack(),
+      },
+      {
+        label: '再読み込み',
+        click: () => contents.reload(),
+      }
+    );
+
+    const menu = Menu.buildFromTemplate(menuItems);
+    menu.popup({ window: primaryWindow ?? undefined });
+  });
+
   contents.setWindowOpenHandler(({ url }) => {
     if (isAllowedPopupUrl(url)) {
       return {
@@ -430,6 +602,7 @@ ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
     const parsed = JSON.parse(raw) as WorkspaceState;
     if (parsed && parsed.version === 1 && Array.isArray(parsed.accounts) && Array.isArray(parsed.columns)) {
       minimizeToTrayEnabled = Boolean(parsed.minimizeToTray);
+      cachedAccounts = parsed.accounts;
       refreshTrayMenu();
       return parsed;
     }
@@ -440,6 +613,9 @@ ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
 });
 
 ipcMain.handle('workspace:save', async (_event, state: WorkspaceState): Promise<void> => {
+  if (Array.isArray(state?.accounts)) {
+    cachedAccounts = state.accounts;
+  }
   const targetPath = getWorkspacePath();
   const payload = JSON.stringify(state, null, 2);
 

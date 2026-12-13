@@ -3,6 +3,7 @@ import type {
   AppShortcutAction,
   DesktopBridge,
   DesktopNotificationPayload,
+  OpenUrlInAccountPayload,
   WorkspaceState,
 } from '../shared/types';
 
@@ -48,6 +49,18 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.on('tray:minimizeToTrayChanged', wrapped);
     return () => {
       ipcRenderer.removeListener('tray:minimizeToTrayChanged', wrapped);
+    };
+  },
+  onOpenUrlInAccount: (listener: (payload: OpenUrlInAccountPayload) => void) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: OpenUrlInAccountPayload
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on('column:openUrlInAccount', wrapped);
+    return () => {
+      ipcRenderer.removeListener('column:openUrlInAccount', wrapped);
     };
   },
   getPlatform: () => process.platform,
