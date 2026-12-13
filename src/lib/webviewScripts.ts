@@ -101,10 +101,18 @@ export const READ_UNREAD_COUNTS_SCRIPT = `
     return 0;
   };
 
-  let notifications = parseCountFromLink('a[data-testid="AppTabBar_Notifications_Link"]');
-  const dm = parseCountFromLink('a[data-testid="AppTabBar_DirectMessage_Link"]');
+  const pathname = window.location.pathname || '';
+  const isOnNotifications = pathname.startsWith('/notifications');
+  const isOnMessages = pathname.startsWith('/messages');
 
-  if (notifications === 0) {
+  let notifications = isOnNotifications
+    ? 0
+    : parseCountFromLink('a[data-testid="AppTabBar_Notifications_Link"]');
+  const dm = isOnMessages
+    ? 0
+    : parseCountFromLink('a[data-testid="AppTabBar_DirectMessage_Link"]');
+
+  if (!isOnNotifications && notifications === 0) {
     const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
     if (titleMatch) {
       const titleCount = Number.parseInt(titleMatch[1], 10) || 0;

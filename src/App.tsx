@@ -59,6 +59,10 @@ export function App() {
   const hasPendingSaveRef = useRef(false);
   const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
   const lastNotifiedAtRef = useRef<Record<string, number>>({});
+  const rawColumnUnreadRef = useRef<
+    Record<string, { accountId: string; counts: UnreadCounts }>
+  >({});
+  const staleBaselineRef = useRef<Record<string, UnreadCounts>>({});
 
   useEffect(() => {
     let active = true;
@@ -208,21 +212,115 @@ export function App() {
   }, [workspace, unreadByAccount]);
 
   const handleReportUnreadCounts = useCallback(
-    (columnId: string, accountId: string, counts: UnreadCounts) => {
+    (columnId: string, accountId: string, rawCounts: UnreadCounts) => {
+      rawColumnUnreadRef.current[columnId] = { accountId, counts: rawCounts };
+
+      const baseline = staleBaselineRef.current[columnId] ?? { notifications: 0, dm: 0 };
+      let nextNotifBaseline = baseline.notifications;
+      let effectiveNotifications = rawCounts.notifications;
+      if (nextNotifBaseline > 0) {
+        if (rawCounts.notifications <= nextNotifBaseline) {
+          nextNotifBaseline = rawCounts.notifications;
+          effectiveNotifications = 0;
+        } else {
+          effectiveNotifications = rawCounts.notifications - nextNotifBaseline;
+          nextNotifBaseline = 0;
+        }
+      }
+
+      let nextDmBaseline = baseline.dm;
+      let effectiveDm = rawCounts.dm;
+      if (nextDmBaseline > 0) {
+        if (rawCounts.dm <= nextDmBaseline) {
+          nextDmBaseline = rawCounts.dm;
+          effectiveDm = 0;
+        } else {
+          effectiveDm = rawCounts.dm - nextDmBaseline;
+          nextDmBaseline = 0;
+        }
+      }
+
+      if (nextNotifBaseline === 0 && nextDmBaseline === 0) {
+        delete staleBaselineRef.current[columnId];
+      } else {
+        staleBaselineRef.current[columnId] = {
+          notifications: nextNotifBaseline,
+          dm: nextDmBaseline,
+        };
+      }
+
+      const effectiveCounts: UnreadCounts = {
+        notifications: effectiveNotifications,
+        dm: effectiveDm,
+      };
+
       setColumnUnreadMap((prev) => {
         const existing = prev[columnId];
         if (
           existing &&
           existing.accountId === accountId &&
-          existing.counts.notifications === counts.notifications &&
-          existing.counts.dm === counts.dm
+          existing.counts.notifications === effectiveCounts.notifications &&
+          existing.counts.dm === effectiveCounts.dm
         ) {
           return prev;
         }
         return {
           ...prev,
-          [columnId]: { accountId, counts },
+          [columnId]: { accountId, counts: effectiveCounts },
         };
+      });
+    },
+    []
+  );
+
+  const handleMarkAccountRead = useCallback(
+    (accountId: string, kind: 'notifications' | 'dm') => {
+      for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
+        if (entry.accountId !== accountId) {
+          continue;
+        }
+        const currentBaseline = staleBaselineRef.current[colId] ?? {
+          notifications: 0,
+          dm: 0,
+        };
+        staleBaselineRef.current[colId] = {
+          notifications:
+            kind === 'notifications'
+              ? entry.counts.notifications
+              : currentBaseline.notifications,
+          dm: kind === 'dm' ? entry.counts.dm : currentBaseline.dm,
+        };
+      }
+
+      const prevAccountUnread = prevUnreadByAccountRef.current[accountId];
+      if (prevAccountUnread) {
+        prevUnreadByAccountRef.current[accountId] = {
+          notifications: kind === 'notifications' ? 0 : prevAccountUnread.notifications,
+          dm: kind === 'dm' ? 0 : prevAccountUnread.dm,
+        };
+      }
+
+      setColumnUnreadMap((prev) => {
+        let changed = false;
+        const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
+        for (const [colId, entry] of Object.entries(prev)) {
+          if (entry.accountId === accountId) {
+            const updated: UnreadCounts = {
+              notifications: kind === 'notifications' ? 0 : entry.counts.notifications,
+              dm: kind === 'dm' ? 0 : entry.counts.dm,
+            };
+            if (
+              updated.notifications !== entry.counts.notifications ||
+              updated.dm !== entry.counts.dm
+            ) {
+              changed = true;
+            }
+            next[colId] = { accountId, counts: updated };
+          } else {
+            next[colId] = entry;
+          }
+        }
+        return changed ? next : prev;
       });
     },
     []
@@ -381,6 +479,8 @@ export function App() {
   };
 
   const handleRemoveColumn = (columnId: string) => {
+    delete rawColumnUnreadRef.current[columnId];
+    delete staleBaselineRef.current[columnId];
     setColumnUnreadMap((prev) => {
       if (!(columnId in prev)) {
         return prev;
@@ -590,6 +690,12 @@ export function App() {
     }
     delete prevUnreadByAccountRef.current[accountId];
     delete lastNotifiedAtRef.current[accountId];
+    for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
+      if (entry.accountId === accountId) {
+        delete rawColumnUnreadRef.current[colId];
+        delete staleBaselineRef.current[colId];
+      }
+    }
     setColumnUnreadMap((prev) => {
       const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
       let changed = false;
@@ -768,6 +874,7 @@ export function App() {
               onRemoveColumn={handleRemoveColumn}
               onResizeStateChange={setIsAnyResizing}
               onReportUnreadCounts={handleReportUnreadCounts}
+              onMarkAccountRead={handleMarkAccountRead}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) =>
                 setDropTarget((prev) =>

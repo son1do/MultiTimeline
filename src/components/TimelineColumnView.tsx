@@ -51,6 +51,7 @@ interface TimelineColumnViewProps {
   onRemoveColumn: (columnId: string) => void;
   onResizeStateChange: (isResizing: boolean) => void;
   onReportUnreadCounts: (columnId: string, accountId: string, counts: UnreadCounts) => void;
+  onMarkAccountRead: (accountId: string, kind: 'notifications' | 'dm') => void;
   onDragStartColumn: (columnId: string) => void;
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
   onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
@@ -102,6 +103,7 @@ export function TimelineColumnView({
   onRemoveColumn,
   onResizeStateChange,
   onReportUnreadCounts,
+  onMarkAccountRead,
   onDragStartColumn,
   onDragOverColumn,
   onDropColumn,
@@ -174,6 +176,8 @@ export function TimelineColumnView({
 
   const reportUnreadRef = useRef(onReportUnreadCounts);
   reportUnreadRef.current = onReportUnreadCounts;
+  const markReadRef = useRef(onMarkAccountRead);
+  markReadRef.current = onMarkAccountRead;
 
   useEffect(() => {
     const webview = webviewRef.current;
@@ -229,10 +233,28 @@ export function TimelineColumnView({
       void pollUnreadCounts();
     };
 
+    const notifyReadIfOnInboxUrl = (rawUrl: string) => {
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.pathname.startsWith('/notifications')) {
+          markReadRef.current(account.id, 'notifications');
+        } else if (parsed.pathname.startsWith('/messages')) {
+          markReadRef.current(account.id, 'dm');
+        }
+      } catch {
+        // Ignore malformed URLs
+      }
+    };
+
     const handleDomReady = () => {
       isDomReadyRef.current = true;
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
+      try {
+        notifyReadIfOnInboxUrl(webview.getURL());
+      } catch {
+        // Ignore
+      }
       void enqueueStyleSync(webview, compactModeRef.current, readOnlyRef.current).finally(
         () => {
           scheduleReveal(80);
@@ -250,6 +272,7 @@ export function TimelineColumnView({
         const currentUrl = webview.getURL();
         if (currentUrl) {
           setUrlDraft(currentUrl);
+          notifyReadIfOnInboxUrl(currentUrl);
         }
       } catch {
         // Ignore if webview not ready
@@ -341,6 +364,11 @@ export function TimelineColumnView({
   };
 
   const handleViewChange = (nextKind: ColumnViewKind) => {
+    if (nextKind === 'notifications') {
+      onMarkAccountRead(account.id, 'notifications');
+    } else if (nextKind === 'messages') {
+      onMarkAccountRead(account.id, 'dm');
+    }
     if (nextKind === 'custom') {
       onUpdateColumn(column.id, { viewKind: 'custom', title: VIEW_PRESETS.custom.label });
       setSettingsOpen(true);
