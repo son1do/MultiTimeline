@@ -680,13 +680,9 @@ export function TimelineColumnView({
           <span
             className="color-dot"
             style={{ backgroundColor: accent.hex }}
-          />
-          <span
-            className="column-account-name"
             title={account.handle ? `${account.name} (@${account.handle})` : account.name}
-          >
-            {account.name}
-          </span>
+            aria-label={account.name}
+          />
 
           <select
             className="column-view-select"
