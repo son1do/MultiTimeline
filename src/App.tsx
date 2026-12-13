@@ -49,6 +49,7 @@ export function App() {
   const [scrollTopSignal, setScrollTopSignal] = useState(0);
   const [isAnyResizing, setIsAnyResizing] = useState(false);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
+  const [highlightedColumnId, setHighlightedColumnId] = useState<string | null>(null);
   const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     columnId: string;
@@ -832,6 +833,48 @@ export function App() {
     });
   };
 
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const handleJumpToAccountUnread = (accountId: string) => {
+    const accountColumns = workspace.columns.filter((col) => col.accountId === accountId);
+    if (accountColumns.length === 0) {
+      return;
+    }
+
+    const accountUnread = unreadByAccount[accountId] ?? { notifications: 0, dm: 0 };
+    const targetCol =
+      (accountUnread.notifications > 0
+        ? accountColumns.find((col) => col.viewKind === 'notifications')
+        : undefined) ??
+      (accountUnread.dm > 0
+        ? accountColumns.find((col) => col.viewKind === 'messages')
+        : undefined) ??
+      accountColumns.find((col) => {
+        const entry = columnUnreadMap[col.id];
+        return entry && entry.counts.notifications + entry.counts.dm > 0;
+      }) ??
+      accountColumns[0];
+
+    if (filterAccountId && filterAccountId !== accountId) {
+      setFilterAccountId(null);
+    }
+
+    setActiveColumnId(targetCol.id);
+    setHighlightedColumnId(targetCol.id);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      highlightTimerRef.current = null;
+      setHighlightedColumnId(null);
+    }, 900);
+
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
+  };
+
   const handleToggleTheme = () => {
     setWorkspace((prev) =>
       prev
@@ -854,6 +897,7 @@ export function App() {
         onSelectPreset={handleSelectPreset}
         onOpenPresetManager={() => setPresetManagerOpen(true)}
         onSelectFilterAccount={setFilterAccountId}
+        onJumpToAccountUnread={handleJumpToAccountUnread}
         onReloadAll={() => setReloadSignal((n) => n + 1)}
         onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
         onOpenAddColumn={() => setAddColumnOpen(true)}
@@ -905,6 +949,7 @@ export function App() {
               totalCount={visibleColumns.length}
               isHidden={isHidden}
               isActive={activeColumnId === column.id}
+              isHighlighted={highlightedColumnId === column.id}
               isDragging={draggingColumnId === column.id}
               dropEdge={
                 dropTarget &&

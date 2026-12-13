@@ -27,6 +27,7 @@ interface TopBarProps {
   onSelectPreset: (presetId: string) => void;
   onOpenPresetManager: () => void;
   onSelectFilterAccount: (accountId: string | null) => void;
+  onJumpToAccountUnread: (accountId: string) => void;
   onReloadAll: () => void;
   onScrollAllTop: () => void;
   onOpenAddColumn: () => void;
@@ -46,6 +47,7 @@ export function TopBar({
   onSelectPreset,
   onOpenPresetManager,
   onSelectFilterAccount,
+  onJumpToAccountUnread,
   onReloadAll,
   onScrollAllTop,
   onOpenAddColumn,
@@ -102,36 +104,53 @@ export function TopBar({
           {accounts.map((account) => {
             const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
             const totalUnread = unread.notifications + unread.dm;
-            const titleParts = [
-              account.handle ? `${account.name} (@${account.handle})` : account.name,
-            ];
-            if (totalUnread > 0) {
-              titleParts.push(`通知 ${unread.notifications} / DM ${unread.dm}`);
+            const accountTitle = account.handle
+              ? `${account.name} (@${account.handle})`
+              : account.name;
+            const unreadDetailParts: string[] = [];
+            if (unread.notifications > 0) {
+              unreadDetailParts.push(`通知 ${unread.notifications}件`);
             }
+            if (unread.dm > 0) {
+              unreadDetailParts.push(`DM ${unread.dm}件`);
+            }
+            const unreadTooltip = `${account.name}: ${unreadDetailParts.join(' / ')} — クリックで該当カラムへ移動`;
+
             return (
-              <button
+              <div
                 key={account.id}
-                type="button"
-                className="account-pill"
+                className="account-chip-group"
                 data-active={filterAccountId === account.id}
-                onClick={() =>
-                  onSelectFilterAccount(
-                    filterAccountId === account.id ? null : account.id
-                  )
-                }
-                title={titleParts.join(' — ')}
               >
-                <span
-                  className="color-dot"
-                  style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
-                />
-                <span>{account.name}</span>
+                <button
+                  type="button"
+                  className="account-pill"
+                  data-active={filterAccountId === account.id}
+                  onClick={() =>
+                    onSelectFilterAccount(
+                      filterAccountId === account.id ? null : account.id
+                    )
+                  }
+                  title={`${accountTitle} で絞り込み`}
+                >
+                  <span
+                    className="color-dot"
+                    style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
+                  />
+                  <span>{account.name}</span>
+                </button>
                 {totalUnread > 0 && (
-                  <span className="account-unread-badge">
+                  <button
+                    type="button"
+                    className="account-unread-badge"
+                    onClick={() => onJumpToAccountUnread(account.id)}
+                    title={unreadTooltip}
+                    aria-label={unreadTooltip}
+                  >
                     {totalUnread > 99 ? '99+' : totalUnread}
-                  </span>
+                  </button>
                 )}
-              </button>
+              </div>
             );
           })}
         </nav>
