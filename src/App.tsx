@@ -971,6 +971,58 @@ export function App() {
     };
   }, [executeShortcut]);
 
+  const handleCheckUpdate = useCallback(async (manual = false) => {
+    if (!window.desktop) {
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const info = await window.desktop.checkAppUpdate();
+      setUpdateInfo(info);
+      if (manual) {
+        if (info.error) {
+          showToast('更新確認に失敗しました');
+        } else if (info.hasUpdate) {
+          showToast(`新バージョン v${info.latestVersion} が利用可能です`);
+        } else {
+          showToast(`最新バージョンです (v${info.currentVersion})`);
+        }
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!window.desktop) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void handleCheckUpdate(false);
+    }, 4000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [handleCheckUpdate]);
+
+  useEffect(() => {
+    const handleOffline = () => {
+      setIsOffline(true);
+      showToast('オフラインになりました');
+    };
+    const handleOnline = () => {
+      setIsOffline(false);
+      setOnlineRecoverSignal((n) => n + 1);
+      showToast('オンラインに復帰しました');
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [showToast]);
+
   if (!workspace) {
     return <div className="app-shell" />;
   }
@@ -1768,58 +1820,6 @@ export function App() {
       el?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
     });
   };
-
-  const handleCheckUpdate = useCallback(async (manual = false) => {
-    if (!window.desktop) {
-      return;
-    }
-    setCheckingUpdate(true);
-    try {
-      const info = await window.desktop.checkAppUpdate();
-      setUpdateInfo(info);
-      if (manual) {
-        if (info.error) {
-          showToast('更新確認に失敗しました');
-        } else if (info.hasUpdate) {
-          showToast(`新バージョン v${info.latestVersion} が利用可能です`);
-        } else {
-          showToast(`最新バージョンです (v${info.currentVersion})`);
-        }
-      }
-    } finally {
-      setCheckingUpdate(false);
-    }
-  }, [showToast]);
-
-  useEffect(() => {
-    if (!window.desktop) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void handleCheckUpdate(false);
-    }, 4000);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [handleCheckUpdate]);
-
-  useEffect(() => {
-    const handleOffline = () => {
-      setIsOffline(true);
-      showToast('オフラインになりました');
-    };
-    const handleOnline = () => {
-      setIsOffline(false);
-      setOnlineRecoverSignal((n) => n + 1);
-      showToast('オンラインに復帰しました');
-    };
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('online', handleOnline);
-    return () => {
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('online', handleOnline);
-    };
-  }, [showToast]);
 
   const applyThemeChange = (nextTheme: ThemeMode) => {
     const prevIsDark = THEME_META[resolvedTheme].isDark;
