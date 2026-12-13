@@ -790,17 +790,24 @@ ipcMain.handle(
       typeof params.windowOffset === 'number' && Number.isFinite(params.windowOffset)
         ? Math.max(0, Math.min(240, Math.round(params.windowOffset)))
         : 0;
+    const width = 600;
+    const height = 520;
     const primaryBounds = primaryWindow && !primaryWindow.isDestroyed()
       ? primaryWindow.getBounds()
       : screen.getPrimaryDisplay().workArea;
-    const x = Math.round(primaryBounds.x + (primaryBounds.width - 600) / 2 + offset);
-    const y = Math.round(primaryBounds.y + (primaryBounds.height - 520) / 2 + offset);
+    const workArea = screen.getDisplayMatching(primaryBounds).workArea;
+    const rawX = Math.round(primaryBounds.x + (primaryBounds.width - width) / 2 + offset);
+    const rawY = Math.round(primaryBounds.y + (primaryBounds.height - height) / 2 + offset);
+    const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
+    const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
+    const x = Math.min(maxX, Math.max(workArea.x, rawX));
+    const y = Math.min(maxY, Math.max(workArea.y, rawY));
 
     const composeWindow = new BrowserWindow({
       x,
       y,
-      width: 600,
-      height: 520,
+      width,
+      height,
       minWidth: 460,
       minHeight: 380,
       backgroundColor: '#0D0E10',
@@ -917,6 +924,7 @@ ipcMain.handle('workspace:import', async (): Promise<WorkspaceState | null> => {
     } catch {
       // Ignore if current workspace file does not exist yet
     }
+    cachedAccounts = parsed.accounts;
     return parsed;
   }
   throw new Error('無効なワークスペースJSON形式です');
