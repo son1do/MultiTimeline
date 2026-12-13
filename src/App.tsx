@@ -26,6 +26,12 @@ export function App() {
   const [reloadSignal, setReloadSignal] = useState(0);
   const [scrollTopSignal, setScrollTopSignal] = useState(0);
   const [isAnyResizing, setIsAnyResizing] = useState(false);
+  const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
+  const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    columnId: string;
+    edge: 'left' | 'right';
+  } | null>(null);
   const [columnUnreadMap, setColumnUnreadMap] = useState<
     Record<string, { accountId: string; counts: UnreadCounts }>
   >({});
@@ -179,6 +185,84 @@ export function App() {
     []
   );
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+      }
+      if (addColumnOpen || accountManagerOpen) {
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+
+      if (!event.shiftKey && key === 'r') {
+        event.preventDefault();
+        setReloadSignal((n) => n + 1);
+        return;
+      }
+
+      if (!event.shiftKey && key === 'n') {
+        event.preventDefault();
+        if (workspace && workspace.accounts.length > 0) {
+          setAddColumnOpen(true);
+        }
+        return;
+      }
+
+      if (event.shiftKey && key === 't') {
+        event.preventDefault();
+        setScrollTopSignal((n) => n + 1);
+        return;
+      }
+
+      if (event.shiftKey && key === 'l') {
+        event.preventDefault();
+        const targetCol =
+          visibleColumns.find((c) => c.id === activeColumnId) ?? visibleColumns[0];
+        if (targetCol) {
+          setActiveColumnId(targetCol.id);
+          setWorkspace((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  columns: prev.columns.map((col) =>
+                    col.id === targetCol.id ? { ...col, readOnly: !col.readOnly } : col
+                  ),
+                }
+              : prev
+          );
+        }
+        return;
+      }
+
+      if (!event.shiftKey && /^[1-9]$/.test(key)) {
+        const targetIndex = Number.parseInt(key, 10) - 1;
+        const targetCol = visibleColumns[targetIndex];
+        if (targetCol) {
+          event.preventDefault();
+          setActiveColumnId(targetCol.id);
+          const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
+          el?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [workspace, visibleColumns, activeColumnId, addColumnOpen, accountManagerOpen]);
+
   if (!workspace) {
     return <div className="app-shell" />;
   }
@@ -210,6 +294,32 @@ export function App() {
       const nextColumns = [...prev.columns];
       const [moved] = nextColumns.splice(idx, 1);
       nextColumns.splice(targetIdx, 0, moved);
+      return { ...prev, columns: nextColumns };
+    });
+  };
+
+  const handleReorderColumn = (
+    sourceId: string,
+    targetId: string,
+    edge: 'left' | 'right'
+  ) => {
+    if (sourceId === targetId) {
+      return;
+    }
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const sourceIdx = prev.columns.findIndex((c) => c.id === sourceId);
+      const targetIdx = prev.columns.findIndex((c) => c.id === targetId);
+      if (sourceIdx < 0 || targetIdx < 0) {
+        return prev;
+      }
+      const nextColumns = [...prev.columns];
+      const [moved] = nextColumns.splice(sourceIdx, 1);
+      const adjustedTargetIdx = nextColumns.findIndex((c) => c.id === targetId);
+      const insertIdx = edge === 'left' ? adjustedTargetIdx : adjustedTargetIdx + 1;
+      nextColumns.splice(insertIdx, 0, moved);
       return { ...prev, columns: nextColumns };
     });
   };
@@ -325,8 +435,16 @@ export function App() {
     setReloadSignal((n) => n + 1);
   };
 
-  const handleRenameAccount = (accountId: string, nextName: string) => {
-    const trimmed = nextName.trim();
+  const handleUpdateAccount = (
+    accountId: string,
+    patch: {
+      name: string;
+      handle: string;
+      color: AccentColorId;
+      defaultReadOnly: boolean;
+    }
+  ) => {
+    const trimmed = patch.name.trim();
     if (!trimmed) {
       return;
     }
@@ -337,7 +455,15 @@ export function App() {
       return {
         ...prev,
         accounts: prev.accounts.map((account) =>
-          account.id === accountId ? { ...account, name: trimmed } : account
+          account.id === accountId
+            ? {
+                ...account,
+                name: trimmed,
+                handle: patch.handle.trim().replace(/^@/, ''),
+                color: patch.color,
+                defaultReadOnly: patch.defaultReadOnly,
+              }
+            : account
         ),
       };
     });
@@ -387,7 +513,7 @@ export function App() {
         onToggleTheme={handleToggleTheme}
       />
 
-      <main className="deck-stage">
+      <main className="deck-stage" data-dragging={Boolean(draggingColumnId)}>
         {visibleColumns.length === 0 ? (
           <div className="deck-empty">
             <h2>表示中のカラムがありません</h2>
@@ -427,13 +553,42 @@ export function App() {
                 unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
                 index={idx}
                 totalCount={visibleColumns.length}
+                isActive={activeColumnId === column.id}
+                isDragging={draggingColumnId === column.id}
+                dropEdge={
+                  dropTarget &&
+                  dropTarget.columnId === column.id &&
+                  draggingColumnId !== column.id
+                    ? dropTarget.edge
+                    : null
+                }
                 reloadSignal={reloadSignal}
                 scrollTopSignal={scrollTopSignal}
+                onFocusColumn={setActiveColumnId}
                 onUpdateColumn={handleUpdateColumn}
                 onMoveColumn={handleMoveColumn}
                 onRemoveColumn={handleRemoveColumn}
                 onResizeStateChange={setIsAnyResizing}
                 onReportUnreadCounts={handleReportUnreadCounts}
+                onDragStartColumn={setDraggingColumnId}
+                onDragOverColumn={(columnId, edge) =>
+                  setDropTarget((prev) =>
+                    prev && prev.columnId === columnId && prev.edge === edge
+                      ? prev
+                      : { columnId, edge }
+                  )
+                }
+                onDropColumn={(targetId, edge) => {
+                  if (draggingColumnId) {
+                    handleReorderColumn(draggingColumnId, targetId, edge);
+                  }
+                  setDraggingColumnId(null);
+                  setDropTarget(null);
+                }}
+                onDragEndColumn={() => {
+                  setDraggingColumnId(null);
+                  setDropTarget(null);
+                }}
               />
             );
           })
@@ -456,7 +611,7 @@ export function App() {
         columnCountByAccount={columnCountByAccount}
         onClose={() => setAccountManagerOpen(false)}
         onAddAccount={handleAddAccount}
-        onRenameAccount={handleRenameAccount}
+        onUpdateAccount={handleUpdateAccount}
         onToggleNotifications={handleToggleAccountNotifications}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}

@@ -109,3 +109,28 @@ export const READ_UNREAD_COUNTS_SCRIPT = `
   return { notifications, dm };
 })();
 `;
+
+export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
+(() => {
+  if (window.scrollY > 48) {
+    return false;
+  }
+
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== document.documentElement) {
+    const tag = active.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      return false;
+    }
+    if (active.getAttribute('contenteditable') === 'true' || active.closest('[contenteditable="true"]')) {
+      return false;
+    }
+  }
+
+  if (document.querySelector('[role="dialog"]')) {
+    return false;
+  }
+
+  return true;
+})();
+`;

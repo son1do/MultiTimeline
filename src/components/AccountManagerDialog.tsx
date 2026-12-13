@@ -16,7 +16,15 @@ interface AccountManagerDialogProps {
     notificationsEnabled: boolean;
     openHomeColumn: boolean;
   }) => void;
-  onRenameAccount: (accountId: string, nextName: string) => void;
+  onUpdateAccount: (
+    accountId: string,
+    patch: {
+      name: string;
+      handle: string;
+      color: AccentColorId;
+      defaultReadOnly: boolean;
+    }
+  ) => void;
   onToggleNotifications: (accountId: string) => void;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
@@ -30,7 +38,7 @@ export function AccountManagerDialog({
   columnCountByAccount,
   onClose,
   onAddAccount,
-  onRenameAccount,
+  onUpdateAccount,
   onToggleNotifications,
   onResetSession,
   onDeleteAccount,
@@ -45,6 +53,9 @@ export function AccountManagerDialog({
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [editingHandle, setEditingHandle] = useState('');
+  const [editingColor, setEditingColor] = useState<AccentColorId>('cobalt');
+  const [editingDefaultReadOnly, setEditingDefaultReadOnly] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -61,6 +72,9 @@ export function AccountManagerDialog({
       setOpenHomeColumn(true);
       setEditingAccountId(null);
       setEditingName('');
+      setEditingHandle('');
+      setEditingColor('cobalt');
+      setEditingDefaultReadOnly(false);
       if (!dialog.open) {
         dialog.showModal();
       }
@@ -101,24 +115,34 @@ export function AccountManagerDialog({
     }
   };
 
-  const handleStartRename = (account: AccountProfile) => {
+  const handleStartEdit = (account: AccountProfile) => {
     setEditingAccountId(account.id);
     setEditingName(account.name);
+    setEditingHandle(account.handle);
+    setEditingColor(account.color);
+    setEditingDefaultReadOnly(account.defaultReadOnly);
   };
 
-  const handleCancelRename = () => {
+  const handleCancelEdit = () => {
     setEditingAccountId(null);
     setEditingName('');
+    setEditingHandle('');
   };
 
-  const handleConfirmRename = (accountId: string) => {
+  const handleConfirmEdit = (accountId: string) => {
     const trimmed = editingName.trim();
     if (!trimmed) {
       return;
     }
-    onRenameAccount(accountId, trimmed);
+    onUpdateAccount(accountId, {
+      name: trimmed,
+      handle: editingHandle.trim().replace(/^@/, ''),
+      color: editingColor,
+      defaultReadOnly: editingDefaultReadOnly,
+    });
     setEditingAccountId(null);
     setEditingName('');
+    setEditingHandle('');
   };
 
   return (
@@ -157,6 +181,104 @@ export function AccountManagerDialog({
               accounts.map((account) => {
                 const count = columnCountByAccount[account.id] ?? 0;
                 const isEditing = editingAccountId === account.id;
+                if (isEditing) {
+                  return (
+                    <form
+                      key={account.id}
+                      className="account-edit-panel"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleConfirmEdit(account.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleCancelEdit();
+                        }
+                      }}
+                    >
+                      <div className="account-edit-grid">
+                        <div className="field-group">
+                          <label className="field-label" htmlFor={`edit-name-${account.id}`}>
+                            表示名
+                          </label>
+                          <input
+                            id={`edit-name-${account.id}`}
+                            type="text"
+                            className="text-input account-rename-input"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            required
+                            autoFocus
+                          />
+                        </div>
+                        <div className="field-group">
+                          <label className="field-label" htmlFor={`edit-handle-${account.id}`}>
+                            ハンドル（任意）
+                          </label>
+                          <input
+                            id={`edit-handle-${account.id}`}
+                            type="text"
+                            className="text-input account-rename-input"
+                            value={editingHandle}
+                            onChange={(e) => setEditingHandle(e.target.value)}
+                            placeholder="username"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="account-edit-footer">
+                        <div className="color-swatch-row">
+                          {COLOR_KEYS.map((key) => (
+                            <button
+                              key={key}
+                              type="button"
+                              className="color-swatch-btn"
+                              data-selected={editingColor === key}
+                              onClick={() => setEditingColor(key)}
+                              title={ACCENT_COLORS[key].label}
+                              aria-label={ACCENT_COLORS[key].label}
+                            >
+                              <span
+                                className="color-swatch-inner"
+                                style={{ backgroundColor: ACCENT_COLORS[key].hex }}
+                              />
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="account-row-actions">
+                          <button
+                            type="submit"
+                            className="btn btn-primary"
+                            disabled={!editingName.trim()}
+                          >
+                            <Check size={13} strokeWidth={2} />
+                            <span>保存</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={handleCancelEdit}
+                          >
+                            キャンセル
+                          </button>
+                        </div>
+                      </div>
+
+                      <label className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={editingDefaultReadOnly}
+                          onChange={(e) => setEditingDefaultReadOnly(e.target.checked)}
+                        />
+                        <span>新規カラム作成時にデフォルトで閲覧専用ロックにする</span>
+                      </label>
+                    </form>
+                  );
+                }
+
                 return (
                   <div key={account.id} className="account-row">
                     <div className="account-row-main">
@@ -164,118 +286,66 @@ export function AccountManagerDialog({
                         className="color-dot"
                         style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
                       />
-                      {isEditing ? (
-                        <form
-                          className="account-rename-form"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            handleConfirmRename(account.id);
-                          }}
-                        >
-                          <input
-                            type="text"
-                            className="text-input account-rename-input"
-                            value={editingName}
-                            onChange={(e) => setEditingName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleCancelRename();
-                              }
-                            }}
-                            aria-label="アカウント名を変更"
-                            autoFocus
-                          />
-                        </form>
-                      ) : (
-                        <div className="account-row-text">
-                          <span className="account-row-name">
-                            {account.name}
-                            {account.handle ? ` (@${account.handle})` : ''}
-                          </span>
-                          <span className="account-row-sub">
-                            {count} col
-                            {account.defaultReadOnly ? ' · default RO' : ''}
-                            {account.notificationsEnabled === false ? ' · notify OFF' : ' · notify ON'}
-                          </span>
-                        </div>
-                      )}
+                      <div className="account-row-text">
+                        <span className="account-row-name">
+                          {account.name}
+                          {account.handle ? ` (@${account.handle})` : ''}
+                        </span>
+                        <span className="account-row-sub">
+                          {count} col
+                          {account.defaultReadOnly ? ' · default RO' : ''}
+                          {account.notificationsEnabled === false ? ' · notify OFF' : ' · notify ON'}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="account-row-actions">
-                      {isEditing ? (
-                        <>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            disabled={!editingName.trim()}
-                            onClick={() => handleConfirmRename(account.id)}
-                            title="名前を保存"
-                            aria-label="名前を保存"
-                          >
-                            <Check size={14} strokeWidth={2} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={handleCancelRename}
-                            title="キャンセル"
-                            aria-label="キャンセル"
-                          >
-                            <X size={14} strokeWidth={1.75} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            data-active={account.notificationsEnabled !== false}
-                            onClick={() => onToggleNotifications(account.id)}
-                            title={
-                              account.notificationsEnabled !== false
-                                ? 'デスクトップ通知をオフにする'
-                                : 'デスクトップ通知をオンにする'
-                            }
-                            aria-label={`${account.name}のデスクトップ通知を切替`}
-                          >
-                            {account.notificationsEnabled !== false ? (
-                              <Bell size={13} strokeWidth={1.75} />
-                            ) : (
-                              <BellOff size={13} strokeWidth={1.75} />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => handleStartRename(account)}
-                            title="アカウント名を変更"
-                            aria-label={`${account.name}の名前を変更`}
-                          >
-                            <Pencil size={13} strokeWidth={1.75} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            disabled={busyAccountId === account.id}
-                            onClick={() => void handleClearSession(account)}
-                            title="このアカウントのログイン情報（Cookie）を初期化"
-                            aria-label={`${account.name}のセッションをリセット`}
-                          >
-                            <LogOut size={14} strokeWidth={1.75} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => onDeleteAccount(account.id)}
-                            title="アカウントと関連カラムを削除"
-                            aria-label={`${account.name}を削除`}
-                          >
-                            <Trash2 size={14} strokeWidth={1.75} />
-                          </button>
-                        </>
-                      )}
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        data-active={account.notificationsEnabled !== false}
+                        onClick={() => onToggleNotifications(account.id)}
+                        title={
+                          account.notificationsEnabled !== false
+                            ? 'デスクトップ通知をオフにする'
+                            : 'デスクトップ通知をオンにする'
+                        }
+                        aria-label={`${account.name}のデスクトップ通知を切替`}
+                      >
+                        {account.notificationsEnabled !== false ? (
+                          <Bell size={13} strokeWidth={1.75} />
+                        ) : (
+                          <BellOff size={13} strokeWidth={1.75} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => handleStartEdit(account)}
+                        title="アカウント情報を編集"
+                        aria-label={`${account.name}の情報を編集`}
+                      >
+                        <Pencil size={13} strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={busyAccountId === account.id}
+                        onClick={() => void handleClearSession(account)}
+                        title="このアカウントのログイン情報（Cookie）を初期化"
+                        aria-label={`${account.name}のセッションをリセット`}
+                      >
+                        <LogOut size={14} strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => onDeleteAccount(account.id)}
+                        title="アカウントと関連カラムを削除"
+                        aria-label={`${account.name}を削除`}
+                      >
+                        <Trash2 size={14} strokeWidth={1.75} />
+                      </button>
                     </div>
                   </div>
                 );

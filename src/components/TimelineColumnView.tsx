@@ -6,6 +6,7 @@ import {
   Bell,
   ChevronLeft,
   ExternalLink,
+  GripVertical,
   Lock,
   LockOpen,
   Mail,
@@ -25,6 +26,7 @@ import type {
 import { ACCENT_COLORS, VIEW_PRESETS } from '../../shared/types';
 import type { ElectronWebViewElement } from '../types/webview';
 import {
+  CAN_SAFE_AUTO_REFRESH_SCRIPT,
   COMPACT_MODE_CSS,
   READ_ONLY_LOCK_CSS,
   READ_UNREAD_COUNTS_SCRIPT,
@@ -37,13 +39,21 @@ interface TimelineColumnViewProps {
   unreadCounts: UnreadCounts;
   index: number;
   totalCount: number;
+  isActive: boolean;
+  isDragging: boolean;
+  dropEdge: 'left' | 'right' | null;
   reloadSignal: number;
   scrollTopSignal: number;
+  onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
   onMoveColumn: (columnId: string, direction: -1 | 1) => void;
   onRemoveColumn: (columnId: string) => void;
   onResizeStateChange: (isResizing: boolean) => void;
   onReportUnreadCounts: (columnId: string, accountId: string, counts: UnreadCounts) => void;
+  onDragStartColumn: (columnId: string) => void;
+  onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
+  onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
+  onDragEndColumn: () => void;
 }
 
 const MIN_COLUMN_WIDTH = 320;
@@ -77,13 +87,21 @@ export function TimelineColumnView({
   unreadCounts,
   index,
   totalCount,
+  isActive,
+  isDragging,
+  dropEdge,
   reloadSignal,
   scrollTopSignal,
+  onFocusColumn,
   onUpdateColumn,
   onMoveColumn,
   onRemoveColumn,
   onResizeStateChange,
   onReportUnreadCounts,
+  onDragStartColumn,
+  onDragOverColumn,
+  onDropColumn,
+  onDragEndColumn,
 }: TimelineColumnViewProps) {
   const webviewRef = useRef<ElectronWebViewElement | null>(null);
   const initialUrlRef = useRef<string>(column.url);
@@ -247,7 +265,18 @@ export function TimelineColumnView({
       return;
     }
     const timer = window.setInterval(() => {
-      webviewRef.current?.reload();
+      const webview = webviewRef.current;
+      if (!webview || !isDomReadyRef.current) {
+        return;
+      }
+      void webview
+        .executeJavaScript(CAN_SAFE_AUTO_REFRESH_SCRIPT)
+        .then((canRefresh) => {
+          if (canRefresh === true) {
+            webview.reload();
+          }
+        })
+        .catch(() => {});
     }, column.autoRefreshSec * 1000);
     return () => window.clearInterval(timer);
   }, [column.autoRefreshSec, isElectronRuntime]);
@@ -325,10 +354,34 @@ export function TimelineColumnView({
     window.addEventListener('pointerup', handlePointerUp);
   };
 
+  const handleSectionDragOver = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const edge: 'left' | 'right' =
+      event.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+    onDragOverColumn(column.id, edge);
+  };
+
+  const handleSectionDrop = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const edge: 'left' | 'right' =
+      event.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+    onDropColumn(column.id, edge);
+  };
+
   return (
     <section
       className="timeline-column"
       style={{ width: `${column.width}px` }}
+      data-column-id={column.id}
+      data-active={isActive}
+      data-dragging={isDragging}
+      data-drop-edge={dropEdge ?? undefined}
+      onPointerDown={() => onFocusColumn(column.id)}
+      onDragOver={handleSectionDragOver}
+      onDrop={handleSectionDrop}
       aria-label={`${account.name} - ${column.title}`}
     >
       <div
@@ -338,6 +391,20 @@ export function TimelineColumnView({
 
       <header className="column-header">
         <div className="column-identity">
+          <span
+            className="column-drag-handle"
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', column.id);
+              onDragStartColumn(column.id);
+            }}
+            onDragEnd={onDragEndColumn}
+            title="ドラッグしてカラムを並び替え"
+            aria-label="ドラッグしてカラムを並び替え"
+          >
+            <GripVertical size={13} strokeWidth={1.75} />
+          </span>
           <span
             className="color-dot"
             style={{ backgroundColor: accent.hex }}

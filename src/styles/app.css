@@ -333,6 +333,10 @@ select:focus-visible {
   background: var(--bg-canvas);
 }
 
+.deck-stage[data-dragging='true'] .webview-element {
+  pointer-events: none;
+}
+
 .deck-stage::-webkit-scrollbar {
   height: 10px;
 }
@@ -383,6 +387,53 @@ select:focus-visible {
   height: 100%;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
+}
+
+.timeline-column[data-active='true'] .column-header {
+  background: var(--bg-elevated);
+}
+
+.timeline-column[data-dragging='true'] {
+  opacity: 0.45;
+}
+
+.timeline-column[data-drop-edge='left']::before,
+.timeline-column[data-drop-edge='right']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--focus-ring);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.timeline-column[data-drop-edge='left']::before {
+  left: 0;
+}
+
+.timeline-column[data-drop-edge='right']::before {
+  right: 0;
+}
+
+.column-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  flex-shrink: 0;
+  padding: 2px 0;
+  transition: color 0.12s ease;
+}
+
+.column-drag-handle:hover {
+  color: var(--text-primary);
+}
+
+.column-drag-handle:active {
+  cursor: grabbing;
 }
 
 .column-accent-bar {
@@ -785,6 +836,33 @@ select:focus-visible {
 
 .account-rename-input {
   height: 26px;
+}
+
+.account-edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.account-edit-panel:last-child {
+  border-bottom: none;
+}
+
+.account-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.account-edit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .account-row-text {
