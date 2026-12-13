@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   ArrowUpToLine,
@@ -128,6 +129,9 @@ export function TimelineColumnView({
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
+  const [loadError, setLoadError] = useState<{ code: number; description: string } | null>(
+    null
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(column.url);
   const [isResizing, setIsResizing] = useState(false);
@@ -235,13 +239,33 @@ export function TimelineColumnView({
       setIsSurfaceReady(true);
     }, 5000);
 
-    const handleStartLoading = () => setIsLoading(true);
+    const handleStartLoading = () => {
+      setIsLoading(true);
+      setLoadError(null);
+    };
     const handleStopLoading = () => {
       setIsLoading(false);
       if (isDomReadyRef.current) {
         scheduleReveal(60);
       }
       void pollUnreadCounts();
+    };
+
+    const handleDidFailLoad = (event: Event) => {
+      const failEvent = event as Event & {
+        errorCode?: number;
+        errorDescription?: string;
+        isMainFrame?: boolean;
+      };
+      if (failEvent.isMainFrame === false || failEvent.errorCode === -3) {
+        return;
+      }
+      setIsLoading(false);
+      setIsSurfaceReady(true);
+      setLoadError({
+        code: failEvent.errorCode ?? -1,
+        description: failEvent.errorDescription || 'ページの読み込みに失敗しました',
+      });
     };
 
     const notifyReadIfOnInboxUrl = (rawUrl: string) => {
@@ -293,6 +317,7 @@ export function TimelineColumnView({
 
     webview.addEventListener('did-start-loading', handleStartLoading);
     webview.addEventListener('did-stop-loading', handleStopLoading);
+    webview.addEventListener('did-fail-load', handleDidFailLoad);
     webview.addEventListener('dom-ready', handleDomReady);
     webview.addEventListener('page-title-updated', handlePageTitleUpdated);
     webview.addEventListener('did-navigate', handleDidNavigate);
@@ -310,6 +335,7 @@ export function TimelineColumnView({
       }
       webview.removeEventListener('did-start-loading', handleStartLoading);
       webview.removeEventListener('did-stop-loading', handleStopLoading);
+      webview.removeEventListener('did-fail-load', handleDidFailLoad);
       webview.removeEventListener('dom-ready', handleDomReady);
       webview.removeEventListener('page-title-updated', handlePageTitleUpdated);
       webview.removeEventListener('did-navigate', handleDidNavigate);
@@ -329,6 +355,7 @@ export function TimelineColumnView({
     if (reloadSignal === 0) {
       return;
     }
+    setLoadError(null);
     setIsSurfaceReady(false);
     webviewRef.current?.reload();
   }, [reloadSignal]);
@@ -369,6 +396,7 @@ export function TimelineColumnView({
     });
     setUrlDraft(normalized);
     if (webviewRef.current && isElectronRuntime) {
+      setLoadError(null);
       setIsSurfaceReady(false);
       void webviewRef.current.loadURL(normalized).catch(() => {});
     }
@@ -396,6 +424,7 @@ export function TimelineColumnView({
   };
 
   const handleReload = () => {
+    setLoadError(null);
     setIsSurfaceReady(false);
     webviewRef.current?.reload();
   };
@@ -785,6 +814,19 @@ export function TimelineColumnView({
                 </div>
               ))}
             </div>
+            {loadError && (
+              <div className="webview-error-overlay" role="alert">
+                <AlertCircle size={20} strokeWidth={1.6} />
+                <div className="webview-error-title">ページを読み込めませんでした</div>
+                <div className="webview-error-detail">
+                  {loadError.description} (code {loadError.code})
+                </div>
+                <button type="button" className="btn btn-primary" onClick={handleReload}>
+                  <RefreshCw size={13} strokeWidth={1.75} />
+                  <span>再読み込み</span>
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <div className="webview-fallback">
