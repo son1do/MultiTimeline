@@ -1569,7 +1569,6 @@ export function App() {
         activePresetId={activePresetId}
         accounts={workspace.accounts}
         unreadByAccount={unreadByAccount}
-        columnCount={workspace.columns.length}
         visibleColumnCount={visibleColumns.length}
         hiddenAccountIds={hiddenAccountIds}
         theme={workspace.theme}

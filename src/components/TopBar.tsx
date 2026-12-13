@@ -33,7 +33,6 @@ interface TopBarProps {
   activePresetId: string;
   accounts: AccountProfile[];
   unreadByAccount: Record<string, UnreadCounts>;
-  columnCount: number;
   visibleColumnCount: number;
   hiddenAccountIds: string[];
   theme: ThemeMode;
@@ -61,7 +60,6 @@ export function TopBar({
   activePresetId,
   accounts,
   unreadByAccount,
-  columnCount,
   visibleColumnCount,
   hiddenAccountIds,
   theme,
@@ -140,9 +138,6 @@ export function TopBar({
       <div className="topbar-left">
         <div className="brand-mark">
           <span className="brand-title">MultiTimeline</span>
-          <span className="brand-meta">
-            {accounts.length} acct / {visibleColumnCount === columnCount ? columnCount : `${visibleColumnCount}/${columnCount}`} col
-          </span>
         </div>
 
         <div
