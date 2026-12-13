@@ -50,6 +50,8 @@ export function App() {
   const [isAnyResizing, setIsAnyResizing] = useState(false);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
   const [highlightedColumnId, setHighlightedColumnId] = useState<string | null>(null);
+  const [removingColumnIds, setRemovingColumnIds] = useState<string[]>([]);
+  const [scrollFade, setScrollFade] = useState({ left: false, right: false });
   const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     columnId: string;
@@ -59,6 +61,7 @@ export function App() {
     Record<string, { accountId: string; counts: UnreadCounts }>
   >({});
 
+  const deckStageRef = useRef<HTMLElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
@@ -390,6 +393,35 @@ export function App() {
     ]
   );
 
+  const updateScrollFade = useCallback(() => {
+    const stage = deckStageRef.current;
+    if (!stage) {
+      return;
+    }
+    const left = stage.scrollLeft > 4;
+    const right = stage.scrollLeft + stage.clientWidth < stage.scrollWidth - 4;
+    setScrollFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+
+  useEffect(() => {
+    const stage = deckStageRef.current;
+    if (!stage) {
+      return;
+    }
+    updateScrollFade();
+    const observer = new ResizeObserver(() => {
+      updateScrollFade();
+    });
+    observer.observe(stage);
+    stage.addEventListener('scroll', updateScrollFade, { passive: true });
+    return () => {
+      observer.disconnect();
+      stage.removeEventListener('scroll', updateScrollFade);
+    };
+  }, [updateScrollFade, workspace, filterAccountId]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -518,25 +550,32 @@ export function App() {
   };
 
   const handleRemoveColumn = (columnId: string) => {
-    delete rawColumnUnreadRef.current[columnId];
-    delete staleBaselineRef.current[columnId];
-    setColumnUnreadMap((prev) => {
-      if (!(columnId in prev)) {
-        return prev;
-      }
-      const next = { ...prev };
-      delete next[columnId];
-      return next;
-    });
-    setWorkspace((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      return withUpdatedColumns(
-        prev,
-        prev.columns.filter((col) => col.id !== columnId)
-      );
-    });
+    if (removingColumnIds.includes(columnId)) {
+      return;
+    }
+    setRemovingColumnIds((prev) => [...prev, columnId]);
+    window.setTimeout(() => {
+      delete rawColumnUnreadRef.current[columnId];
+      delete staleBaselineRef.current[columnId];
+      setColumnUnreadMap((prev) => {
+        if (!(columnId in prev)) {
+          return prev;
+        }
+        const next = { ...prev };
+        delete next[columnId];
+        return next;
+      });
+      setWorkspace((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        return withUpdatedColumns(
+          prev,
+          prev.columns.filter((col) => col.id !== columnId)
+        );
+      });
+      setRemovingColumnIds((prev) => prev.filter((id) => id !== columnId));
+    }, 150);
   };
 
   const handleAddColumn = (payload: {
@@ -562,6 +601,11 @@ export function App() {
     setWorkspace((prev) =>
       prev ? withUpdatedColumns(prev, [...prev.columns, nextColumn]) : prev
     );
+    setActiveColumnId(nextColumn.id);
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-column-id="${nextColumn.id}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+    });
   };
 
   const resetColumnUnreadTracking = () => {
@@ -905,7 +949,22 @@ export function App() {
         onToggleTheme={handleToggleTheme}
       />
 
-      <main className="deck-stage" data-dragging={Boolean(draggingColumnId)}>
+      <div className="deck-viewport">
+        <div
+          className="deck-edge-fade deck-edge-fade-left"
+          data-visible={scrollFade.left}
+          aria-hidden="true"
+        />
+        <div
+          className="deck-edge-fade deck-edge-fade-right"
+          data-visible={scrollFade.right}
+          aria-hidden="true"
+        />
+        <main
+          ref={deckStageRef}
+          className="deck-stage"
+          data-dragging={Boolean(draggingColumnId)}
+        >
         {visibleColumns.length === 0 && (
           <div className="deck-empty">
             <h2>表示中のカラムがありません</h2>
@@ -950,6 +1009,7 @@ export function App() {
               isHidden={isHidden}
               isActive={activeColumnId === column.id}
               isHighlighted={highlightedColumnId === column.id}
+              isRemoving={removingColumnIds.includes(column.id)}
               isDragging={draggingColumnId === column.id}
               dropEdge={
                 dropTarget &&
@@ -989,7 +1049,8 @@ export function App() {
             />
           );
         })}
-      </main>
+        </main>
+      </div>
 
       {isAnyResizing && <div className="resize-overlay-shield" />}
 

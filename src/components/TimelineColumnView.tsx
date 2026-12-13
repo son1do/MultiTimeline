@@ -43,6 +43,7 @@ interface TimelineColumnViewProps {
   isHidden: boolean;
   isActive: boolean;
   isHighlighted: boolean;
+  isRemoving: boolean;
   isDragging: boolean;
   dropEdge: 'left' | 'right' | null;
   reloadSignal: number;
@@ -96,6 +97,7 @@ export function TimelineColumnView({
   isHidden,
   isActive,
   isHighlighted,
+  isRemoving,
   isDragging,
   dropEdge,
   reloadSignal,
@@ -504,6 +506,7 @@ export function TimelineColumnView({
       data-column-id={column.id}
       data-active={isActive}
       data-highlighted={isHighlighted}
+      data-removing={isRemoving}
       data-dragging={isDragging}
       data-drop-edge={dropEdge ?? undefined}
       onPointerDown={() => onFocusColumn(column.id)}
