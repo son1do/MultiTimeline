@@ -1,0 +1,108 @@
+name: Weekly Release
+
+on:
+  schedule:
+    # Every Monday at 09:00 JST (00:00 UTC)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force release even if there are no new commits since the latest tag'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for changes since latest tag
+        id: check
+        shell: pwsh
+        run: |
+          git fetch --tags --force
+          $latestTag = git describe --tags --abbrev=0 2>$null
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($latestTag)) {
+            Write-Host "No existing tags found. Release will proceed."
+            "has_changes=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+
+          $commitCount = [int](git rev-list --count "$latestTag..HEAD")
+          Write-Host "Latest tag: $latestTag, commits since tag: $commitCount"
+
+          $force = "${{ inputs.force }}" -eq "true"
+          if ($commitCount -gt 0 -or $force) {
+            "has_changes=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Host "No new commits since $latestTag. Skipping release."
+            "has_changes=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Setup Node.js
+        if: steps.check.outputs.has_changes == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.check.outputs.has_changes == 'true'
+        run: npm ci
+
+      - name: Bump patch version
+        if: steps.check.outputs.has_changes == 'true'
+        id: version
+        shell: pwsh
+        run: |
+          npm version patch --no-git-tag-version
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $newVersion = $pkg.version
+          $newTag = "v$newVersion"
+          "version=$newVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$newTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Prepared release version: $newTag"
+
+      - name: Typecheck and build Windows binaries
+        if: steps.check.outputs.has_changes == 'true'
+        run: |
+          npm run typecheck
+          npm run dist
+
+      - name: Commit version bump, tag, and push
+        if: steps.check.outputs.has_changes == 'true'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $tag = "${{ steps.version.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "bump version to $version"
+          git tag -a $tag -m "Release $tag"
+          git push origin HEAD:main
+          git push origin $tag
+
+      - name: Create GitHub Release
+        if: steps.check.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $tag = "${{ steps.version.outputs.tag }}"
+          $setupExe = "release/MultiTimeline-Setup-$version.exe"
+          $portableExe = "release/MultiTimeline-Portable-$version.exe"
+          gh release create $tag $setupExe $portableExe --title $tag --generate-notes

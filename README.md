@@ -67,3 +67,11 @@ npm run dist
 ```bash
 npm run typecheck
 ```
+
+## 自動週次リリース（GitHub Actions）
+
+[.github/workflows/weekly-release.yml](.github/workflows/weekly-release.yml) により、毎週月曜 09:00（JST）に前回タグ以降の新規コミットがある場合のみ自動で以下を実行します。
+
+1. `package.json` のパッチバージョンをインクリメントしてコミット＆タグ作成（例: `v0.1.0` → `v0.1.1`）
+2. Windows ランナー上で型チェック・インストーラー版＆ポータブル版 `.exe` をビルド
+3. 両 `.exe` を添付した GitHub Release を自動公開（手動実行 `workflow_dispatch` にも対応）
