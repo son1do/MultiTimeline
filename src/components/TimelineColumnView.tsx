@@ -29,6 +29,7 @@ import type {
 import { ACCENT_COLORS, VIEW_PRESETS } from '../../shared/types';
 import type { ElectronWebViewElement } from '../types/webview';
 import {
+  buildCleanFilterScript,
   buildReadOnlyKeyGuardScript,
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   COMPACT_MODE_CSS,
@@ -41,6 +42,7 @@ interface TimelineColumnViewProps {
   column: TimelineColumn;
   account: AccountProfile;
   unreadCounts: UnreadCounts;
+  mutedKeywords: string[];
   index: number;
   totalCount: number;
   isHidden: boolean;
@@ -50,6 +52,7 @@ interface TimelineColumnViewProps {
   isDragging: boolean;
   dropEdge: 'left' | 'right' | null;
   reloadSignal: number;
+  safeReloadSignal: number;
   scrollTopSignal: number;
   onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
@@ -130,6 +133,7 @@ export function TimelineColumnView({
   column,
   account,
   unreadCounts,
+  mutedKeywords,
   index,
   totalCount,
   isHidden,
@@ -139,6 +143,7 @@ export function TimelineColumnView({
   isDragging,
   dropEdge,
   reloadSignal,
+  safeReloadSignal,
   scrollTopSignal,
   onFocusColumn,
   onUpdateColumn,
@@ -160,11 +165,15 @@ export function TimelineColumnView({
   const compactModeRef = useRef(column.compactMode);
   const readOnlyRef = useRef(column.readOnly);
   const mutedRef = useRef(Boolean(column.muted));
+  const cleanModeRef = useRef(Boolean(column.cleanMode));
+  const mutedKeywordsRef = useRef(mutedKeywords);
   const styleSyncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   compactModeRef.current = column.compactMode;
   readOnlyRef.current = column.readOnly;
   mutedRef.current = Boolean(column.muted);
+  cleanModeRef.current = Boolean(column.cleanMode);
+  mutedKeywordsRef.current = mutedKeywords;
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
@@ -217,6 +226,14 @@ export function TimelineColumnView({
 
       try {
         await webview.executeJavaScript(buildReadOnlyKeyGuardScript(readOnly));
+      } catch {
+        // Ignore transient script errors during navigation
+      }
+
+      try {
+        await webview.executeJavaScript(
+          buildCleanFilterScript(cleanModeRef.current, mutedKeywordsRef.current)
+        );
       } catch {
         // Ignore transient script errors during navigation
       }
@@ -414,6 +431,16 @@ export function TimelineColumnView({
   }, [column.muted, isElectronRuntime]);
 
   useEffect(() => {
+    const webview = webviewRef.current;
+    if (!webview || !isElectronRuntime || !isDomReadyRef.current) {
+      return;
+    }
+    void webview
+      .executeJavaScript(buildCleanFilterScript(Boolean(column.cleanMode), mutedKeywords))
+      .catch(() => {});
+  }, [column.cleanMode, mutedKeywords, isElectronRuntime]);
+
+  useEffect(() => {
     if (reloadSignal === 0) {
       return;
     }
@@ -421,6 +448,24 @@ export function TimelineColumnView({
     setIsSurfaceReady(false);
     webviewRef.current?.reload();
   }, [reloadSignal]);
+
+  useEffect(() => {
+    if (safeReloadSignal === 0 || !isElectronRuntime) {
+      return;
+    }
+    const webview = webviewRef.current;
+    if (!webview || !isDomReadyRef.current) {
+      return;
+    }
+    void webview
+      .executeJavaScript(CAN_SAFE_AUTO_REFRESH_SCRIPT)
+      .then((canRefresh) => {
+        if (canRefresh === true) {
+          webview.reload();
+        }
+      })
+      .catch(() => {});
+  }, [safeReloadSignal, isElectronRuntime]);
 
   useEffect(() => {
     if (scrollTopSignal === 0) {
@@ -592,7 +637,12 @@ export function TimelineColumnView({
   return (
     <section
       className="timeline-column"
-      style={{ width: `${column.width}px` }}
+      style={
+        {
+          width: `${column.width}px`,
+          '--column-accent': accent.hex,
+        } as React.CSSProperties
+      }
       hidden={isHidden}
       data-column-id={column.id}
       data-active={isActive}
@@ -820,6 +870,19 @@ export function TimelineColumnView({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="column-settings-row">
+            <label className="checkbox-row" style={{ fontSize: '11.5px' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(column.cleanMode)}
+                onChange={(e) =>
+                  onUpdateColumn(column.id, { cleanMode: e.target.checked })
+                }
+              />
+              <span>クリーン表示（広告・ミュートワード非表示）</span>
+            </label>
           </div>
 
           <div className="column-settings-row">

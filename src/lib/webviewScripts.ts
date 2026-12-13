@@ -194,3 +194,83 @@ export function buildReadOnlyKeyGuardScript(enabled: boolean): string {
 })();
 `;
 }
+
+export function buildCleanFilterScript(enabled: boolean, keywords: string[]): string {
+  const normalizedKeywords = keywords
+    .map((k) => k.trim().toLowerCase())
+    .filter((k) => k.length > 0);
+
+  return `
+(() => {
+  window.__mtCleanFilterConfig = {
+    enabled: ${enabled ? 'true' : 'false'},
+    keywords: ${JSON.stringify(normalizedKeywords)},
+  };
+
+  const applyFilter = () => {
+    const cfg = window.__mtCleanFilterConfig;
+    const cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
+    for (const cell of cells) {
+      if (!cfg.enabled) {
+        if (cell.getAttribute('data-mt-hidden') === '1') {
+          cell.style.display = '';
+          cell.removeAttribute('data-mt-hidden');
+        }
+        continue;
+      }
+
+      let shouldHide = Boolean(cell.querySelector('[data-testid="placementTracking"]'));
+
+      if (!shouldHide) {
+        const spans = cell.querySelectorAll('span');
+        for (const span of spans) {
+          const text = (span.textContent || '').trim();
+          if (text === 'プロモーション' || text === 'Promoted' || text === 'Ad') {
+            shouldHide = true;
+            break;
+          }
+        }
+      }
+
+      if (!shouldHide && cfg.keywords.length > 0) {
+        const tweetTextEl = cell.querySelector('[data-testid="tweetText"]');
+        if (tweetTextEl) {
+          const lower = (tweetTextEl.textContent || '').toLowerCase();
+          for (const kw of cfg.keywords) {
+            if (lower.includes(kw)) {
+              shouldHide = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (shouldHide) {
+        cell.style.display = 'none';
+        cell.setAttribute('data-mt-hidden', '1');
+      } else if (cell.getAttribute('data-mt-hidden') === '1') {
+        cell.style.display = '';
+        cell.removeAttribute('data-mt-hidden');
+      }
+    }
+  };
+
+  if (!window.__mtCleanFilterObserver) {
+    let scheduled = false;
+    const scheduleApply = () => {
+      if (scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(() => {
+        scheduled = false;
+        applyFilter();
+      });
+    };
+    const observer = new MutationObserver(scheduleApply);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.__mtCleanFilterObserver = observer;
+  }
+
+  applyFilter();
+})();
+`;
+}
