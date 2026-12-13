@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PenSquare, X } from 'lucide-react';
+import { PenSquare } from 'lucide-react';
 import type { AccountProfile, ServiceKind } from '../../shared/types';
 import {
   ACCENT_COLORS,
@@ -9,6 +9,7 @@ import {
   SERVICE_META,
 } from '../../shared/types';
 import { ServiceGlyph } from './ServiceGlyph';
+import { ModalDialog } from './ModalDialog';
 
 interface QuickPostDialogProps {
   open: boolean;
@@ -23,35 +24,20 @@ export function QuickPostDialog({
   onClose,
   onLaunchCompose,
 }: QuickPostDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [draftText, setDraftText] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!open) {
       return;
     }
-    if (open) {
-      setDraftText('');
-      setSelectedIds(accounts.length > 0 ? [accounts[0].id] : []);
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      window.requestAnimationFrame(() => {
-        textareaRef.current?.focus();
-      });
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    setDraftText('');
+    setSelectedIds(accounts.length > 0 ? [accounts[0].id] : []);
+    window.requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
   }, [open, accounts]);
-
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
 
   const toggleAccount = (accountId: string) => {
     setSelectedIds((prev) =>
@@ -77,28 +63,12 @@ export function QuickPostDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
+    <ModalDialog
+      open={open}
+      title="クイックポスト / クロスポスト"
+      onClose={onClose}
     >
       <form onSubmit={handleSubmit}>
-        <div className="modal-header">
-          <h2 className="modal-title">クイックポスト / クロスポスト</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label="閉じる"
-          >
-            <X size={15} strokeWidth={1.75} />
-          </button>
-        </div>
-
         <div className="modal-body">
           <div className="field-group">
             <div className="column-settings-row">
@@ -237,6 +207,6 @@ export function QuickPostDialog({
           </button>
         </div>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

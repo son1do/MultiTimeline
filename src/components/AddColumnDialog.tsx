@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type {
   AccountProfile,
   ColumnViewKind,
@@ -10,6 +9,7 @@ import {
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../../shared/types';
+import { ModalDialog } from './ModalDialog';
 
 interface AddColumnDialogProps {
   open: boolean;
@@ -33,7 +33,6 @@ export function AddColumnDialog({
   onClose,
   onSubmit,
 }: AddColumnDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [accountId, setAccountId] = useState<string>('');
   const [viewKind, setViewKind] = useState<ColumnViewKind>('home');
   const [customUrl, setCustomUrl] = useState('https://x.com/home');
@@ -49,31 +48,22 @@ export function AddColumnDialog({
   );
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!open) {
       return;
     }
-
-    if (open) {
-      const targetAccount =
-        accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
-      const targetService = getAccountService(targetAccount);
-      if (targetAccount) {
-        setAccountId(targetAccount.id);
-        setReadOnly(targetAccount.defaultReadOnly);
-      }
-      setViewKind('home');
-      setCustomUrl(
-        getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
-      );
-      setWidth(440);
-      setCompactMode(true);
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
+    const targetAccount =
+      accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
+    const targetService = getAccountService(targetAccount);
+    if (targetAccount) {
+      setAccountId(targetAccount.id);
+      setReadOnly(targetAccount.defaultReadOnly);
     }
+    setViewKind('home');
+    setCustomUrl(
+      getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
+    );
+    setWidth(440);
+    setCompactMode(true);
   }, [open, accounts, defaultAccountId]);
 
   const handleAccountChange = (nextAccountId: string) => {
@@ -97,12 +87,6 @@ export function AddColumnDialog({
     }
   };
 
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
-
   const handleFormSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!accountId) {
@@ -120,28 +104,8 @@ export function AddColumnDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
-    >
+    <ModalDialog open={open} title="カラムを追加" onClose={onClose}>
       <form onSubmit={handleFormSubmit}>
-        <div className="modal-header">
-          <h2 className="modal-title">カラムを追加</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label="閉じる"
-          >
-            <X size={15} strokeWidth={1.75} />
-          </button>
-        </div>
-
         <div className="modal-body">
           <div className="field-group">
             <label className="field-label" htmlFor="add-col-account">
@@ -246,6 +210,6 @@ export function AddColumnDialog({
           </button>
         </div>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Download, ExternalLink, RefreshCw, Upload, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, ExternalLink, RefreshCw, Upload } from 'lucide-react';
 import type {
   AppUpdateInfo,
   NotificationPreferences,
   ThemeMode,
 } from '../../shared/types';
 import { THEME_META } from '../../shared/types';
+import { ModalDialog } from './ModalDialog';
 
 const THEME_OPTIONS: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
 
@@ -54,7 +55,6 @@ export function SettingsDialog({
   onCheckUpdate,
   onOpenUpdateRelease,
 }: SettingsDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [keywordsText, setKeywordsText] = useState('');
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoaded, setAutoStartLoaded] = useState(false);
@@ -62,38 +62,24 @@ export function SettingsDialog({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!open) {
       return;
     }
-    if (open) {
-      setKeywordsText(mutedKeywords.join('\n'));
-      setConfirmingImport(false);
-      setStatusMessage(null);
-      if (window.desktop) {
-        void window.desktop
-          .getAutoStart()
-          .then((enabled) => {
-            setAutoStart(enabled);
-            setAutoStartLoaded(true);
-          })
-          .catch(() => {
-            setAutoStartLoaded(true);
-          });
-      }
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
+    setKeywordsText(mutedKeywords.join('\n'));
+    setConfirmingImport(false);
+    setStatusMessage(null);
+    if (window.desktop) {
+      void window.desktop
+        .getAutoStart()
+        .then((enabled) => {
+          setAutoStart(enabled);
+          setAutoStartLoaded(true);
+        })
+        .catch(() => {
+          setAutoStartLoaded(true);
+        });
     }
   }, [open, mutedKeywords]);
-
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
 
   const parseKeywords = (raw: string): string[] =>
     Array.from(
@@ -159,27 +145,7 @@ export function SettingsDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
-    >
-      <div className="modal-header">
-        <h2 className="modal-title">アプリ設定</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onClose}
-          aria-label="閉じる"
-        >
-          <X size={15} strokeWidth={1.75} />
-        </button>
-      </div>
-
+    <ModalDialog open={open} title="アプリ設定" onClose={onClose}>
       <div className="modal-body">
         <section className="pref-section">
           <span className="pref-section-title">常駐・外観</span>
@@ -465,6 +431,6 @@ export function SettingsDialog({
           閉じる
         </button>
       </div>
-    </dialog>
+    </ModalDialog>
   );
 }

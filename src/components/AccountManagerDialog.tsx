@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -23,6 +23,7 @@ import {
   SERVICE_ORDER,
 } from '../../shared/types';
 import { ServiceGlyph } from './ServiceGlyph';
+import { ModalDialog } from './ModalDialog';
 
 interface AccountManagerDialogProps {
   open: boolean;
@@ -74,7 +75,6 @@ export function AccountManagerDialog({
   onResetSession,
   onDeleteAccount,
 }: AccountManagerDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [service, setService] = useState<ServiceKind>('x');
@@ -136,41 +136,27 @@ export function AccountManagerDialog({
   const [editingDefaultReadOnly, setEditingDefaultReadOnly] = useState(false);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!open) {
       return;
     }
-    if (open) {
-      const nextColor = COLOR_KEYS[accounts.length % COLOR_KEYS.length];
-      setColor(nextColor);
-      setName('');
-      setHandle('');
-      setService('x');
-      setInstanceUrl('');
-      setDefaultReadOnly(false);
-      setNotificationsEnabled(true);
-      setDmNotificationsEnabled(true);
-      setOpenHomeColumn(true);
-      setEditingAccountId(null);
-      setConfirmingDeleteId(null);
-      setEditingName('');
-      setEditingHandle('');
-      setEditingInstanceUrl('');
-      setEditingColor('cobalt');
-      setEditingDefaultReadOnly(false);
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    const nextColor = COLOR_KEYS[accounts.length % COLOR_KEYS.length];
+    setColor(nextColor);
+    setName('');
+    setHandle('');
+    setService('x');
+    setInstanceUrl('');
+    setDefaultReadOnly(false);
+    setNotificationsEnabled(true);
+    setDmNotificationsEnabled(true);
+    setOpenHomeColumn(true);
+    setEditingAccountId(null);
+    setConfirmingDeleteId(null);
+    setEditingName('');
+    setEditingHandle('');
+    setEditingInstanceUrl('');
+    setEditingColor('cobalt');
+    setEditingDefaultReadOnly(false);
   }, [open, accounts.length]);
-
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
 
   const handleCreateSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -262,27 +248,7 @@ export function AccountManagerDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
-    >
-      <div className="modal-header">
-        <h2 className="modal-title">アカウント管理</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onClose}
-          aria-label="閉じる"
-        >
-          <X size={15} strokeWidth={1.75} />
-        </button>
-      </div>
-
+    <ModalDialog open={open} title="アカウント管理" onClose={onClose}>
       <div className="modal-body">
         <section className="pref-section">
           <span className="pref-section-title">
@@ -736,6 +702,6 @@ export function AccountManagerDialog({
           閉じる
         </button>
       </div>
-    </dialog>
+    </ModalDialog>
   );
 }
