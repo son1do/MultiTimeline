@@ -7,6 +7,7 @@ import type {
   ResolvedTheme,
   ServiceKind,
   ThemeMode,
+  WebViewZoomChangedPayload,
   WorkspaceState,
 } from '../shared/types';
 
@@ -72,6 +73,18 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.on('column:openUrlInAccount', wrapped);
     return () => {
       ipcRenderer.removeListener('column:openUrlInAccount', wrapped);
+    };
+  },
+  onWebViewZoomChanged: (listener: (payload: WebViewZoomChangedPayload) => void) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: WebViewZoomChangedPayload
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on('webview:zoomChanged', wrapped);
+    return () => {
+      ipcRenderer.removeListener('webview:zoomChanged', wrapped);
     };
   },
   getPlatform: () => process.platform,

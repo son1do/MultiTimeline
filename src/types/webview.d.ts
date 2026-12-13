@@ -14,6 +14,8 @@ export interface ElectronWebViewElement extends HTMLElement {
   removeInsertedCSS: (key: string) => Promise<void>;
   executeJavaScript: (code: string, userGesture?: boolean) => Promise<unknown>;
   setAudioMuted: (muted: boolean) => void;
+  setZoomFactor: (factor: number) => void;
+  getWebContentsId: () => number;
 }
 
 declare global {

@@ -606,6 +606,15 @@ app.on('web-contents-created', (_event, contents) => {
     }
   });
 
+  contents.on('zoom-changed', (_zoomEvent, zoomDirection) => {
+    if (primaryWindow && !primaryWindow.isDestroyed()) {
+      primaryWindow.webContents.send('webview:zoomChanged', {
+        webContentsId: contents.id,
+        direction: zoomDirection,
+      });
+    }
+  });
+
   contents.on('context-menu', (_ctxEvent, params) => {
     const menuItems: Electron.MenuItemConstructorOptions[] = [];
 

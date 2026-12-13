@@ -137,6 +137,18 @@ export type AppShortcutAction =
   | { type: 'open-shortcuts-help' }
   | { type: 'focus-column'; index: number };
 
+export const MIN_COLUMN_ZOOM = 0.75;
+export const MAX_COLUMN_ZOOM = 1.3;
+export const COLUMN_ZOOM_STEP = 0.05;
+
+export function clampColumnZoom(value?: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 1;
+  }
+  const clamped = Math.min(MAX_COLUMN_ZOOM, Math.max(MIN_COLUMN_ZOOM, value));
+  return Math.round(clamped * 100) / 100;
+}
+
 export interface TimelineColumn {
   id: string;
   accountId: string;
@@ -148,6 +160,7 @@ export interface TimelineColumn {
   compactMode: boolean;
   muted?: boolean;
   cleanMode?: boolean;
+  zoomFactor?: number;
   autoRefreshSec: AutoRefreshInterval;
 }
 
@@ -205,7 +218,15 @@ export interface DesktopBridge {
   onSystemResume: (listener: () => void) => () => void;
   onMinimizeToTrayChanged: (listener: (enabled: boolean) => void) => () => void;
   onOpenUrlInAccount: (listener: (payload: OpenUrlInAccountPayload) => void) => () => void;
+  onWebViewZoomChanged: (
+    listener: (payload: WebViewZoomChangedPayload) => void
+  ) => () => void;
   getPlatform: () => string;
+}
+
+export interface WebViewZoomChangedPayload {
+  webContentsId: number;
+  direction: 'in' | 'out';
 }
 
 export const ACCENT_COLORS: Record<

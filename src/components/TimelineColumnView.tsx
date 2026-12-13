@@ -13,6 +13,8 @@ import {
   Mail,
   Minimize2,
   Maximize2,
+  Minus,
+  Plus,
   RefreshCw,
   SlidersHorizontal,
   Trash2,
@@ -31,8 +33,12 @@ import type {
 } from '../../shared/types';
 import {
   ACCENT_COLORS,
+  clampColumnZoom,
+  COLUMN_ZOOM_STEP,
   getAccountService,
   getServiceViewPresets,
+  MAX_COLUMN_ZOOM,
+  MIN_COLUMN_ZOOM,
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../../shared/types';
@@ -242,6 +248,10 @@ export function TimelineColumnView({
   const mutedKeywordsRef = useRef(mutedKeywords);
   const resolvedThemeRef = useRef(resolvedTheme);
   const unifyBackgroundThemeRef = useRef(unifyBackgroundTheme);
+  const zoomFactor = clampColumnZoom(column.zoomFactor);
+  const zoomFactorRef = useRef(zoomFactor);
+  const zoomHudTimerRef = useRef<number | null>(null);
+  const onUpdateColumnRef = useRef(onUpdateColumn);
   const styleSyncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   compactModeRef.current = column.compactMode;
@@ -251,9 +261,12 @@ export function TimelineColumnView({
   mutedKeywordsRef.current = mutedKeywords;
   resolvedThemeRef.current = resolvedTheme;
   unifyBackgroundThemeRef.current = unifyBackgroundTheme;
+  zoomFactorRef.current = zoomFactor;
+  onUpdateColumnRef.current = onUpdateColumn;
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
+  const [zoomHudVisible, setZoomHudVisible] = useState(false);
   const [loadError, setLoadError] = useState<{ code: number; description: string } | null>(
     null
   );
@@ -509,6 +522,11 @@ export function TimelineColumnView({
       } catch {
         // Ignore
       }
+      try {
+        webview.setZoomFactor(zoomFactorRef.current);
+      } catch {
+        // Ignore
+      }
       void enqueueStyleSync(webview, compactModeRef.current, readOnlyRef.current).finally(
         () => {
           scheduleReveal(80);
@@ -529,6 +547,7 @@ export function TimelineColumnView({
           setPageHint(extractPageHintFromUrl(currentUrl));
           notifyReadIfOnInboxUrl(currentUrl);
         }
+        webview.setZoomFactor(zoomFactorRef.current);
       } catch {
         // Ignore if webview not ready
       }
@@ -594,6 +613,67 @@ export function TimelineColumnView({
       // Ignore if webview not ready
     }
   }, [column.muted, isElectronRuntime]);
+
+  useEffect(() => {
+    const webview = webviewRef.current;
+    if (!webview || !isElectronRuntime || !isDomReadyRef.current) {
+      return;
+    }
+    try {
+      webview.setZoomFactor(zoomFactor);
+    } catch {
+      // Ignore if webview not ready
+    }
+  }, [zoomFactor, isElectronRuntime]);
+
+  const showZoomHud = () => {
+    setZoomHudVisible(true);
+    if (zoomHudTimerRef.current !== null) {
+      window.clearTimeout(zoomHudTimerRef.current);
+    }
+    zoomHudTimerRef.current = window.setTimeout(() => {
+      zoomHudTimerRef.current = null;
+      setZoomHudVisible(false);
+    }, 900);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (zoomHudTimerRef.current !== null) {
+        window.clearTimeout(zoomHudTimerRef.current);
+      }
+    };
+  }, []);
+
+  const applyZoomFactor = (nextRaw: number) => {
+    const next = clampColumnZoom(nextRaw);
+    if (next !== zoomFactorRef.current) {
+      onUpdateColumnRef.current(column.id, { zoomFactor: next });
+    }
+    showZoomHud();
+  };
+
+  useEffect(() => {
+    if (!isElectronRuntime || !window.desktop) {
+      return;
+    }
+    return window.desktop.onWebViewZoomChanged((payload) => {
+      const webview = webviewRef.current;
+      if (!webview || !isDomReadyRef.current) {
+        return;
+      }
+      try {
+        if (webview.getWebContentsId() !== payload.webContentsId) {
+          return;
+        }
+      } catch {
+        return;
+      }
+      const delta =
+        payload.direction === 'in' ? COLUMN_ZOOM_STEP : -COLUMN_ZOOM_STEP;
+      applyZoomFactor(zoomFactorRef.current + delta);
+    });
+  }, [column.id, isElectronRuntime]);
 
   useEffect(() => {
     const webview = webviewRef.current;
@@ -833,6 +913,15 @@ export function TimelineColumnView({
     onDropColumn(column.id, edge);
   };
 
+  const handleSectionWheel = (event: React.WheelEvent<HTMLElement>) => {
+    if (!event.ctrlKey || event.deltaY === 0) {
+      return;
+    }
+    event.preventDefault();
+    const delta = event.deltaY < 0 ? COLUMN_ZOOM_STEP : -COLUMN_ZOOM_STEP;
+    applyZoomFactor(zoomFactorRef.current + delta);
+  };
+
   return (
     <section
       className="timeline-column"
@@ -852,6 +941,7 @@ export function TimelineColumnView({
       data-dragging={isDragging}
       data-drop-edge={dropEdge ?? undefined}
       onPointerDown={() => onFocusColumn(column.id)}
+      onWheel={handleSectionWheel}
       onDragOver={handleSectionDragOver}
       onDrop={handleSectionDrop}
       aria-label={`${account.name} - ${column.title}`}
@@ -1123,6 +1213,55 @@ export function TimelineColumnView({
             </div>
 
             <div className="column-settings-row">
+              <span className="column-settings-label">ズーム</span>
+              <div className="column-zoom-controls">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => applyZoomFactor(zoomFactor - COLUMN_ZOOM_STEP)}
+                  disabled={zoomFactor <= MIN_COLUMN_ZOOM}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="縮小 (-5%)"
+                  aria-label="縮小"
+                >
+                  <Minus size={12} strokeWidth={1.9} />
+                </button>
+                <input
+                  type="range"
+                  className="column-zoom-range"
+                  min={Math.round(MIN_COLUMN_ZOOM * 100)}
+                  max={Math.round(MAX_COLUMN_ZOOM * 100)}
+                  step={Math.round(COLUMN_ZOOM_STEP * 100)}
+                  value={Math.round(zoomFactor * 100)}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  aria-label="カラムズーム倍率"
+                  onChange={(e) => applyZoomFactor(Number(e.target.value) / 100)}
+                />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => applyZoomFactor(zoomFactor + COLUMN_ZOOM_STEP)}
+                  disabled={zoomFactor >= MAX_COLUMN_ZOOM}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="拡大 (+5%)"
+                  aria-label="拡大"
+                >
+                  <Plus size={12} strokeWidth={1.9} />
+                </button>
+                <button
+                  type="button"
+                  className="column-zoom-reset"
+                  data-modified={zoomFactor !== 1}
+                  onClick={() => applyZoomFactor(1)}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="クリックで 100% にリセット（Ctrl+ホイールでも変更可能）"
+                >
+                  {Math.round(zoomFactor * 100)}%
+                </button>
+              </div>
+            </div>
+
+            <div className="column-settings-row">
               <span className="column-settings-label">
                 幅 <span className="mono-value">{column.width}px</span>
               </span>
@@ -1216,6 +1355,13 @@ export function TimelineColumnView({
                 </button>
               </div>
             )}
+            <div
+              className="column-zoom-hud"
+              data-visible={zoomHudVisible}
+              aria-live="polite"
+            >
+              {Math.round(zoomFactor * 100)}%
+            </div>
           </>
         ) : (
           <div className="webview-fallback">
