@@ -339,7 +339,7 @@ export function NotificationHistoryDrawer({
                           aria-hidden="true"
                         />
                         <span
-                          className="account-dot"
+                          className="color-dot"
                           style={{ backgroundColor: accent.hex }}
                         />
                         <ServiceGlyph service={entry.service} size={11} />

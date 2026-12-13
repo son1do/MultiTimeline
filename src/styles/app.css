@@ -179,12 +179,19 @@ select:focus-visible {
   -webkit-app-region: no-drag;
 }
 
-.topbar-left,
-.topbar-right {
+.topbar-left {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -214,8 +221,8 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 3px;
+  height: 30px;
   max-width: 380px;
-  padding-bottom: 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1442,7 +1449,8 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   padding: 9px 12px;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border-subtle);
@@ -1592,10 +1600,12 @@ select:focus-visible {
 
 .char-limit-chip {
   display: inline-flex;
-  align-items: center;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 3px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 96px;
+  padding: 4px 7px 5px;
+  border-radius: 4px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
@@ -1856,7 +1866,7 @@ select:focus-visible {
   }
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1320px) {
   .topbar-btn-label {
     display: none;
   }
@@ -1869,7 +1879,9 @@ select:focus-visible {
 .account-row-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .account-row-name {
@@ -1879,6 +1891,10 @@ select:focus-visible {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .service-badge {
@@ -1980,13 +1996,15 @@ select:focus-visible {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .account-row-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .section-divider {
@@ -2002,8 +2020,8 @@ select:focus-visible {
 
 .icon-btn-badge {
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: -2px;
+  right: -3px;
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
@@ -2016,6 +2034,7 @@ select:focus-visible {
   line-height: 14px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1.5px var(--bg-surface);
   pointer-events: none;
 }
 
@@ -2099,7 +2118,8 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
@@ -2504,6 +2524,7 @@ select:focus-visible {
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -2638,11 +2659,12 @@ select:focus-visible {
 .column-context-menu {
   position: fixed;
   z-index: 80;
-  width: 200px;
+  width: 204px;
   padding: 4px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -2719,13 +2741,6 @@ select:focus-visible {
 }
 
 /* Quick post 2px char-limit progress bar */
-.char-limit-chip {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 92px;
-}
-
 .char-limit-text {
   line-height: 1.2;
 }
@@ -2751,4 +2766,34 @@ select:focus-visible {
 
 .char-limit-fill[data-state='over'] {
   background: var(--danger-text);
+}
+
+/* Settings dialog preference row (update checker etc.) */
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pref-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pref-row-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+:root[data-theme='light'] .account-hover-popover,
+:root[data-theme='paper'] .account-hover-popover,
+:root[data-theme='light'] .column-context-menu,
+:root[data-theme='paper'] .column-context-menu {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
