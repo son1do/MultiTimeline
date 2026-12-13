@@ -216,7 +216,10 @@ function isMediaViewerUrl(service: ServiceKind, rawUrl: string): boolean {
   }
   try {
     const parsed = new URL(rawUrl);
-    return /\/status\/\d+\/(photo|video)\/\d+/i.test(parsed.pathname);
+    return (
+      /\/status\/\d+\/(photo|video)\/\d+/i.test(parsed.pathname) ||
+      /^\/i\/immersive/i.test(parsed.pathname)
+    );
   } catch {
     return false;
   }

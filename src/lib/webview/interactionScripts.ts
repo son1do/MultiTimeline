@@ -211,17 +211,23 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
 
   const detectLightboxOpen = () => {
     try {
+      if (document.fullscreenElement) {
+        return true;
+      }
       const svc = window.__mtMediaLightboxService || 'x';
       const pathname = window.location.pathname || '';
 
       if (svc === 'x') {
-        if (/\\/status\\/\\d+\\/(photo|video)\\/\\d+/i.test(pathname)) {
+        if (
+          /\\/status\\/\\d+\\/(photo|video)\\/\\d+/i.test(pathname) ||
+          /^\\/i\\/immersive/i.test(pathname)
+        ) {
           return true;
         }
-        const swipe = document.querySelector(
-          '[aria-modal="true"] [data-testid="swipe-to-dismiss"], [role="dialog"] [data-testid="swipe-to-dismiss"]'
+        const mediaModal = document.querySelector(
+          '[aria-modal="true"] [data-testid="swipe-to-dismiss"], [role="dialog"] [data-testid="swipe-to-dismiss"], [aria-modal="true"] video, [role="dialog"] video'
         );
-        if (swipe) {
+        if (mediaModal) {
           return true;
         }
         return false;
@@ -262,8 +268,19 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
     }
   };
 
-  const emitIfChanged = () => {
+  const emitIfChanged = (force = false) => {
     const next = detectLightboxOpen();
+    if (
+      !force &&
+      !next &&
+      window.__mtPreExpandHoldUntil &&
+      Date.now() < window.__mtPreExpandHoldUntil
+    ) {
+      return;
+    }
+    if (next) {
+      window.__mtPreExpandHoldUntil = 0;
+    }
     if (window.__mtLastLightboxOpen === next) {
       return;
     }
@@ -279,7 +296,7 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
-        emitIfChanged();
+        emitIfChanged(false);
       });
     };
     const observer = new MutationObserver(schedule);
@@ -292,6 +309,7 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
       });
     }
     window.addEventListener('popstate', schedule);
+    document.addEventListener('fullscreenchange', () => emitIfChanged(true));
     document.addEventListener(
       'click',
       (event) => {
@@ -302,29 +320,30 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
         if (!target || typeof target.closest !== 'function') {
           return;
         }
+        if (target.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"], video')) {
+          return;
+        }
         const svc = window.__mtMediaLightboxService || 'x';
-        const isMediaTrigger =
+        const isPhotoTrigger =
           svc === 'x'
-            ? Boolean(
-                target.closest(
-                  'a[href*="/photo/"], a[href*="/video/"], [data-testid="tweetPhoto"]'
-                )
-              )
+            ? Boolean(target.closest('a[href*="/photo/"], [data-testid="tweetPhoto"]'))
             : svc === 'bluesky'
               ? Boolean(target.closest('[data-testid="feedItem"] img, [data-testid="postThreadItem"] img'))
               : false;
-        if (!isMediaTrigger) {
+        if (!isPhotoTrigger) {
           return;
         }
         if (window.__mtLastLightboxOpen !== true) {
           window.__mtLastLightboxOpen = true;
+          window.__mtPreExpandHoldUntil = Date.now() + 550;
           console.debug('__MT_MEDIA_LIGHTBOX__:1');
           if (preExpandResetTimer !== null) {
             window.clearTimeout(preExpandResetTimer);
           }
           preExpandResetTimer = window.setTimeout(() => {
             preExpandResetTimer = null;
-            emitIfChanged();
+            window.__mtPreExpandHoldUntil = 0;
+            emitIfChanged(true);
           }, 600);
         }
       },
@@ -332,7 +351,7 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
     );
   }
 
-  emitIfChanged();
+  emitIfChanged(true);
 })();
 `;
 }
