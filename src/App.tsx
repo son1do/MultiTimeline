@@ -151,11 +151,23 @@ export function App() {
   const staleBaselineRef = useRef<Record<string, UnreadCounts>>({});
   const detailNotifColumnsRef = useRef<Record<string, string>>({});
   const seenNotifIdsByAccountRef = useRef<Record<string, Set<string>>>({});
+  const notifyWarmupUntilRef = useRef<number>(Date.now() + 8000);
+  const readCooldownUntilRef = useRef<
+    Record<string, { notifications: number; dm: number }>
+  >({});
+
+  const extendNotifyWarmup = useCallback((durationMs = 8000) => {
+    const nextUntil = Date.now() + durationMs;
+    if (nextUntil > notifyWarmupUntilRef.current) {
+      notifyWarmupUntilRef.current = nextUntil;
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
     void loadWorkspaceState().then((loaded) => {
       if (active) {
+        extendNotifyWarmup(8000);
         setWorkspace(loaded);
       }
     });
@@ -236,6 +248,7 @@ export function App() {
 
     window.addEventListener('beforeunload', flushWorkspaceSave);
     const unsubscribeResume = window.desktop?.onSystemResume(() => {
+      extendNotifyWarmup(8000);
       setSafeReloadSignal((n) => n + 1);
     });
     const unsubscribeTray = window.desktop?.onMinimizeToTrayChanged((enabled) => {
@@ -365,10 +378,23 @@ export function App() {
   }, [workspace?.notificationPreferences]);
 
   useEffect(() => {
+    if (onlineRecoverSignal > 0) {
+      extendNotifyWarmup(8000);
+    }
+  }, [onlineRecoverSignal, extendNotifyWarmup]);
+
+  useEffect(() => {
+    if (reloadSignal > 0) {
+      extendNotifyWarmup(8000);
+    }
+  }, [reloadSignal, extendNotifyWarmup]);
+
+  useEffect(() => {
     if (!workspace) {
       return;
     }
     const now = Date.now();
+    const isWarmingUp = now < notifyWarmupUntilRef.current;
     const detailActiveAccountIds = new Set(Object.values(detailNotifColumnsRef.current));
     for (const account of workspace.accounts) {
       const current = unreadByAccount[account.id];
@@ -379,15 +405,21 @@ export function App() {
       const prev = prevUnreadByAccountRef.current[account.id];
       prevUnreadByAccountRef.current[account.id] = current;
 
-      if (!prev) {
+      if (!prev || isWarmingUp) {
         continue;
       }
 
+      const cooldown = readCooldownUntilRef.current[account.id];
+      const notifInCooldown = Boolean(cooldown && now < cooldown.notifications);
+      const dmInCooldown = Boolean(cooldown && now < cooldown.dm);
+
       const notifEnabled =
         account.notificationsEnabled !== false &&
-        !detailActiveAccountIds.has(account.id);
+        !detailActiveAccountIds.has(account.id) &&
+        !notifInCooldown;
       const dmEnabled =
-        (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
+        (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false &&
+        !dmInCooldown;
 
       const notifIncreased = notifEnabled && current.notifications > prev.notifications;
       const dmIncreased = dmEnabled && current.dm > prev.dm;
@@ -533,7 +565,8 @@ export function App() {
     (
       columnId: string,
       accountId: string,
-      items: NotificationFeedItem[] | null
+      items: NotificationFeedItem[] | null,
+      scrolledDown = false
     ) => {
       if (items === null) {
         delete detailNotifColumnsRef.current[columnId];
@@ -541,6 +574,10 @@ export function App() {
       }
 
       detailNotifColumnsRef.current[columnId] = accountId;
+
+      if (items.length === 0) {
+        return;
+      }
 
       const existingSet = seenNotifIdsByAccountRef.current[accountId];
       if (!existingSet) {
@@ -550,10 +587,22 @@ export function App() {
         return;
       }
 
+      const now = Date.now();
+      const cooldown = readCooldownUntilRef.current[accountId];
+      const suppressNotification =
+        scrolledDown ||
+        now < notifyWarmupUntilRef.current ||
+        Boolean(cooldown && now < cooldown.notifications);
+
       const freshItems: NotificationFeedItem[] = [];
+      let hitSeen = false;
       for (const item of items) {
-        if (!existingSet.has(item.id)) {
-          existingSet.add(item.id);
+        if (existingSet.has(item.id)) {
+          hitSeen = true;
+          continue;
+        }
+        existingSet.add(item.id);
+        if (!suppressNotification && !hitSeen) {
           freshItems.push(item);
         }
       }
@@ -596,7 +645,6 @@ export function App() {
         return;
       }
 
-      const now = Date.now();
       const lastNotified = lastNotifiedAtRef.current[accountId] ?? 0;
       if (now - lastNotified < 4000) {
         return;
@@ -642,6 +690,17 @@ export function App() {
 
   const handleMarkAccountRead = useCallback(
     (accountId: string, kind: 'notifications' | 'dm') => {
+      const cooldownUntil = Date.now() + 12_000;
+      const prevCooldown = readCooldownUntilRef.current[accountId] ?? {
+        notifications: 0,
+        dm: 0,
+      };
+      readCooldownUntilRef.current[accountId] = {
+        notifications:
+          kind === 'notifications' ? cooldownUntil : prevCooldown.notifications,
+        dm: kind === 'dm' ? cooldownUntil : prevCooldown.dm,
+      };
+
       for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
         if (entry.accountId !== accountId) {
           continue;
@@ -1089,6 +1148,7 @@ export function App() {
     if (presetId === activePresetId) {
       return;
     }
+    extendNotifyWarmup(8000);
     const targetPreset = presets.find((p) => p.id === presetId);
     setActiveColumnId(null);
     resetColumnUnreadTracking();

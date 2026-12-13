@@ -221,7 +221,10 @@ export const READ_NOTIFICATION_ITEMS_SCRIPT = `
     });
   }
 
-  return items;
+  return {
+    items,
+    scrolledDown: (window.scrollY || document.documentElement.scrollTop || 0) > 120,
+  };
 })();
 `;
 

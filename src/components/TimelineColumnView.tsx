@@ -87,7 +87,8 @@ interface TimelineColumnViewProps {
   onReportNotificationItems: (
     columnId: string,
     accountId: string,
-    items: NotificationFeedItem[] | null
+    items: NotificationFeedItem[] | null,
+    scrolledDown?: boolean
   ) => void;
   onMarkAccountRead: (accountId: string, kind: 'notifications' | 'dm') => void;
   onDragStartColumn: (columnId: string) => void;
@@ -467,11 +468,18 @@ export function TimelineColumnView({
       }
 
       try {
-        const items = (await webview.executeJavaScript(
+        const rawNotifResult = (await webview.executeJavaScript(
           READ_NOTIFICATION_ITEMS_SCRIPT
-        )) as NotificationFeedItem[] | null;
-        if (items === null || Array.isArray(items)) {
-          reportNotificationItemsRef.current(column.id, account.id, items);
+        )) as { items?: NotificationFeedItem[]; scrolledDown?: boolean } | null;
+        if (rawNotifResult === null) {
+          reportNotificationItemsRef.current(column.id, account.id, null, false);
+        } else if (rawNotifResult && Array.isArray(rawNotifResult.items)) {
+          reportNotificationItemsRef.current(
+            column.id,
+            account.id,
+            rawNotifResult.items,
+            Boolean(rawNotifResult.scrolledDown)
+          );
         }
       } catch {
         // Ignore transient script errors during navigation
