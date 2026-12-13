@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { AccountProfile, ServiceKind } from '../../shared/types';
 import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
 import { ServiceGlyph } from './ServiceGlyph';
+import { ModalDialog } from './ModalDialog';
 
 interface CrossSearchDialogProps {
   open: boolean;
@@ -30,35 +31,20 @@ export function CrossSearchDialog({
   onClose,
   onSubmit,
 }: CrossSearchDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!open) {
       return;
     }
-    if (open) {
-      setQuery('');
-      setSelectedIds(getDefaultCrossSearchAccountIds(accounts));
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      window.requestAnimationFrame(() => {
-        inputRef.current?.focus();
-      });
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    setQuery('');
+    setSelectedIds(getDefaultCrossSearchAccountIds(accounts));
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   }, [open, accounts]);
-
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
 
   const toggleAccount = (accountId: string) => {
     setSelectedIds((prev) =>
@@ -79,28 +65,8 @@ export function CrossSearchDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
-    >
+    <ModalDialog open={open} title="クロスサービス一括検索" onClose={onClose}>
       <form onSubmit={handleFormSubmit}>
-        <div className="modal-header">
-          <h2 className="modal-title">クロスサービス一括検索</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label="閉じる"
-          >
-            <X size={15} strokeWidth={1.75} />
-          </button>
-        </div>
-
         <div className="modal-body">
           <div className="field-group">
             <label className="field-label" htmlFor="cross-search-query">
@@ -193,6 +159,6 @@ export function CrossSearchDialog({
           </button>
         </div>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

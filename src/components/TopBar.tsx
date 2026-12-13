@@ -30,7 +30,7 @@ import {
   SERVICE_META,
   THEME_META,
 } from '../../shared/types';
-import { ServiceGlyph } from './ServiceGlyph';
+import { AccountHoverPopover } from './AccountHoverPopover';
 
 interface TopBarProps {
   presets: WorkspacePreset[];
@@ -544,53 +544,17 @@ export function TopBar({
       </div>
 
       {hoveredAccountCard && (
-        <div
-          className="account-hover-popover"
-          style={{
-            left: `${hoveredAccountCard.x}px`,
-            top: `${hoveredAccountCard.y}px`,
-          }}
-          role="tooltip"
-        >
-          <div className="account-hover-popover-top">
-            <span
-              className="color-dot"
-              style={{
-                backgroundColor:
-                  ACCENT_COLORS[hoveredAccountCard.account.color].hex,
-              }}
-            />
-            <ServiceGlyph
-              service={getAccountService(hoveredAccountCard.account)}
-              size={11}
-            />
-            <span className="account-hover-popover-name">
-              {hoveredAccountCard.account.name}
-            </span>
-            <span className="account-hover-popover-service">
-              {SERVICE_META[getAccountService(hoveredAccountCard.account)].label}
-            </span>
-          </div>
-          {hoveredAccountCard.account.handle && (
-            <div className="account-hover-popover-handle">
-              @{hoveredAccountCard.account.handle}
-            </div>
-          )}
-          <div className="account-hover-popover-meta">
-            <span>
-              {hoveredAccountCard.unread.notifications +
-                hoveredAccountCard.unread.dm >
-              0
-                ? `未読: 通知 ${hoveredAccountCard.unread.notifications} / DM ${hoveredAccountCard.unread.dm}`
-                : '未読なし'}
-            </span>
-            <span>
-              {hoveredAccountCard.isVisible
-                ? 'クリックで非表示'
-                : '非表示中・クリックで表示'}
-            </span>
-          </div>
-        </div>
+        <AccountHoverPopover
+          account={hoveredAccountCard.account}
+          unread={hoveredAccountCard.unread}
+          statusLabel={
+            hoveredAccountCard.isVisible
+              ? 'クリックで非表示'
+              : '非表示中・クリックで表示'
+          }
+          x={hoveredAccountCard.x}
+          y={hoveredAccountCard.y}
+        />
       )}
     </header>
   );

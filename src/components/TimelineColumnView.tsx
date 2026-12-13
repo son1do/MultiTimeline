@@ -63,6 +63,7 @@ import {
   SCROLL_TO_TOP_SCRIPT,
 } from '../lib/webviewScripts';
 import { ServiceGlyph } from './ServiceGlyph';
+import { AccountHoverPopover } from './AccountHoverPopover';
 
 interface TimelineColumnViewProps {
   column: TimelineColumn;
@@ -1815,31 +1816,13 @@ export function TimelineColumnView({
       )}
 
       {dotPopover && (
-        <div
-          className="account-hover-popover"
-          style={{ left: `${dotPopover.x}px`, top: `${dotPopover.y}px` }}
-          role="tooltip"
-        >
-          <div className="account-hover-popover-top">
-            <span className="color-dot" style={{ backgroundColor: accent.hex }} />
-            <ServiceGlyph service={service} size={11} />
-            <span className="account-hover-popover-name">{account.name}</span>
-            <span className="account-hover-popover-service">
-              {SERVICE_META[service].label}
-            </span>
-          </div>
-          {account.handle && (
-            <div className="account-hover-popover-handle">@{account.handle}</div>
-          )}
-          <div className="account-hover-popover-meta">
-            <span>
-              {unreadCounts.notifications + unreadCounts.dm > 0
-                ? `未読: 通知 ${unreadCounts.notifications} / DM ${unreadCounts.dm}`
-                : '未読なし'}
-            </span>
-            <span>{column.readOnly ? '閲覧専用ロック中' : '通常操作'}</span>
-          </div>
-        </div>
+        <AccountHoverPopover
+          account={account}
+          unread={unreadCounts}
+          statusLabel={column.readOnly ? '閲覧専用ロック中' : '通常操作'}
+          x={dotPopover.x}
+          y={dotPopover.y}
+        />
       )}
     </section>
   );

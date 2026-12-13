@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { WorkspacePreset } from '../../shared/types';
+import { ModalDialog } from './ModalDialog';
 
 interface PresetManagerDialogProps {
   open: boolean;
@@ -25,35 +26,20 @@ export function PresetManagerDialog({
   onDuplicatePreset,
   onDeletePreset,
 }: PresetManagerDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [newName, setNewName] = useState('');
   const [copyCurrent, setCopyCurrent] = useState(true);
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!open) {
       return;
     }
-    if (open) {
-      setNewName('');
-      setCopyCurrent(true);
-      setEditingPresetId(null);
-      setEditingName('');
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    setNewName('');
+    setCopyCurrent(true);
+    setEditingPresetId(null);
+    setEditingName('');
   }, [open]);
-
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
 
   const handleCreateSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -76,27 +62,11 @@ export function PresetManagerDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
+    <ModalDialog
+      open={open}
+      title="ワークスペース（プリセット）管理"
+      onClose={onClose}
     >
-      <div className="modal-header">
-        <h2 className="modal-title">ワークスペース（プリセット）管理</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onClose}
-          aria-label="閉じる"
-        >
-          <X size={15} strokeWidth={1.75} />
-        </button>
-      </div>
-
       <div className="modal-body">
         <section className="pref-section">
           <span className="pref-section-title">
@@ -266,6 +236,6 @@ export function PresetManagerDialog({
           閉じる
         </button>
       </div>
-    </dialog>
+    </ModalDialog>
   );
 }

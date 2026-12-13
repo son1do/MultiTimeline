@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { ModalDialog } from './ModalDialog';
 
 interface ShortcutsDialogProps {
   open: boolean;
@@ -23,50 +22,8 @@ const SHORTCUT_ITEMS: Array<{ keys: string[]; label: string }> = [
 ];
 
 export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (open) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
-
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={handleBackdropClick}
-    >
-      <div className="modal-header">
-        <h2 className="modal-title">キーボードショートカット</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onClose}
-          aria-label="閉じる"
-        >
-          <X size={15} strokeWidth={1.75} />
-        </button>
-      </div>
-
+    <ModalDialog open={open} title="キーボードショートカット" onClose={onClose}>
       <div className="modal-body">
         <div className="shortcut-list">
           {SHORTCUT_ITEMS.map((item) => (
@@ -90,6 +47,6 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
           閉じる
         </button>
       </div>
-    </dialog>
+    </ModalDialog>
   );
 }
