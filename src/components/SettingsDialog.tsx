@@ -5,10 +5,12 @@ import type { NotificationPreferences } from '../../shared/types';
 interface SettingsDialogProps {
   open: boolean;
   minimizeToTray: boolean;
+  unifyBackgroundTheme: boolean;
   mutedKeywords: string[];
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
   onToggleMinimizeToTray: () => void;
+  onToggleUnifyBackgroundTheme: () => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
@@ -18,10 +20,12 @@ interface SettingsDialogProps {
 export function SettingsDialog({
   open,
   minimizeToTray,
+  unifyBackgroundTheme,
   mutedKeywords,
   notificationPreferences,
   onClose,
   onToggleMinimizeToTray,
+  onToggleUnifyBackgroundTheme,
   onUpdateMutedKeywords,
   onUpdateNotificationPreferences,
   onExportWorkspace,
@@ -176,6 +180,15 @@ export function SettingsDialog({
               <span>Windows サインイン時に自動起動する</span>
             </label>
           )}
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={unifyBackgroundTheme}
+              onChange={onToggleUnifyBackgroundTheme}
+            />
+            <span>X・Bluesky 等のタイムライン背景色と境界線をアプリと統一する</span>
+          </label>
         </div>
 
         <hr className="section-divider" />

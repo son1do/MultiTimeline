@@ -43,6 +43,7 @@ import {
   getCompactModeCss,
   getReadOnlyLockCss,
   getReadUnreadCountsScript,
+  getUnifiedSurfaceCss,
   READ_NOTIFICATION_ITEMS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
 } from '../lib/webviewScripts';
@@ -52,6 +53,8 @@ interface TimelineColumnViewProps {
   account: AccountProfile;
   unreadCounts: UnreadCounts;
   mutedKeywords: string[];
+  resolvedTheme: 'dark' | 'light';
+  unifyBackgroundTheme: boolean;
   index: number;
   totalCount: number;
   isHidden: boolean;
@@ -196,6 +199,8 @@ export function TimelineColumnView({
   account,
   unreadCounts,
   mutedKeywords,
+  resolvedTheme,
+  unifyBackgroundTheme,
   index,
   totalCount,
   isHidden,
@@ -224,12 +229,16 @@ export function TimelineColumnView({
   const initialUrlRef = useRef<string>(column.url);
   const compactCssKeyRef = useRef<string | null>(null);
   const readOnlyCssKeyRef = useRef<string | null>(null);
+  const surfaceCssKeyRef = useRef<string | null>(null);
+  const appliedSurfaceSigRef = useRef<string | null>(null);
   const isDomReadyRef = useRef(false);
   const compactModeRef = useRef(column.compactMode);
   const readOnlyRef = useRef(column.readOnly);
   const mutedRef = useRef(Boolean(column.muted));
   const cleanModeRef = useRef(Boolean(column.cleanMode));
   const mutedKeywordsRef = useRef(mutedKeywords);
+  const resolvedThemeRef = useRef(resolvedTheme);
+  const unifyBackgroundThemeRef = useRef(unifyBackgroundTheme);
   const styleSyncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   compactModeRef.current = column.compactMode;
@@ -237,6 +246,8 @@ export function TimelineColumnView({
   mutedRef.current = Boolean(column.muted);
   cleanModeRef.current = Boolean(column.cleanMode);
   mutedKeywordsRef.current = mutedKeywords;
+  resolvedThemeRef.current = resolvedTheme;
+  unifyBackgroundThemeRef.current = unifyBackgroundTheme;
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
@@ -291,6 +302,26 @@ export function TimelineColumnView({
         }
       } catch {
         readOnlyCssKeyRef.current = null;
+      }
+
+      try {
+        const wantSurface = unifyBackgroundThemeRef.current;
+        const nextSig = wantSurface ? `${service}:${resolvedThemeRef.current}` : null;
+        if (appliedSurfaceSigRef.current !== nextSig) {
+          if (surfaceCssKeyRef.current) {
+            await webview.removeInsertedCSS(surfaceCssKeyRef.current);
+            surfaceCssKeyRef.current = null;
+          }
+          if (wantSurface) {
+            surfaceCssKeyRef.current = await webview.insertCSS(
+              getUnifiedSurfaceCss(service, resolvedThemeRef.current)
+            );
+          }
+          appliedSurfaceSigRef.current = nextSig;
+        }
+      } catch {
+        surfaceCssKeyRef.current = null;
+        appliedSurfaceSigRef.current = null;
       }
 
       try {
@@ -433,6 +464,8 @@ export function TimelineColumnView({
       isDomReadyRef.current = true;
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
+      surfaceCssKeyRef.current = null;
+      appliedSurfaceSigRef.current = null;
       try {
         const currentUrl = webview.getURL();
         notifyReadIfOnInboxUrl(currentUrl);
@@ -505,7 +538,13 @@ export function TimelineColumnView({
       return;
     }
     void enqueueStyleSync(webview, column.compactMode, column.readOnly);
-  }, [column.compactMode, column.readOnly, isElectronRuntime]);
+  }, [
+    column.compactMode,
+    column.readOnly,
+    resolvedTheme,
+    unifyBackgroundTheme,
+    isElectronRuntime,
+  ]);
 
   useEffect(() => {
     const webview = webviewRef.current;

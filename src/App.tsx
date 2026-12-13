@@ -84,6 +84,7 @@ export function App() {
   const [crossSearchOpen, setCrossSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>('dark');
   const [reloadSignal, setReloadSignal] = useState(0);
   const [safeReloadSignal, setSafeReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
@@ -136,13 +137,14 @@ export function App() {
     }
     const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
     const applyResolvedTheme = () => {
-      const resolved =
+      const resolved: 'dark' | 'light' =
         workspace.theme === 'system'
           ? mediaQuery.matches
             ? 'light'
             : 'dark'
           : workspace.theme;
       document.documentElement.dataset.theme = resolved;
+      setResolvedTheme(resolved);
     };
 
     applyResolvedTheme();
@@ -1316,6 +1318,14 @@ export function App() {
     }
   };
 
+  const handleToggleUnifyBackgroundTheme = () => {
+    setWorkspace((prev) =>
+      prev
+        ? { ...prev, unifyBackgroundTheme: prev.unifyBackgroundTheme === false }
+        : prev
+    );
+  };
+
   const handleEqualizeColumnWidths = () => {
     if (visibleColumns.length === 0) {
       return;
@@ -1589,6 +1599,8 @@ export function App() {
               account={account}
               unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
               mutedKeywords={workspace.mutedKeywords ?? []}
+              resolvedTheme={resolvedTheme}
+              unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
               index={visibleIndex >= 0 ? visibleIndex : 0}
               totalCount={visibleColumns.length}
               isHidden={isHidden}
@@ -1694,10 +1706,12 @@ export function App() {
       <SettingsDialog
         open={settingsOpen}
         minimizeToTray={Boolean(workspace.minimizeToTray)}
+        unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
         mutedKeywords={workspace.mutedKeywords ?? []}
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
+        onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}

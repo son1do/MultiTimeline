@@ -872,7 +872,11 @@ select:focus-visible {
   flex: 1;
   min-height: 0;
   width: 100%;
-  background: var(--bg-canvas);
+  background: #101215;
+}
+
+:root[data-theme='light'] .webview-frame {
+  background: #ffffff;
 }
 
 .webview-element {

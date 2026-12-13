@@ -1,5 +1,119 @@
 import type { ServiceKind } from '../../shared/types';
 
+export function getUnifiedSurfaceCss(
+  service: ServiceKind,
+  resolvedTheme: 'dark' | 'light'
+): string {
+  const isDark = resolvedTheme === 'dark';
+  const bg = isDark ? '#101215' : '#ffffff';
+  const bgGlass = isDark ? 'rgba(16, 18, 21, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+  const border = isDark ? '#22262e' : '#e2e2dc';
+  const scrollTrack = isDark ? '#101215' : '#f6f6f3';
+  const scrollThumb = isDark ? '#2c313b' : '#c8c8c0';
+
+  const baseCss = `
+    html,
+    body {
+      background-color: ${bg} !important;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px !important;
+      height: 8px !important;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: ${scrollTrack} !important;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: ${scrollThumb} !important;
+      border-radius: 4px !important;
+    }
+  `;
+
+  if (service === 'x') {
+    const darkOverrides = isDark
+      ? `
+        html,
+        body,
+        #react-root,
+        #react-root > div,
+        main[role="main"],
+        [data-testid="primaryColumn"],
+        [data-testid="primaryColumn"] > div,
+        [style*="background-color: rgb(0, 0, 0)"],
+        [style*="background-color: rgb(21, 32, 43)"] {
+          background-color: ${bg} !important;
+        }
+
+        [style*="background-color: rgba(0, 0, 0"],
+        [style*="background-color: rgba(21, 32, 43"] {
+          background-color: ${bgGlass} !important;
+        }
+
+        [data-testid="primaryColumn"],
+        [data-testid="cellInnerDiv"] > div > div {
+          border-color: ${border} !important;
+        }
+      `
+      : `
+        html,
+        body,
+        #react-root,
+        [data-testid="primaryColumn"] {
+          background-color: ${bg} !important;
+        }
+
+        [data-testid="primaryColumn"],
+        [data-testid="cellInnerDiv"] > div > div {
+          border-color: ${border} !important;
+        }
+      `;
+    return `${baseCss}\n${darkOverrides}`;
+  }
+
+  if (service === 'bluesky') {
+    const darkOverrides = isDark
+      ? `
+        html,
+        body,
+        #root,
+        #root > div,
+        main[role="main"],
+        [style*="background-color: rgb(0, 0, 0)"],
+        [style*="background-color: rgb(22, 30, 39)"],
+        [style*="background-color: rgb(21, 24, 28)"],
+        [style*="background-color: rgb(20, 23, 26)"] {
+          background-color: ${bg} !important;
+        }
+
+        [style*="background-color: rgba(0, 0, 0"],
+        [style*="background-color: rgba(22, 30, 39"] {
+          background-color: ${bgGlass} !important;
+        }
+
+        [style*="border-color: rgb(46, 64, 82)"],
+        [style*="border-color: rgb(47, 51, 54)"],
+        [style*="border-bottom-color: rgb(46, 64, 82)"],
+        [style*="border-bottom-color: rgb(47, 51, 54)"] {
+          border-color: ${border} !important;
+        }
+      `
+      : `
+        html,
+        body,
+        #root,
+        main[role="main"] {
+          background-color: ${bg} !important;
+        }
+      `;
+    return `${baseCss}\n${darkOverrides}`;
+  }
+
+  return baseCss;
+}
+
 export const COMPACT_MODE_CSS = `
   /* Hide right trend/recommendation sidebar */
   [data-testid="sidebarColumn"] {

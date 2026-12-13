@@ -104,6 +104,7 @@ export interface WorkspacePreset {
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
+  unifyBackgroundTheme?: boolean;
   minimizeToTray?: boolean;
   mutedKeywords?: string[];
   notificationPreferences?: NotificationPreferences;
