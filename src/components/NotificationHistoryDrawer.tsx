@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Bell, CheckCheck, Mail, Trash2, X } from 'lucide-react';
+import type {
+  AccountProfile,
+  NotificationCategory,
+  NotificationHistoryEntry,
+} from '../../shared/types';
+import { ACCENT_COLORS } from '../../shared/types';
+import { ServiceGlyph } from './ServiceGlyph';
+
+type HistoryFilterKind = 'all' | 'notifications' | 'dm' | 'unread';
+
+const CATEGORY_BADGE_LABELS: Record<NotificationCategory, string> = {
+  reply: '返信',
+  like: 'いいね',
+  repost: 'リポスト',
+  follow: 'フォロー',
+  other: '通知',
+};
+
+function formatRelativeTime(timestamp: number, now: number): string {
+  const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
+  if (diffSec < 45) {
+    return 'たった今';
+  }
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) {
+    return `${diffMin}分前`;
+  }
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) {
+    return `${diffHour}時間前`;
+  }
+  const date = new Date(timestamp);
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+  return `${mm}/${dd} ${hh}:${min}`;
+}
+
+interface NotificationHistoryDrawerProps {
+  open: boolean;
+  entries: NotificationHistoryEntry[];
+  accounts: AccountProfile[];
+  onClose: () => void;
+  onSelectEntry: (entry: NotificationHistoryEntry) => void;
+  onMarkAllRead: () => void;
+  onClearHistory: () => void;
+}
+
+export function NotificationHistoryDrawer({
+  open,
+  entries,
+  accounts,
+  onClose,
+  onSelectEntry,
+  onMarkAllRead,
+  onClearHistory,
+}: NotificationHistoryDrawerProps) {
+  const [filterKind, setFilterKind] = useState<HistoryFilterKind>('all');
+  const [accountFilter, setAccountFilter] = useState<string>('all');
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    setNowTick(Date.now());
+    const timer = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 30_000);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onClose]);
+
+  const unreadCount = useMemo(
+    () => entries.reduce((sum, entry) => sum + (entry.read ? 0 : 1), 0),
+    [entries]
+  );
+
+  const filteredEntries = useMemo(() => {
+    return entries.filter((entry) => {
+      if (accountFilter !== 'all' && entry.accountId !== accountFilter) {
+        return false;
+      }
+      if (filterKind === 'notifications' && entry.kind !== 'notifications') {
+        return false;
+      }
+      if (filterKind === 'dm' && entry.kind !== 'dm') {
+        return false;
+      }
+      if (filterKind === 'unread' && entry.read) {
+        return false;
+      }
+      return true;
+    });
+  }, [entries, accountFilter, filterKind]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <div
+      className="drawer-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <aside
+        className="notif-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="通知履歴（統合インボックス）"
+      >
+        <div className="notif-drawer-header">
+          <div className="notif-drawer-title-group">
+            <Bell size={15} strokeWidth={1.8} />
+            <h2 className="notif-drawer-title">通知履歴</h2>
+            {unreadCount > 0 && (
+              <span className="notif-drawer-unread-pill">{unreadCount}</span>
+            )}
+          </div>
+          <div className="notif-drawer-header-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onMarkAllRead}
+              disabled={unreadCount === 0}
+              title="すべて既読にする"
+              aria-label="すべて既読にする"
+            >
+              <CheckCheck size={14} strokeWidth={1.8} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onClearHistory}
+              disabled={entries.length === 0}
+              title="通知履歴をすべてクリア"
+              aria-label="通知履歴をすべてクリア"
+            >
+              <Trash2 size={14} strokeWidth={1.8} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onClose}
+              title="閉じる (Esc)"
+              aria-label="閉じる"
+            >
+              <X size={15} strokeWidth={1.8} />
+            </button>
+          </div>
+        </div>
+
+        <div className="notif-drawer-filters">
+          <div className="notif-filter-tabs" role="tablist" aria-label="通知種別フィルタ">
+            {(
+              [
+                ['all', 'すべて'],
+                ['notifications', '通知'],
+                ['dm', 'DM'],
+                ['unread', '未読'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={filterKind === value}
+                className="notif-filter-tab"
+                data-active={filterKind === value}
+                onClick={() => setFilterKind(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {accounts.length > 1 && (
+            <select
+              className="notif-account-select"
+              value={accountFilter}
+              onChange={(event) => setAccountFilter(event.target.value)}
+              aria-label="アカウントで絞り込み"
+            >
+              <option value="all">全アカウント</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="notif-drawer-list">
+          {filteredEntries.length === 0 ? (
+            <div className="notif-drawer-empty">
+              <Bell size={22} strokeWidth={1.5} />
+              <p>
+                {entries.length === 0
+                  ? '通知履歴はまだありません'
+                  : '条件に一致する通知はありません'}
+              </p>
+              <span>
+                新着通知や DM を検知するとここに時系列で記録され、クリックで該当カラムへ移動できます。
+              </span>
+            </div>
+          ) : (
+            filteredEntries.map((entry) => {
+              const accent = ACCENT_COLORS[entry.accountColor] ?? ACCENT_COLORS.cobalt;
+              const badgeLabel =
+                entry.kind === 'dm'
+                  ? 'DM'
+                  : entry.category
+                    ? CATEGORY_BADGE_LABELS[entry.category]
+                    : '通知';
+
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className="notif-history-item"
+                  data-unread={!entry.read}
+                  onClick={() => onSelectEntry(entry)}
+                >
+                  <div className="notif-history-item-top">
+                    <div className="notif-history-account">
+                      <span
+                        className="notif-history-unread-dot"
+                        data-visible={!entry.read}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className="account-dot"
+                        style={{ backgroundColor: accent.hex }}
+                      />
+                      <ServiceGlyph service={entry.service} size={11} />
+                      <span className="notif-history-account-name">
+                        {entry.accountName}
+                      </span>
+                      <span
+                        className="notif-history-kind-tag"
+                        data-kind={entry.kind}
+                      >
+                        {entry.kind === 'dm' && (
+                          <Mail size={10} strokeWidth={1.9} />
+                        )}
+                        {badgeLabel}
+                      </span>
+                    </div>
+                    <time className="notif-history-time">
+                      {formatRelativeTime(entry.timestamp, nowTick)}
+                    </time>
+                  </div>
+                  <div className="notif-history-body">{entry.body}</div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}

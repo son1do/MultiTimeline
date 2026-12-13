@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  Bell,
   Columns3,
   Keyboard,
   Layers,
@@ -49,6 +50,9 @@ interface TopBarProps {
   onOpenQuickPost: () => void;
   onOpenAddColumn: () => void;
   onOpenAccountManager: () => void;
+  notificationHistoryUnreadCount: number;
+  isNotificationHistoryOpen: boolean;
+  onOpenNotificationHistory: () => void;
   onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
   onToggleMinimizeToTray: () => void;
@@ -76,6 +80,9 @@ export function TopBar({
   onOpenQuickPost,
   onOpenAddColumn,
   onOpenAccountManager,
+  notificationHistoryUnreadCount,
+  isNotificationHistoryOpen,
+  onOpenNotificationHistory,
   onOpenSettings,
   onOpenShortcutsHelp,
   onToggleMinimizeToTray,
@@ -351,6 +358,28 @@ export function TopBar({
           aria-label="トレイ常駐モード切替"
         >
           <ArrowDownToLine size={14} strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn icon-btn-with-badge"
+          data-active={isNotificationHistoryOpen}
+          onClick={onOpenNotificationHistory}
+          title={
+            notificationHistoryUnreadCount > 0
+              ? `通知履歴（未読 ${notificationHistoryUnreadCount} 件）`
+              : '通知履歴（統合インボックス）'
+          }
+          aria-label="通知履歴を開く"
+        >
+          <Bell size={14} strokeWidth={1.75} />
+          {notificationHistoryUnreadCount > 0 && (
+            <span className="icon-btn-badge" aria-hidden="true">
+              {notificationHistoryUnreadCount > 99
+                ? '99+'
+                : notificationHistoryUnreadCount}
+            </span>
+          )}
         </button>
 
         <button

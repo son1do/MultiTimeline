@@ -7,6 +7,7 @@ import type {
   ColumnViewKind,
   NotificationCategory,
   NotificationFeedItem,
+  NotificationHistoryEntry,
   NotificationPreferences,
   ResolvedTheme,
   ServiceKind,
@@ -49,6 +50,35 @@ import { QuickPostDialog } from './components/QuickPostDialog';
 import { CrossSearchDialog } from './components/CrossSearchDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { NotificationHistoryDrawer } from './components/NotificationHistoryDrawer';
+
+const NOTIFICATION_HISTORY_STORAGE_KEY = 'multitimeline:notification-history:v1';
+const MAX_NOTIFICATION_HISTORY = 100;
+
+function loadInitialNotificationHistory(): NotificationHistoryEntry[] {
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATION_HISTORY_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .filter(
+        (item): item is NotificationHistoryEntry =>
+          Boolean(item) &&
+          typeof item.id === 'string' &&
+          typeof item.accountId === 'string' &&
+          typeof item.body === 'string' &&
+          typeof item.timestamp === 'number'
+      )
+      .slice(0, MAX_NOTIFICATION_HISTORY);
+  } catch {
+    return [];
+  }
+}
 
 function withUpdatedColumns(
   prev: WorkspaceState,
@@ -88,6 +118,10 @@ export function App() {
   const [crossSearchOpen, setCrossSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
+  const [notificationHistory, setNotificationHistory] = useState<
+    NotificationHistoryEntry[]
+  >(() => loadInitialNotificationHistory());
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [reloadSignal, setReloadSignal] = useState(0);
@@ -406,8 +440,55 @@ export function App() {
       if (window.desktop) {
         void window.desktop.showNotification({ title, body, silent }).catch(() => {});
       }
+
+      const historyBatch: NotificationHistoryEntry[] = [];
+      const service = getAccountService(account);
+      if (notifIncreased) {
+        historyBatch.push({
+          id: `nh-${now}-${account.id}-notif-${Math.random().toString(36).slice(2, 7)}`,
+          accountId: account.id,
+          accountName: account.name,
+          accountColor: account.color,
+          service,
+          kind: 'notifications',
+          title: `[${account.name}] 新着通知`,
+          body: `未読通知が ${current.notifications} 件あります`,
+          timestamp: now,
+          read: false,
+        });
+      }
+      if (dmIncreased) {
+        historyBatch.push({
+          id: `nh-${now}-${account.id}-dm-${Math.random().toString(36).slice(2, 7)}`,
+          accountId: account.id,
+          accountName: account.name,
+          accountColor: account.color,
+          service,
+          kind: 'dm',
+          title: `[${account.name}] 新着DM`,
+          body: `未読DMが ${current.dm} 件あります`,
+          timestamp: now,
+          read: false,
+        });
+      }
+      if (historyBatch.length > 0) {
+        setNotificationHistory((prevList) =>
+          [...historyBatch, ...prevList].slice(0, MAX_NOTIFICATION_HISTORY)
+        );
+      }
     }
   }, [workspace, unreadByAccount, notificationPreferences]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        NOTIFICATION_HISTORY_STORAGE_KEY,
+        JSON.stringify(notificationHistory.slice(0, MAX_NOTIFICATION_HISTORY))
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [notificationHistory]);
 
   useEffect(() => {
     if (!window.desktop) {
@@ -573,6 +654,24 @@ export function App() {
           })
           .catch(() => {});
       }
+
+      const service = getAccountService(account);
+      const historyItems: NotificationHistoryEntry[] = matched.map((item, idx) => ({
+        id: `nh-${now}-${account.id}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        accountId: account.id,
+        accountName: account.name,
+        accountColor: account.color,
+        service,
+        kind: 'notifications',
+        category: item.category,
+        title: `[${account.name}] ${NOTIFICATION_CATEGORY_LABELS[item.category]}`,
+        body: item.summary,
+        timestamp: now,
+        read: false,
+      }));
+      setNotificationHistory((prevList) =>
+        [...historyItems, ...prevList].slice(0, MAX_NOTIFICATION_HISTORY)
+      );
     },
     []
   );
@@ -625,6 +724,18 @@ export function App() {
           }
         }
         return changed ? next : prev;
+      });
+
+      setNotificationHistory((prevList) => {
+        let changed = false;
+        const nextList = prevList.map((entry) => {
+          if (!entry.read && entry.accountId === accountId && entry.kind === kind) {
+            changed = true;
+            return { ...entry, read: true };
+          }
+          return entry;
+        });
+        return changed ? nextList : prevList;
       });
     },
     []
@@ -1345,6 +1456,71 @@ export function App() {
     });
   };
 
+  const notificationHistoryUnreadCount = notificationHistory.reduce(
+    (sum, item) => sum + (item.read ? 0 : 1),
+    0
+  );
+
+  const handleSelectNotificationHistoryEntry = (entry: NotificationHistoryEntry) => {
+    setNotificationHistory((prevList) =>
+      prevList.map((item) => (item.id === entry.id ? { ...item, read: true } : item))
+    );
+    setNotificationHistoryOpen(false);
+
+    const accountColumns = workspace.columns.filter(
+      (col) => col.accountId === entry.accountId
+    );
+    if (accountColumns.length === 0) {
+      showToast('このアカウントのカラムが現在のワークスペースにありません');
+      return;
+    }
+
+    const preferredView = entry.kind === 'dm' ? 'messages' : 'notifications';
+    const targetCol =
+      accountColumns.find((col) => col.viewKind === preferredView) ?? accountColumns[0];
+
+    if (hiddenAccountIds.includes(entry.accountId)) {
+      setWorkspace((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const active = (prev.presets ?? []).find((p) => p.id === prev.activePresetId);
+        const current = active?.hiddenAccountIds ?? [];
+        return withUpdatedHiddenAccounts(
+          prev,
+          current.filter((id) => id !== entry.accountId)
+        );
+      });
+    }
+
+    setActiveColumnId(targetCol.id);
+    setHighlightedColumnId(targetCol.id);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      highlightTimerRef.current = null;
+      setHighlightedColumnId(null);
+    }, 900);
+
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
+  };
+
+  const handleMarkAllNotificationHistoryRead = () => {
+    setNotificationHistory((prevList) =>
+      prevList.map((item) => (item.read ? item : { ...item, read: true }))
+    );
+    showToast('通知履歴をすべて既読にしました');
+  };
+
+  const handleClearNotificationHistory = () => {
+    setNotificationHistory([]);
+    showToast('通知履歴をクリアしました');
+  };
+
   const handleToggleMinimizeToTray = () => {
     const next = !Boolean(workspace.minimizeToTray);
     setWorkspace((prev) => (prev ? { ...prev, minimizeToTray: next } : prev));
@@ -1593,6 +1769,11 @@ export function App() {
         onOpenQuickPost={() => setQuickPostOpen(true)}
         onOpenAddColumn={() => setAddColumnOpen(true)}
         onOpenAccountManager={() => setAccountManagerOpen(true)}
+        notificationHistoryUnreadCount={notificationHistoryUnreadCount}
+        isNotificationHistoryOpen={notificationHistoryOpen}
+        onOpenNotificationHistory={() =>
+          setNotificationHistoryOpen((prev) => !prev)
+        }
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsOpen(true)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
@@ -1853,6 +2034,16 @@ export function App() {
       <ShortcutsDialog
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
+      />
+
+      <NotificationHistoryDrawer
+        open={notificationHistoryOpen}
+        entries={notificationHistory}
+        accounts={workspace.accounts}
+        onClose={() => setNotificationHistoryOpen(false)}
+        onSelectEntry={handleSelectNotificationHistoryEntry}
+        onMarkAllRead={handleMarkAllNotificationHistoryRead}
+        onClearHistory={handleClearNotificationHistory}
       />
 
       <div

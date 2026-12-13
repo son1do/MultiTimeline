@@ -113,6 +113,20 @@ export interface DesktopNotificationPayload {
   silent?: boolean;
 }
 
+export interface NotificationHistoryEntry {
+  id: string;
+  accountId: string;
+  accountName: string;
+  accountColor: AccentColorId;
+  service: ServiceKind;
+  kind: 'notifications' | 'dm';
+  category?: NotificationCategory;
+  title: string;
+  body: string;
+  timestamp: number;
+  read: boolean;
+}
+
 export type AppShortcutAction =
   | { type: 'reload-all' }
   | { type: 'scroll-all-top' }
