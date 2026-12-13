@@ -4,6 +4,7 @@ import {
   ArrowUpCircle,
   ArrowUpToLine,
   Bell,
+  CheckCheck,
   Columns3,
   Keyboard,
   Layers,
@@ -56,6 +57,7 @@ interface TopBarProps {
   notificationHistoryUnreadCount: number;
   isNotificationHistoryOpen: boolean;
   onOpenNotificationHistory: () => void;
+  onMarkAllRead: () => void;
   availableUpdate: AppUpdateInfo | null;
   onOpenUpdateRelease: () => void;
   onOpenSettings: () => void;
@@ -88,6 +90,7 @@ export function TopBar({
   notificationHistoryUnreadCount,
   isNotificationHistoryOpen,
   onOpenNotificationHistory,
+  onMarkAllRead,
   availableUpdate,
   onOpenUpdateRelease,
   onOpenSettings,
@@ -155,15 +158,18 @@ export function TopBar({
     };
   }, []);
 
+  let totalAccountUnread = 0;
   for (const account of accounts) {
     const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
     const total = unread.notifications + unread.dm;
+    totalAccountUnread += total;
     const prev = prevTotalsRef.current[account.id];
     if (prev !== undefined && total > prev) {
       pulseTickRef.current[account.id] = (pulseTickRef.current[account.id] ?? 0) + 1;
     }
     prevTotalsRef.current[account.id] = total;
   }
+  const hasAnyUnread = totalAccountUnread > 0 || notificationHistoryUnreadCount > 0;
 
   const updatePresetIndicator = useCallback(() => {
     const strip = presetStripRef.current;
@@ -483,6 +489,21 @@ export function TopBar({
             <span>v{availableUpdate.latestVersion}</span>
           </button>
         )}
+
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={!hasAnyUnread}
+          onClick={onMarkAllRead}
+          title={
+            hasAnyUnread
+              ? '全アカウントの未読通知・DM と履歴をすべて既読にする'
+              : '未読通知はありません'
+          }
+          aria-label="すべての通知を既読にする"
+        >
+          <CheckCheck size={14} strokeWidth={1.85} />
+        </button>
 
         <button
           type="button"

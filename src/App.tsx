@@ -1603,8 +1603,12 @@ export function App() {
   };
 
   const handleMarkAllNotificationHistoryRead = () => {
+    for (const account of workspace.accounts) {
+      handleMarkAccountRead(account.id, 'notifications');
+      handleMarkAccountRead(account.id, 'dm');
+    }
     markAllHistoryRead();
-    showToast('通知履歴をすべて既読にしました');
+    showToast('すべての通知・DMを既読にしました');
   };
 
   const handleClearNotificationHistory = () => {
@@ -1901,6 +1905,7 @@ export function App() {
         onOpenNotificationHistory={() =>
           setNotificationHistoryOpen((prev) => !prev)
         }
+        onMarkAllRead={handleMarkAllNotificationHistoryRead}
         availableUpdate={updateInfo}
         onOpenUpdateRelease={() => handleOpenUpdateRelease()}
         onOpenSettings={() => setSettingsOpen(true)}
