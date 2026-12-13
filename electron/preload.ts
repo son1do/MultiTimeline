@@ -4,6 +4,7 @@ import type {
   DesktopBridge,
   DesktopNotificationPayload,
   OpenUrlInAccountPayload,
+  ServiceKind,
   WorkspaceState,
 } from '../shared/types';
 
@@ -16,8 +17,11 @@ const desktopBridge: DesktopBridge = {
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   showNotification: (payload: DesktopNotificationPayload) =>
     ipcRenderer.invoke('notification:show', payload),
-  openQuickPost: (params: { partition: string; accountName: string }) =>
-    ipcRenderer.invoke('compose:open', params),
+  openQuickPost: (params: {
+    partition: string;
+    accountName: string;
+    service: ServiceKind;
+  }) => ipcRenderer.invoke('compose:open', params),
   setMinimizeToTray: (enabled: boolean) =>
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>

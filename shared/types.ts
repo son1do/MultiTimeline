@@ -1,5 +1,7 @@
 export type AccentColorId = 'cobalt' | 'amber' | 'sage' | 'coral' | 'slate' | 'plum';
 
+export type ServiceKind = 'x' | 'bluesky';
+
 export type ColumnViewKind =
   | 'home'
   | 'notifications'
@@ -17,6 +19,7 @@ export interface AccountProfile {
   id: string;
   name: string;
   handle: string;
+  service?: ServiceKind;
   color: AccentColorId;
   partition: string;
   defaultReadOnly: boolean;
@@ -89,7 +92,11 @@ export interface DesktopBridge {
   clearAccountSession: (partition: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
   showNotification: (payload: DesktopNotificationPayload) => Promise<void>;
-  openQuickPost: (params: { partition: string; accountName: string }) => Promise<void>;
+  openQuickPost: (params: {
+    partition: string;
+    accountName: string;
+    service: ServiceKind;
+  }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
   getAutoStart: () => Promise<boolean>;
@@ -113,15 +120,50 @@ export const ACCENT_COLORS: Record<
   plum: { label: 'Plum', hex: '#9D73C9', mutedHex: 'rgba(157, 115, 201, 0.14)' },
 };
 
-export const VIEW_PRESETS: Record<
-  ColumnViewKind,
-  { label: string; defaultUrl: string }
+export const SERVICE_META: Record<
+  ServiceKind,
+  { label: string; shortLabel: string; origin: string; composeUrl: string }
 > = {
-  home: { label: 'ホーム', defaultUrl: 'https://x.com/home' },
-  notifications: { label: '通知', defaultUrl: 'https://x.com/notifications' },
-  search: { label: '検索', defaultUrl: 'https://x.com/explore' },
-  lists: { label: 'リスト', defaultUrl: 'https://x.com/i/lists' },
-  bookmarks: { label: 'ブックマーク', defaultUrl: 'https://x.com/i/bookmarks' },
-  messages: { label: 'DM', defaultUrl: 'https://x.com/messages' },
-  custom: { label: 'カスタムURL', defaultUrl: 'https://x.com/home' },
+  x: {
+    label: 'X',
+    shortLabel: 'X',
+    origin: 'https://x.com',
+    composeUrl: 'https://x.com/compose/post',
+  },
+  bluesky: {
+    label: 'Bluesky',
+    shortLabel: 'BS',
+    origin: 'https://bsky.app',
+    composeUrl: 'https://bsky.app/intent/compose',
+  },
 };
+
+export function getAccountService(account?: Pick<AccountProfile, 'service'> | null): ServiceKind {
+  return account?.service === 'bluesky' ? 'bluesky' : 'x';
+}
+
+export const VIEW_PRESETS_BY_SERVICE: Record<
+  ServiceKind,
+  Record<ColumnViewKind, { label: string; defaultUrl: string }>
+> = {
+  x: {
+    home: { label: 'ホーム', defaultUrl: 'https://x.com/home' },
+    notifications: { label: '通知', defaultUrl: 'https://x.com/notifications' },
+    search: { label: '検索', defaultUrl: 'https://x.com/explore' },
+    lists: { label: 'リスト', defaultUrl: 'https://x.com/i/lists' },
+    bookmarks: { label: 'ブックマーク', defaultUrl: 'https://x.com/i/bookmarks' },
+    messages: { label: 'DM', defaultUrl: 'https://x.com/messages' },
+    custom: { label: 'カスタムURL', defaultUrl: 'https://x.com/home' },
+  },
+  bluesky: {
+    home: { label: 'ホーム', defaultUrl: 'https://bsky.app' },
+    notifications: { label: '通知', defaultUrl: 'https://bsky.app/notifications' },
+    search: { label: '検索', defaultUrl: 'https://bsky.app/search' },
+    lists: { label: 'リスト', defaultUrl: 'https://bsky.app/lists' },
+    bookmarks: { label: 'フィード', defaultUrl: 'https://bsky.app/feeds' },
+    messages: { label: 'チャット', defaultUrl: 'https://bsky.app/messages' },
+    custom: { label: 'カスタムURL', defaultUrl: 'https://bsky.app' },
+  },
+};
+
+export const VIEW_PRESETS = VIEW_PRESETS_BY_SERVICE.x;

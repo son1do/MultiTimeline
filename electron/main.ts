@@ -20,8 +20,10 @@ import type {
   AccountProfile,
   AppShortcutAction,
   DesktopNotificationPayload,
+  ServiceKind,
   WorkspaceState,
 } from '../shared/types';
+import { getAccountService, SERVICE_META } from '../shared/types';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
 const WINDOW_STATE_FILE_NAME = 'window-state.json';
@@ -49,18 +51,26 @@ let cachedAccounts: AccountProfile[] = [];
 let workspaceSaveQueue: Promise<void> = Promise.resolve();
 let workspaceSaveSeq = 0;
 
-function isXDomainUrl(rawUrl: string): boolean {
+function detectServiceFromUrl(rawUrl: string): ServiceKind | null {
   try {
     const parsed = new URL(rawUrl);
-    return (
-      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-      (parsed.hostname === 'x.com' ||
-        parsed.hostname === 'twitter.com' ||
-        parsed.hostname.endsWith('.x.com') ||
-        parsed.hostname.endsWith('.twitter.com'))
-    );
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    if (
+      parsed.hostname === 'x.com' ||
+      parsed.hostname === 'twitter.com' ||
+      parsed.hostname.endsWith('.x.com') ||
+      parsed.hostname.endsWith('.twitter.com')
+    ) {
+      return 'x';
+    }
+    if (parsed.hostname === 'bsky.app' || parsed.hostname.endsWith('.bsky.app')) {
+      return 'bluesky';
+    }
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -75,10 +85,25 @@ function upgradeToOriginalImageUrl(rawUrl: string): { url: string; ext: string }
       const extMatch = parsed.pathname.match(/\.([a-z0-9]+)$/i);
       if (extMatch) {
         ext = extMatch[1].toLowerCase();
+      } else {
+        const atExtMatch = parsed.pathname.match(/@([a-z0-9]+)$/i);
+        if (atExtMatch) {
+          ext = atExtMatch[1].toLowerCase();
+        }
       }
     }
     if (parsed.hostname === 'pbs.twimg.com' && parsed.pathname.startsWith('/media/')) {
       parsed.searchParams.set('name', 'orig');
+      return { url: parsed.toString(), ext };
+    }
+    if (
+      parsed.hostname === 'cdn.bsky.app' &&
+      parsed.pathname.includes('/img/feed_thumbnail/')
+    ) {
+      parsed.pathname = parsed.pathname.replace(
+        '/img/feed_thumbnail/',
+        '/img/feed_fullsize/'
+      );
       return { url: parsed.toString(), ext };
     }
     return { url: rawUrl, ext };
@@ -216,6 +241,9 @@ const ALLOWED_POPUP_HOSTS = new Set([
   'www.twitter.com',
   'api.x.com',
   'api.twitter.com',
+  'bsky.app',
+  'www.bsky.app',
+  'bsky.social',
   'accounts.google.com',
   'appleid.apple.com',
 ]);
@@ -320,7 +348,12 @@ function isAllowedPopupUrl(rawUrl: string): boolean {
     if (ALLOWED_POPUP_HOSTS.has(parsed.hostname)) {
       return true;
     }
-    return parsed.hostname.endsWith('.x.com') || parsed.hostname.endsWith('.twitter.com');
+    return (
+      parsed.hostname.endsWith('.x.com') ||
+      parsed.hostname.endsWith('.twitter.com') ||
+      parsed.hostname.endsWith('.bsky.app') ||
+      parsed.hostname.endsWith('.bsky.social')
+    );
   } catch {
     return false;
   }
@@ -519,30 +552,37 @@ app.on('web-contents-created', (_event, contents) => {
       );
     }
 
-    const openTargetUrl =
-      params.linkURL && isXDomainUrl(params.linkURL)
-        ? params.linkURL
-        : params.pageURL && isXDomainUrl(params.pageURL)
-          ? params.pageURL
-          : null;
+    const linkService = params.linkURL ? detectServiceFromUrl(params.linkURL) : null;
+    const pageService = params.pageURL ? detectServiceFromUrl(params.pageURL) : null;
+    const openTargetUrl = linkService
+      ? params.linkURL
+      : pageService
+        ? params.pageURL
+        : null;
+    const openTargetService = linkService ?? pageService;
 
-    if (openTargetUrl && cachedAccounts.length > 0) {
-      menuItems.push({
-        label: params.linkURL && isXDomainUrl(params.linkURL)
-          ? 'このリンクを別アカウントで開く'
-          : 'このページを別アカウントで開く',
-        submenu: cachedAccounts.map((account) => ({
-          label: account.handle ? `${account.name} (@${account.handle})` : account.name,
-          click: () => {
-            if (primaryWindow && !primaryWindow.isDestroyed()) {
-              primaryWindow.webContents.send('column:openUrlInAccount', {
-                accountId: account.id,
-                url: openTargetUrl,
-              });
-            }
-          },
-        })),
-      });
+    if (openTargetUrl && openTargetService) {
+      const matchingAccounts = cachedAccounts.filter(
+        (account) => getAccountService(account) === openTargetService
+      );
+      if (matchingAccounts.length > 0) {
+        menuItems.push({
+          label: linkService
+            ? 'このリンクを別アカウントで開く'
+            : 'このページを別アカウントで開く',
+          submenu: matchingAccounts.map((account) => ({
+            label: account.handle ? `${account.name} (@${account.handle})` : account.name,
+            click: () => {
+              if (primaryWindow && !primaryWindow.isDestroyed()) {
+                primaryWindow.webContents.send('column:openUrlInAccount', {
+                  accountId: account.id,
+                  url: openTargetUrl,
+                });
+              }
+            },
+          })),
+        });
+      }
     }
 
     if (menuItems.length > 0 && menuItems[menuItems.length - 1].type !== 'separator') {
@@ -672,11 +712,12 @@ ipcMain.handle(
   'compose:open',
   async (
     _event,
-    params: { partition: string; accountName: string }
+    params: { partition: string; accountName: string; service?: ServiceKind }
   ): Promise<void> => {
     if (!params?.partition || !params.partition.startsWith('persist:account-')) {
       throw new Error('Invalid partition identifier');
     }
+    const service: ServiceKind = params.service === 'bluesky' ? 'bluesky' : 'x';
     const windowIconPath = resolveBuildAssetPath(
       process.platform === 'win32' ? 'icon.ico' : 'icon.png'
     );
@@ -689,7 +730,7 @@ ipcMain.handle(
       minHeight: 380,
       backgroundColor: '#0D0E10',
       autoHideMenuBar: true,
-      title: `[${params.accountName || 'Account'}] 新規ポスト - MultiTimeline`,
+      title: `[${SERVICE_META[service].label} / ${params.accountName || 'Account'}] 新規ポスト - MultiTimeline`,
       icon: windowIcon.isEmpty() ? undefined : windowIcon,
       webPreferences: {
         partition: params.partition,
@@ -711,8 +752,17 @@ ipcMain.handle(
       try {
         const parsed = new URL(nextUrl);
         if (
+          service === 'x' &&
           (parsed.hostname === 'x.com' || parsed.hostname === 'twitter.com') &&
           parsed.pathname === '/home'
+        ) {
+          if (!composeWindow.isDestroyed()) {
+            composeWindow.close();
+          }
+        } else if (
+          service === 'bluesky' &&
+          parsed.hostname === 'bsky.app' &&
+          parsed.pathname === '/'
         ) {
           if (!composeWindow.isDestroyed()) {
             composeWindow.close();
@@ -726,7 +776,7 @@ ipcMain.handle(
     composeWindow.webContents.on('did-navigate-in-page', closeAfterPostIfHome);
     composeWindow.webContents.on('did-navigate', closeAfterPostIfHome);
 
-    await composeWindow.loadURL('https://x.com/compose/post');
+    await composeWindow.loadURL(SERVICE_META[service].composeUrl);
   }
 );
 
