@@ -321,12 +321,21 @@ export function getForcedSurfaceCss(
 
       /* Borders */
       [data-testid="primaryColumn"],
+      [data-testid="primaryColumn"] div,
+      [data-testid="primaryColumn"] section,
+      [data-testid="primaryColumn"] article,
+      [data-testid="primaryColumn"] nav,
+      [data-testid="primaryColumn"] header,
       [data-testid="cellInnerDiv"] > div > div,
       [style*="border-color: rgb(47, 51, 54)"],
       [style*="border-color: rgb(56, 68, 77)"],
       [style*="border-bottom-color: rgb(47, 51, 54)"],
       [style*="border-bottom-color: rgb(56, 68, 77)"] {
         border-color: ${border} !important;
+      }
+
+      [data-testid="primaryColumn"] [role="separator"] {
+        background-color: ${border} !important;
       }
     `;
   }
@@ -345,6 +354,10 @@ export function getForcedSurfaceCss(
     [data-testid="primaryColumn"] [data-testid="cellInnerDiv"] > div,
     [data-testid="primaryColumn"] [role="tablist"],
     [data-testid="primaryColumn"] [role="tablist"] > div,
+    [data-testid="primaryColumn"] [role="navigation"],
+    [data-testid="primaryColumn"] [role="navigation"] > div,
+    [data-testid="primaryColumn"] > div > div:first-child a,
+    [data-testid="primaryColumn"] > div > div:first-child button,
     [data-testid="primaryColumn"] .r-14lw9ot,
     [style*="background-color: rgb(255, 255, 255)"] {
       background-color: ${bg} !important;
@@ -382,11 +395,24 @@ export function getForcedSurfaceCss(
       color: ${textSecondary} !important;
     }
 
+    /* Borders & 1px hairline dividers */
     [data-testid="primaryColumn"],
+    [data-testid="primaryColumn"] div,
+    [data-testid="primaryColumn"] section,
+    [data-testid="primaryColumn"] article,
+    [data-testid="primaryColumn"] nav,
+    [data-testid="primaryColumn"] header,
     [data-testid="cellInnerDiv"] > div > div,
     [style*="border-color: rgb(239, 243, 244)"],
-    [style*="border-bottom-color: rgb(239, 243, 244)"] {
+    [style*="border-bottom-color: rgb(239, 243, 244)"],
+    [style*="border-color: rgb(207, 217, 222)"] {
       border-color: ${border} !important;
+    }
+
+    [data-testid="primaryColumn"] [role="separator"],
+    [data-testid="primaryColumn"] .r-gu4em3,
+    [data-testid="primaryColumn"] .r-1bnu78o {
+      background-color: ${border} !important;
     }
   `;
 }
