@@ -6,6 +6,7 @@ import {
   BellOff,
   Check,
   Eraser,
+  LogIn,
   LogOut,
   Mail,
   MailX,
@@ -52,6 +53,7 @@ interface AccountManagerDialogProps {
   onToggleNotifications: (accountId: string) => void;
   onToggleDmNotifications: (accountId: string) => void;
   onMoveAccount: (accountId: string, direction: -1 | 1) => void;
+  onOpenLoginWindow: (account: AccountProfile) => Promise<void>;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
 }
@@ -68,6 +70,7 @@ export function AccountManagerDialog({
   onToggleNotifications,
   onToggleDmNotifications,
   onMoveAccount,
+  onOpenLoginWindow,
   onResetSession,
   onDeleteAccount,
 }: AccountManagerDialogProps) {
@@ -511,6 +514,16 @@ export function AccountManagerDialog({
                         aria-label={`${account.name}の情報を編集`}
                       >
                         <Pencil size={13} strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={busyAccountId === account.id}
+                        onClick={() => void onOpenLoginWindow(account)}
+                        title="独立ウィンドウでログインページを開く（同セッション共有）"
+                        aria-label={`${account.name}を独立ウィンドウでログイン`}
+                      >
+                        <LogIn size={13} strokeWidth={1.75} />
                       </button>
                       <button
                         type="button"

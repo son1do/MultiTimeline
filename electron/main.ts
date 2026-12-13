@@ -727,6 +727,54 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle(
+  'account:openLoginWindow',
+  async (
+    _event,
+    params: {
+      partition: string;
+      accountName: string;
+      service: ServiceKind;
+      url: string;
+    }
+  ): Promise<void> => {
+    if (!params?.partition || !params.partition.startsWith('persist:account-')) {
+      throw new Error('Invalid partition identifier');
+    }
+    if (!isSafeExternalUrl(params.url)) {
+      throw new Error('Invalid URL');
+    }
+
+    const windowIconPath = resolveBuildAssetPath(
+      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+    );
+    const windowIcon = nativeImage.createFromPath(windowIconPath);
+    const serviceLabel = SERVICE_META[params.service]?.label ?? params.service;
+
+    const loginWindow = new BrowserWindow({
+      width: 1024,
+      height: 780,
+      minWidth: 520,
+      minHeight: 480,
+      backgroundColor: getWindowBackgroundColor(currentResolvedTheme),
+      autoHideMenuBar: true,
+      title: `[${serviceLabel} / ${params.accountName || 'Account'}] ログイン - MultiTimeline`,
+      icon: windowIcon.isEmpty() ? undefined : windowIcon,
+      webPreferences: {
+        partition: params.partition,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    await loginWindow.loadURL(params.url);
+
+    await new Promise<void>((resolve) => {
+      loginWindow.once('closed', () => resolve());
+    });
+  }
+);
+
 ipcMain.handle('shell:openExternal', async (_event, url: string): Promise<void> => {
   if (isSafeExternalUrl(url)) {
     await shell.openExternal(url);

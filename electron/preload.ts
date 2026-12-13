@@ -32,6 +32,12 @@ const desktopBridge: DesktopBridge = {
     initialText?: string;
     windowOffset?: number;
   }) => ipcRenderer.invoke('compose:open', params),
+  openAccountLoginWindow: (params: {
+    partition: string;
+    accountName: string;
+    service: ServiceKind;
+    url: string;
+  }) => ipcRenderer.invoke('account:openLoginWindow', params),
   setMinimizeToTray: (enabled: boolean) =>
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>

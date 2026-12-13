@@ -222,6 +222,12 @@ export interface DesktopBridge {
     initialText?: string;
     windowOffset?: number;
   }) => Promise<void>;
+  openAccountLoginWindow: (params: {
+    partition: string;
+    accountName: string;
+    service: ServiceKind;
+    url: string;
+  }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
   setWindowThemeOverlay: (

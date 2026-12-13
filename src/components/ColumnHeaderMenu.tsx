@@ -3,6 +3,7 @@ import {
   ExternalLink,
   Lock,
   LockOpen,
+  LogIn,
   Minimize2,
   RefreshCw,
   Search,
@@ -20,6 +21,7 @@ interface ColumnHeaderMenuProps {
   onOpenFind: () => void;
   onToggleReadOnly: () => void;
   onResetZoom: () => void;
+  onOpenLoginWindow: () => void;
   onOpenExternal: () => void;
   onRemove: () => void;
 }
@@ -35,6 +37,7 @@ export function ColumnHeaderMenu({
   onOpenFind,
   onToggleReadOnly,
   onResetZoom,
+  onOpenLoginWindow,
   onOpenExternal,
   onRemove,
 }: ColumnHeaderMenuProps) {
@@ -109,6 +112,18 @@ export function ColumnHeaderMenu({
       >
         <Minimize2 size={12} strokeWidth={1.8} />
         <span>ズームを 100% に戻す</span>
+      </button>
+      <button
+        type="button"
+        className="column-context-item"
+        role="menuitem"
+        onClick={() => {
+          onClose();
+          onOpenLoginWindow();
+        }}
+      >
+        <LogIn size={12} strokeWidth={1.8} />
+        <span>独立ウィンドウでログインを開く</span>
       </button>
       <button
         type="button"

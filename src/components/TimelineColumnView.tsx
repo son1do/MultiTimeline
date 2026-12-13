@@ -79,6 +79,7 @@ interface TimelineColumnViewProps {
   onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
   onDuplicateColumn: (columnId: string) => void;
+  onOpenLoginWindow: (account: AccountProfile, url?: string) => void;
   onMoveColumn: (columnId: string, direction: -1 | 1) => void;
   onRemoveColumn: (columnId: string) => void;
   onResizeStateChange: (isResizing: boolean) => void;
@@ -229,6 +230,7 @@ export function TimelineColumnView({
   onFocusColumn,
   onUpdateColumn,
   onDuplicateColumn,
+  onOpenLoginWindow,
   onMoveColumn,
   onRemoveColumn,
   onResizeStateChange,
@@ -1514,6 +1516,18 @@ export function TimelineColumnView({
             onUpdateColumn(column.id, { readOnly: !column.readOnly })
           }
           onResetZoom={() => applyZoomFactor(1)}
+          onOpenLoginWindow={() => {
+            let currentUrl = column.url;
+            try {
+              const liveUrl = webviewRef.current?.getURL();
+              if (liveUrl) {
+                currentUrl = liveUrl;
+              }
+            } catch {
+              // Fallback to column.url
+            }
+            onOpenLoginWindow(account, currentUrl);
+          }}
           onOpenExternal={handleOpenExternal}
           onRemove={() => onRemoveColumn(column.id)}
         />

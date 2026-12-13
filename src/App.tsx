@@ -1318,6 +1318,33 @@ export function App() {
     }));
   };
 
+  const handleOpenAccountLoginWindow = async (
+    account: AccountProfile,
+    overrideUrl?: string
+  ) => {
+    if (!window.desktop) {
+      return;
+    }
+    const service = getAccountService(account);
+    const targetUrl =
+      overrideUrl || normalizeInstanceOrigin(service, account.instanceUrl);
+    try {
+      await window.desktop.openAccountLoginWindow({
+        partition: account.partition,
+        accountName: account.name,
+        service,
+        url: targetUrl,
+      });
+      setReloadSignalByAccount((prev) => ({
+        ...prev,
+        [account.id]: (prev[account.id] ?? 0) + 1,
+      }));
+      showToast(`${account.name} のカラムを再読み込みしました`);
+    } catch {
+      showToast('ログインウィンドウを開けませんでした');
+    }
+  };
+
   const handleUpdateAccount = (
     accountId: string,
     patch: {
@@ -1984,6 +2011,7 @@ export function App() {
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
               onDuplicateColumn={handleDuplicateColumn}
+              onOpenLoginWindow={(acc, url) => void handleOpenAccountLoginWindow(acc, url)}
               onMoveColumn={handleMoveColumn}
               onRemoveColumn={handleRemoveColumn}
               onResizeStateChange={setIsAnyResizing}
@@ -2037,6 +2065,7 @@ export function App() {
         onToggleNotifications={handleToggleAccountNotifications}
         onToggleDmNotifications={handleToggleAccountDmNotifications}
         onMoveAccount={handleMoveAccount}
+        onOpenLoginWindow={(acc) => handleOpenAccountLoginWindow(acc)}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}
       />
