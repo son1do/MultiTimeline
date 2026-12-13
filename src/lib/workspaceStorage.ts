@@ -6,7 +6,12 @@ import type {
   WorkspacePreset,
   WorkspaceState,
 } from '../../shared/types';
-import { getAccountService, VIEW_PRESETS_BY_SERVICE } from '../../shared/types';
+import {
+  getAccountService,
+  getServiceViewPresets,
+  normalizeInstanceOrigin,
+  SERVICE_META,
+} from '../../shared/types';
 
 const LOCAL_STORAGE_KEY = 'multitimeline.workspace.v1';
 
@@ -20,18 +25,24 @@ export function createAccount(params: {
   name: string;
   handle?: string;
   service?: ServiceKind;
+  instanceUrl?: string;
   color: AccentColorId;
   defaultReadOnly?: boolean;
   notificationsEnabled?: boolean;
   dmNotificationsEnabled?: boolean;
 }): AccountProfile {
   const id = createId('acct');
+  const service = params.service ?? 'x';
   const notificationsEnabled = params.notificationsEnabled ?? true;
+  const instanceUrl = SERVICE_META[service].supportsCustomInstance
+    ? normalizeInstanceOrigin(service, params.instanceUrl)
+    : undefined;
   return {
     id,
     name: params.name.trim() || 'Account',
     handle: params.handle?.trim().replace(/^@/, '') ?? '',
-    service: params.service ?? 'x',
+    service,
+    ...(instanceUrl ? { instanceUrl } : {}),
     color: params.color,
     partition: `persist:account-${id}`,
     defaultReadOnly: Boolean(params.defaultReadOnly),
@@ -51,7 +62,9 @@ export function createColumn(params: {
   compactMode?: boolean;
 }): TimelineColumn {
   const service = getAccountService(params.account);
-  const preset = VIEW_PRESETS_BY_SERVICE[service][params.viewKind];
+  const preset = getServiceViewPresets(service, params.account.instanceUrl)[
+    params.viewKind
+  ];
   return {
     id: createId('col'),
     accountId: params.account.id,

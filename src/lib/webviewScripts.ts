@@ -60,8 +60,64 @@ export const BLUESKY_COMPACT_MODE_CSS = `
   }
 `;
 
+export const THREADS_COMPACT_MODE_CSS = `
+  /* Collapse Threads left vertical navigation rail in narrow columns */
+  nav[role="navigation"] {
+    display: none !important;
+  }
+
+  main[role="main"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+`;
+
+export const MASTODON_COMPACT_MODE_CSS = `
+  /* Hide Mastodon left compose drawer and right navigation sidebar */
+  .columns-area__panels__pane--compositional,
+  .columns-area__panels__pane--nav,
+  .drawer,
+  .navigation-panel {
+    display: none !important;
+  }
+
+  .columns-area__panels__main,
+  .column {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+`;
+
+export const MISSKEY_COMPACT_MODE_CSS = `
+  /* Hide Misskey secondary sidebars/widgets in narrow columns */
+  aside,
+  [class*="widgets"],
+  [class*="nav"] {
+    max-width: 100%;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+`;
+
 export function getCompactModeCss(service: ServiceKind): string {
-  return service === 'bluesky' ? BLUESKY_COMPACT_MODE_CSS : COMPACT_MODE_CSS;
+  switch (service) {
+    case 'bluesky':
+      return BLUESKY_COMPACT_MODE_CSS;
+    case 'threads':
+      return THREADS_COMPACT_MODE_CSS;
+    case 'mastodon':
+      return MASTODON_COMPACT_MODE_CSS;
+    case 'misskey':
+      return MISSKEY_COMPACT_MODE_CSS;
+    default:
+      return COMPACT_MODE_CSS;
+  }
 }
 
 export const READ_ONLY_LOCK_CSS = `
@@ -120,8 +176,67 @@ export const BLUESKY_READ_ONLY_LOCK_CSS = `
   }
 `;
 
+export const THREADS_READ_ONLY_LOCK_CSS = `
+  div[role="button"][aria-label*="Create"],
+  div[role="button"][aria-label*="作成"],
+  div[role="button"][aria-label*="Like"],
+  div[role="button"][aria-label*="いいね"],
+  div[role="button"][aria-label*="Reply"],
+  div[role="button"][aria-label*="返信"],
+  div[role="button"][aria-label*="Repost"],
+  div[role="button"][aria-label*="再投稿"] {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
+export const MASTODON_READ_ONLY_LOCK_CSS = `
+  .compose-form,
+  .floating-action-button {
+    display: none !important;
+  }
+
+  .status__action-bar button,
+  .detailed-status__action-bar button,
+  .account__header__tabs__buttons button {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
+export const MISSKEY_READ_ONLY_LOCK_CSS = `
+  button[aria-label*="ノート"],
+  button[aria-label*="Note"],
+  button[aria-label*="リアクション"],
+  button[aria-label*="Reaction"],
+  button[aria-label*="リノート"],
+  button[aria-label*="Renote"],
+  button[aria-label*="返信"],
+  button[aria-label*="Reply"] {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
 export function getReadOnlyLockCss(service: ServiceKind): string {
-  return service === 'bluesky' ? BLUESKY_READ_ONLY_LOCK_CSS : READ_ONLY_LOCK_CSS;
+  switch (service) {
+    case 'bluesky':
+      return BLUESKY_READ_ONLY_LOCK_CSS;
+    case 'threads':
+      return THREADS_READ_ONLY_LOCK_CSS;
+    case 'mastodon':
+      return MASTODON_READ_ONLY_LOCK_CSS;
+    case 'misskey':
+      return MISSKEY_READ_ONLY_LOCK_CSS;
+    default:
+      return READ_ONLY_LOCK_CSS;
+  }
 }
 
 export const SCROLL_TO_TOP_SCRIPT = `
@@ -232,10 +347,36 @@ export const BLUESKY_READ_UNREAD_COUNTS_SCRIPT = `
 })();
 `;
 
+export const GENERIC_READ_UNREAD_COUNTS_SCRIPT = `
+(() => {
+  const pathname = window.location.pathname || '';
+  const isOnNotifications =
+    pathname.startsWith('/notifications') ||
+    pathname.startsWith('/activity') ||
+    pathname.startsWith('/my/notifications');
+  const isOnMessages =
+    pathname.startsWith('/messages') ||
+    pathname.startsWith('/conversations');
+
+  let notifications = 0;
+  if (!isOnNotifications) {
+    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+    if (titleMatch) {
+      notifications = Number.parseInt(titleMatch[1], 10) || 0;
+    }
+  }
+  return { notifications, dm: isOnMessages ? 0 : 0 };
+})();
+`;
+
 export function getReadUnreadCountsScript(service: ServiceKind): string {
-  return service === 'bluesky'
-    ? BLUESKY_READ_UNREAD_COUNTS_SCRIPT
-    : READ_UNREAD_COUNTS_SCRIPT;
+  if (service === 'x') {
+    return READ_UNREAD_COUNTS_SCRIPT;
+  }
+  if (service === 'bluesky') {
+    return BLUESKY_READ_UNREAD_COUNTS_SCRIPT;
+  }
+  return GENERIC_READ_UNREAD_COUNTS_SCRIPT;
 }
 
 export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
@@ -327,11 +468,21 @@ export function buildCleanFilterScript(
     .filter((k) => k.length > 0);
   const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}`;
   const cellSelector =
-    service === 'bluesky'
-      ? '[data-testid^="feedItem-"], [data-testid^="postThreadItem-"]'
-      : '[data-testid="cellInnerDiv"]';
+    service === 'x'
+      ? '[data-testid="cellInnerDiv"]'
+      : service === 'bluesky'
+        ? '[data-testid^="feedItem-"], [data-testid^="postThreadItem-"]'
+        : service === 'mastodon'
+          ? 'article, .status__wrapper'
+          : 'article';
   const textSelector =
-    service === 'bluesky' ? '[data-testid="postText"]' : '[data-testid="tweetText"]';
+    service === 'x'
+      ? '[data-testid="tweetText"]'
+      : service === 'bluesky'
+        ? '[data-testid="postText"]'
+        : service === 'mastodon'
+          ? '.status__content'
+          : 'article';
 
   return `
 (() => {
