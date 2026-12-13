@@ -1,0 +1,227 @@
+﻿import type { ServiceKind } from '../../../shared/types';
+
+export const SCROLL_TO_TOP_SCRIPT = `
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+`;
+
+export const READ_UNREAD_COUNTS_SCRIPT = `
+(() => {
+  const parseCountFromLink = (selector) => {
+    const link = document.querySelector(selector);
+    if (!link) return 0;
+
+    const ariaNodes = [link, ...link.querySelectorAll('[aria-label]')];
+    for (const node of ariaNodes) {
+      const label = node.getAttribute('aria-label') || '';
+      const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件の未読|unread)/i);
+      if (match) {
+        return Number.parseInt(match[1], 10) || 0;
+      }
+    }
+
+    const badgeCandidates = link.querySelectorAll('div[aria-live="polite"], span');
+    for (const el of badgeCandidates) {
+      const text = (el.textContent || '').trim();
+      if (/^\\d+\\+?$/.test(text)) {
+        return Number.parseInt(text.replace('+', ''), 10) || 0;
+      }
+    }
+    return 0;
+  };
+
+  const pathname = window.location.pathname || '';
+  const isOnNotifications = pathname.startsWith('/notifications');
+  const isOnMessages = pathname.startsWith('/messages');
+
+  let notifications = isOnNotifications
+    ? 0
+    : parseCountFromLink('a[data-testid="AppTabBar_Notifications_Link"]');
+  const dm = isOnMessages
+    ? 0
+    : parseCountFromLink('a[data-testid="AppTabBar_DirectMessage_Link"]');
+
+  if (!isOnNotifications && notifications === 0) {
+    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+    if (titleMatch) {
+      const titleCount = Number.parseInt(titleMatch[1], 10) || 0;
+      notifications = Math.max(0, titleCount - dm);
+    }
+  }
+
+  return { notifications, dm };
+})();
+`;
+
+export const BLUESKY_READ_UNREAD_COUNTS_SCRIPT = `
+(() => {
+  const pathname = window.location.pathname || '';
+  const isOnNotifications = pathname.startsWith('/notifications');
+  const isOnMessages = pathname.startsWith('/messages');
+
+  const parseFromSelectors = (selectors) => {
+    for (const selector of selectors) {
+      const el = document.querySelector(selector);
+      if (!el) continue;
+
+      const ariaNodes = [el, ...el.querySelectorAll('[aria-label]')];
+      for (const node of ariaNodes) {
+        const label = node.getAttribute('aria-label') || '';
+        const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件|unread|new)/i);
+        if (match) {
+          return Number.parseInt(match[1], 10) || 0;
+        }
+      }
+
+      const textNodes = el.querySelectorAll('div, span');
+      for (const node of textNodes) {
+        const text = (node.textContent || '').trim();
+        if (/^\\d+\\+?$/.test(text)) {
+          return Number.parseInt(text.replace('+', ''), 10) || 0;
+        }
+      }
+    }
+    return 0;
+  };
+
+  let notifications = isOnNotifications
+    ? 0
+    : parseFromSelectors([
+        'a[href="/notifications"]',
+        '[data-testid="bottomBarNotificationsBtn"]',
+      ]);
+  const dm = isOnMessages
+    ? 0
+    : parseFromSelectors([
+        'a[href="/messages"]',
+        '[data-testid="bottomBarMessagesBtn"]',
+      ]);
+
+  if (!isOnNotifications && notifications === 0) {
+    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+    if (titleMatch) {
+      const titleCount = Number.parseInt(titleMatch[1], 10) || 0;
+      notifications = Math.max(0, titleCount - dm);
+    }
+  }
+
+  return { notifications, dm };
+})();
+`;
+
+export const GENERIC_READ_UNREAD_COUNTS_SCRIPT = `
+(() => {
+  const pathname = window.location.pathname || '';
+  const isOnNotifications =
+    pathname.startsWith('/notifications') ||
+    pathname.startsWith('/activity') ||
+    pathname.startsWith('/my/notifications');
+  const isOnMessages =
+    pathname.startsWith('/messages') ||
+    pathname.startsWith('/conversations');
+
+  let notifications = 0;
+  if (!isOnNotifications) {
+    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+    if (titleMatch) {
+      notifications = Number.parseInt(titleMatch[1], 10) || 0;
+    }
+  }
+  return { notifications, dm: isOnMessages ? 0 : 0 };
+})();
+`;
+
+export function getReadUnreadCountsScript(service: ServiceKind): string {
+  if (service === 'x') {
+    return READ_UNREAD_COUNTS_SCRIPT;
+  }
+  if (service === 'bluesky') {
+    return BLUESKY_READ_UNREAD_COUNTS_SCRIPT;
+  }
+  return GENERIC_READ_UNREAD_COUNTS_SCRIPT;
+}
+
+export const READ_NOTIFICATION_ITEMS_SCRIPT = `
+(() => {
+  const pathname = window.location.pathname || '';
+  const isNotificationPage =
+    pathname.startsWith('/notifications') ||
+    pathname.startsWith('/activity') ||
+    pathname.startsWith('/my/notifications');
+  if (!isNotificationPage) {
+    return null;
+  }
+
+  const classify = (text, isTweetArticle) => {
+    const lower = text.toLowerCase();
+    if (
+      text.includes('いいね') ||
+      lower.includes('liked your') ||
+      lower.includes('liked a post') ||
+      lower.includes('favorited')
+    ) {
+      return 'like';
+    }
+    if (
+      text.includes('リポスト') ||
+      text.includes('リツイート') ||
+      text.includes('ブースト') ||
+      text.includes('リノート') ||
+      lower.includes('reposted') ||
+      lower.includes('retweeted') ||
+      lower.includes('boosted') ||
+      lower.includes('renoted')
+    ) {
+      return 'repost';
+    }
+    if (
+      text.includes('フォローされました') ||
+      text.includes('フォローしました') ||
+      lower.includes('followed you')
+    ) {
+      return 'follow';
+    }
+    if (
+      isTweetArticle ||
+      text.includes('返信') ||
+      text.includes('引用') ||
+      text.includes('メンション') ||
+      lower.includes('replied') ||
+      lower.includes('quoted') ||
+      lower.includes('mentioned')
+    ) {
+      return 'reply';
+    }
+    return 'other';
+  };
+
+  const nodes = document.querySelectorAll(
+    'article[data-testid="notification"], article[data-testid="tweet"], [data-testid^="feedItem-"], article.notification'
+  );
+  const items = [];
+  const seen = new Set();
+
+  for (const node of nodes) {
+    if (items.length >= 8) {
+      break;
+    }
+    const rawText = (node.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (!rawText) {
+      continue;
+    }
+    const id = rawText.slice(0, 84);
+    if (seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    const isTweetArticle = node.getAttribute('data-testid') === 'tweet';
+    items.push({
+      id,
+      category: classify(rawText, isTweetArticle),
+      summary: rawText.slice(0, 90),
+    });
+  }
+
+  return items;
+})();
+`;
+
