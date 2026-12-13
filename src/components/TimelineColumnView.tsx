@@ -112,6 +112,7 @@ export function TimelineColumnView({
   const isDomReadyRef = useRef(false);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isSurfaceReady, setIsSurfaceReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(column.url);
   const [isResizing, setIsResizing] = useState(false);
@@ -190,9 +191,27 @@ export function TimelineColumnView({
       }
     };
 
+    let revealTimer: number | null = null;
+    const scheduleReveal = (delayMs = 90) => {
+      if (revealTimer !== null) {
+        window.clearTimeout(revealTimer);
+      }
+      revealTimer = window.setTimeout(() => {
+        revealTimer = null;
+        setIsSurfaceReady(true);
+      }, delayMs);
+    };
+
+    const fallbackRevealTimer = window.setTimeout(() => {
+      setIsSurfaceReady(true);
+    }, 5000);
+
     const handleStartLoading = () => setIsLoading(true);
     const handleStopLoading = () => {
       setIsLoading(false);
+      if (isDomReadyRef.current) {
+        scheduleReveal(60);
+      }
       void pollUnreadCounts();
     };
 
@@ -200,7 +219,9 @@ export function TimelineColumnView({
       isDomReadyRef.current = true;
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
-      void syncInjectedStyles(webview, column.compactMode, column.readOnly);
+      void syncInjectedStyles(webview, column.compactMode, column.readOnly).finally(() => {
+        scheduleReveal(80);
+      });
       void pollUnreadCounts();
     };
 
@@ -233,6 +254,10 @@ export function TimelineColumnView({
 
     return () => {
       window.clearInterval(pollTimer);
+      window.clearTimeout(fallbackRevealTimer);
+      if (revealTimer !== null) {
+        window.clearTimeout(revealTimer);
+      }
       webview.removeEventListener('did-start-loading', handleStartLoading);
       webview.removeEventListener('did-stop-loading', handleStopLoading);
       webview.removeEventListener('dom-ready', handleDomReady);
@@ -254,6 +279,7 @@ export function TimelineColumnView({
     if (reloadSignal === 0) {
       return;
     }
+    setIsSurfaceReady(false);
     webviewRef.current?.reload();
   }, [reloadSignal]);
 
@@ -293,6 +319,7 @@ export function TimelineColumnView({
     });
     setUrlDraft(normalized);
     if (webviewRef.current && isElectronRuntime) {
+      setIsSurfaceReady(false);
       void webviewRef.current.loadURL(normalized).catch(() => {});
     }
   };
@@ -314,6 +341,7 @@ export function TimelineColumnView({
   };
 
   const handleReload = () => {
+    setIsSurfaceReady(false);
     webviewRef.current?.reload();
   };
 
@@ -673,14 +701,33 @@ export function TimelineColumnView({
 
       <div className="webview-frame">
         {isElectronRuntime ? (
-          <webview
-            ref={webviewRef}
-            className="webview-element"
-            src={initialUrlRef.current}
-            partition={account.partition}
-            allowpopups={true}
-            webpreferences="contextIsolation=yes"
-          />
+          <>
+            <webview
+              ref={webviewRef}
+              className="webview-element"
+              data-ready={isSurfaceReady}
+              src={initialUrlRef.current}
+              partition={account.partition}
+              allowpopups={true}
+              webpreferences="contextIsolation=yes"
+            />
+            <div
+              className="webview-skeleton"
+              data-hidden={isSurfaceReady}
+              aria-hidden={isSurfaceReady}
+            >
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="skeleton-post">
+                  <div className="skeleton-avatar" />
+                  <div className="skeleton-lines">
+                    <div className="skeleton-line skeleton-line-short" />
+                    <div className="skeleton-line skeleton-line-long" />
+                    <div className="skeleton-line skeleton-line-mid" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         ) : (
           <div className="webview-fallback">
             <strong>Electron WebView プレビュー枠</strong>
