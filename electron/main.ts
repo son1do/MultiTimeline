@@ -511,19 +511,26 @@ async function syncNativeThemeAndXCookies(
     xAccounts.map(async (acc) => {
       try {
         const targetSession = session.fromPartition(acc.partition);
+        const targets: Array<{ url: string; domain: string }> = [
+          { url: 'https://x.com', domain: '.x.com' },
+          { url: 'https://twitter.com', domain: '.twitter.com' },
+        ];
         await Promise.all(
-          ['https://x.com', 'https://twitter.com'].map((url) =>
-            targetSession.cookies
+          targets.map(async ({ url, domain }) => {
+            await targetSession.cookies.remove(url, 'night_mode').catch(() => {});
+            await targetSession.cookies
               .set({
                 url,
+                domain,
                 name: 'night_mode',
                 value: nightModeValue,
                 path: '/',
                 secure: true,
+                sameSite: 'no_restriction',
                 expirationDate,
               })
-              .catch(() => {})
-          )
+              .catch(() => {});
+          })
         );
       } catch {
         // Ignore cookie sync errors for individual partitions

@@ -49,6 +49,7 @@ import {
   buildReadOnlyKeyGuardScript,
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   getCompactModeCss,
+  getForcedSurfaceCss,
   getReadOnlyLockCss,
   getReadUnreadCountsScript,
   getUnifiedSurfaceCss,
@@ -345,28 +346,36 @@ export function TimelineColumnView({
 
       try {
         const wantSurface = unifyBackgroundThemeRef.current;
-        let polarityMatches = false;
+        let surfaceMode: 'match' | 'force' | null = null;
         if (wantSurface) {
           const detected = await webview.executeJavaScript(
             buildDetectPagePolarityScript(service)
           );
           const appIsDark =
             resolvedThemeRef.current === 'dark' || resolvedThemeRef.current === 'slate';
-          polarityMatches =
+          const polarityMatches =
             detected === 'dark' ? appIsDark : detected === 'light' ? !appIsDark : false;
+          if (polarityMatches) {
+            surfaceMode = 'match';
+          } else if (service === 'x' && (detected === 'dark' || detected === 'light')) {
+            surfaceMode = 'force';
+          }
         }
-        const shouldApplySurface = wantSurface && polarityMatches;
-        const nextSig = shouldApplySurface
-          ? `${service}:${resolvedThemeRef.current}`
+        const nextSig = surfaceMode
+          ? `${service}:${resolvedThemeRef.current}:${surfaceMode}`
           : null;
         if (appliedSurfaceSigRef.current !== nextSig) {
           if (surfaceCssKeyRef.current) {
             await webview.removeInsertedCSS(surfaceCssKeyRef.current);
             surfaceCssKeyRef.current = null;
           }
-          if (shouldApplySurface) {
+          if (surfaceMode === 'match') {
             surfaceCssKeyRef.current = await webview.insertCSS(
               getUnifiedSurfaceCss(service, resolvedThemeRef.current)
+            );
+          } else if (surfaceMode === 'force') {
+            surfaceCssKeyRef.current = await webview.insertCSS(
+              getForcedSurfaceCss(service, resolvedThemeRef.current)
             );
           }
           appliedSurfaceSigRef.current = nextSig;
