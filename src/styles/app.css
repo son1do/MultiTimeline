@@ -330,6 +330,20 @@ select:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent);
 }
 
+.column-service-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: color 0.12s ease;
+}
+
+.timeline-column:hover .column-service-glyph,
+.timeline-column[data-active='true'] .column-service-glyph {
+  color: var(--text-secondary);
+}
+
 .account-unread-badge {
   display: inline-flex;
   align-items: center;

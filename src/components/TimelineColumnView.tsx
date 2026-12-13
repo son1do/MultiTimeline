@@ -47,6 +47,7 @@ import {
   READ_NOTIFICATION_ITEMS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
 } from '../lib/webviewScripts';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface TimelineColumnViewProps {
   column: TimelineColumn;
@@ -847,6 +848,13 @@ export function TimelineColumnView({
             }`}
             aria-label={account.name}
           />
+          <span
+            className="column-service-glyph"
+            title={SERVICE_META[service].label}
+            aria-label={SERVICE_META[service].label}
+          >
+            <ServiceGlyph service={service} size={12} />
+          </span>
 
           <select
             className="column-view-select"
