@@ -42,6 +42,7 @@ interface AccountManagerDialogProps {
     patch: {
       name: string;
       handle: string;
+      instanceUrl?: string;
       color: AccentColorId;
       defaultReadOnly: boolean;
     }
@@ -83,6 +84,7 @@ export function AccountManagerDialog({
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editingHandle, setEditingHandle] = useState('');
+  const [editingInstanceUrl, setEditingInstanceUrl] = useState('');
   const [editingColor, setEditingColor] = useState<AccentColorId>('cobalt');
   const [editingDefaultReadOnly, setEditingDefaultReadOnly] = useState(false);
 
@@ -106,6 +108,7 @@ export function AccountManagerDialog({
       setConfirmingDeleteId(null);
       setEditingName('');
       setEditingHandle('');
+      setEditingInstanceUrl('');
       setEditingColor('cobalt');
       setEditingDefaultReadOnly(false);
       if (!dialog.open) {
@@ -155,10 +158,16 @@ export function AccountManagerDialog({
   };
 
   const handleStartEdit = (account: AccountProfile) => {
+    const acctService = getAccountService(account);
     setConfirmingDeleteId(null);
     setEditingAccountId(account.id);
     setEditingName(account.name);
     setEditingHandle(account.handle);
+    setEditingInstanceUrl(
+      SERVICE_META[acctService].supportsCustomInstance
+        ? account.instanceUrl ?? SERVICE_META[acctService].origin
+        : ''
+    );
     setEditingColor(account.color);
     setEditingDefaultReadOnly(account.defaultReadOnly);
   };
@@ -167,22 +176,28 @@ export function AccountManagerDialog({
     setEditingAccountId(null);
     setEditingName('');
     setEditingHandle('');
+    setEditingInstanceUrl('');
   };
 
-  const handleConfirmEdit = (accountId: string) => {
+  const handleConfirmEdit = (account: AccountProfile) => {
     const trimmed = editingName.trim();
     if (!trimmed) {
       return;
     }
-    onUpdateAccount(accountId, {
+    const acctService = getAccountService(account);
+    onUpdateAccount(account.id, {
       name: trimmed,
       handle: editingHandle.trim().replace(/^@/, ''),
+      instanceUrl: SERVICE_META[acctService].supportsCustomInstance
+        ? editingInstanceUrl.trim() || SERVICE_META[acctService].origin
+        : undefined,
       color: editingColor,
       defaultReadOnly: editingDefaultReadOnly,
     });
     setEditingAccountId(null);
     setEditingName('');
     setEditingHandle('');
+    setEditingInstanceUrl('');
   };
 
   return (
@@ -222,13 +237,14 @@ export function AccountManagerDialog({
                 const count = columnCountByAccount[account.id] ?? 0;
                 const isEditing = editingAccountId === account.id;
                 if (isEditing) {
+                  const editingSvc = getAccountService(account);
                   return (
                     <form
                       key={account.id}
                       className="account-edit-panel"
                       onSubmit={(e) => {
                         e.preventDefault();
-                        handleConfirmEdit(account.id);
+                        handleConfirmEdit(account);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') {
@@ -267,6 +283,25 @@ export function AccountManagerDialog({
                           />
                         </div>
                       </div>
+
+                      {SERVICE_META[editingSvc].supportsCustomInstance && (
+                        <div className="field-group">
+                          <label
+                            className="field-label"
+                            htmlFor={`edit-instance-${account.id}`}
+                          >
+                            サーバー URL（インスタンス）
+                          </label>
+                          <input
+                            id={`edit-instance-${account.id}`}
+                            type="text"
+                            className="text-input account-rename-input"
+                            value={editingInstanceUrl}
+                            onChange={(e) => setEditingInstanceUrl(e.target.value)}
+                            placeholder={SERVICE_META[editingSvc].origin}
+                          />
+                        </div>
+                      )}
 
                       <div className="account-edit-footer">
                         <div className="color-swatch-row">

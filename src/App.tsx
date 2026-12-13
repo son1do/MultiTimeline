@@ -13,6 +13,8 @@ import {
   getAccountService,
   getServiceComposeUrl,
   getServiceSearchUrl,
+  normalizeInstanceOrigin,
+  SERVICE_META,
 } from '../shared/types';
 import {
   createAccount,
@@ -1021,6 +1023,7 @@ export function App() {
     patch: {
       name: string;
       handle: string;
+      instanceUrl?: string;
       color: AccentColorId;
       defaultReadOnly: boolean;
     }
@@ -1035,17 +1038,23 @@ export function App() {
       }
       return {
         ...prev,
-        accounts: prev.accounts.map((account) =>
-          account.id === accountId
-            ? {
-                ...account,
-                name: trimmed,
-                handle: patch.handle.trim().replace(/^@/, ''),
-                color: patch.color,
-                defaultReadOnly: patch.defaultReadOnly,
-              }
-            : account
-        ),
+        accounts: prev.accounts.map((account) => {
+          if (account.id !== accountId) {
+            return account;
+          }
+          const svc = getAccountService(account);
+          const nextInstanceUrl = SERVICE_META[svc].supportsCustomInstance
+            ? normalizeInstanceOrigin(svc, patch.instanceUrl)
+            : undefined;
+          return {
+            ...account,
+            name: trimmed,
+            handle: patch.handle.trim().replace(/^@/, ''),
+            ...(nextInstanceUrl ? { instanceUrl: nextInstanceUrl } : {}),
+            color: patch.color,
+            defaultReadOnly: patch.defaultReadOnly,
+          };
+        }),
       };
     });
   };
