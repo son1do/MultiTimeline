@@ -1,31 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
   ArrowUpToLine,
   Bell,
-  ChevronDown,
   ChevronLeft,
-  ChevronUp,
-  Copy,
-  ExternalLink,
   GripVertical,
   Lock,
   LockOpen,
   Mail,
   Minimize2,
   Maximize2,
-  Minus,
-  Plus,
   RefreshCw,
-  Search,
   SlidersHorizontal,
-  Trash2,
   Volume2,
   VolumeX,
   WifiOff,
-  X,
 } from 'lucide-react';
 import type {
   AccountProfile,
@@ -43,8 +32,6 @@ import {
   COLUMN_ZOOM_STEP,
   getAccountService,
   getServiceViewPresets,
-  MAX_COLUMN_ZOOM,
-  MIN_COLUMN_ZOOM,
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../../shared/types';
@@ -64,6 +51,9 @@ import {
 } from '../lib/webviewScripts';
 import { ServiceGlyph } from './ServiceGlyph';
 import { AccountHoverPopover } from './AccountHoverPopover';
+import { ColumnFindBar } from './ColumnFindBar';
+import { ColumnHeaderMenu } from './ColumnHeaderMenu';
+import { ColumnSettingsPanel } from './ColumnSettingsPanel';
 
 interface TimelineColumnViewProps {
   column: TimelineColumn;
@@ -1351,252 +1341,47 @@ export function TimelineColumnView({
       <div className="column-loading-bar" data-loading={isLoading} />
 
       {findBarOpen && (
-        <div className="column-find-bar" role="search" aria-label="カラム内テキスト検索">
-          <Search size={12} strokeWidth={1.85} className="column-find-icon" />
-          <input
-            ref={findInputRef}
-            type="text"
-            className="column-find-input"
-            value={findQuery}
-            placeholder="カラム内を検索…"
-            onChange={(e) => {
-              const next = e.target.value;
-              setFindQuery(next);
-              runFindInPage(next, { forward: true, findNext: false });
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                closeFindBar();
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                runFindInPage(findQuery, {
-                  forward: !e.shiftKey,
-                  findNext: true,
-                });
-              }
-            }}
-          />
-          {findQuery.trim().length > 0 && (
-            <span className="column-find-count">
-              {findResult.total > 0
-                ? `${findResult.active} / ${findResult.total}`
-                : '0 件'}
-            </span>
-          )}
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={!findQuery.trim()}
-            onClick={() =>
-              runFindInPage(findQuery, { forward: false, findNext: true })
-            }
-            title="前へ (Shift+Enter)"
-            aria-label="前の一致へ"
-          >
-            <ChevronUp size={13} strokeWidth={1.85} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={!findQuery.trim()}
-            onClick={() =>
-              runFindInPage(findQuery, { forward: true, findNext: true })
-            }
-            title="次へ (Enter)"
-            aria-label="次の一致へ"
-          >
-            <ChevronDown size={13} strokeWidth={1.85} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={closeFindBar}
-            title="検索を閉じる (Esc)"
-            aria-label="検索を閉じる"
-          >
-            <X size={13} strokeWidth={1.85} />
-          </button>
-        </div>
+        <ColumnFindBar
+          inputRef={findInputRef}
+          query={findQuery}
+          activeMatch={findResult.active}
+          totalMatches={findResult.total}
+          onChangeQuery={(next) => {
+            setFindQuery(next);
+            runFindInPage(next, { forward: true, findNext: false });
+          }}
+          onFindStep={(forward) =>
+            runFindInPage(findQuery, { forward, findNext: true })
+          }
+          onClose={closeFindBar}
+        />
       )}
 
-      <div
-        className="column-settings-accordion"
-        data-open={settingsOpen}
-        aria-hidden={!settingsOpen}
-      >
-        <div className="column-settings-inner">
-          <div className="column-settings-bar">
-            <form
-              className="column-url-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                navigateTo(urlDraft, 'custom');
-              }}
-            >
-              <input
-                type="text"
-                className="text-input"
-                value={urlDraft}
-                onChange={(e) => setUrlDraft(e.target.value)}
-                placeholder={`${normalizeInstanceOrigin(service, account.instanceUrl)}/...`}
-                aria-label="カスタムURL"
-                tabIndex={settingsOpen ? 0 : -1}
-              />
-              <button
-                type="submit"
-                className="btn"
-                tabIndex={settingsOpen ? 0 : -1}
-              >
-                移動
-              </button>
-            </form>
-
-            <div className="column-settings-row">
-              <span className="column-settings-label">
-                自動更新
-                {autoRefreshRemainingSec !== null && (
-                  <>
-                    {' '}
-                    <span className="mono-value">
-                      （残り {formatCountdown(autoRefreshRemainingSec)}）
-                    </span>
-                  </>
-                )}
-              </span>
-              <select
-                className="select-input"
-                value={column.autoRefreshSec}
-                tabIndex={settingsOpen ? 0 : -1}
-                onChange={(e) =>
-                  onUpdateColumn(column.id, {
-                    autoRefreshSec: Number(e.target.value) as AutoRefreshInterval,
-                  })
-                }
-              >
-                {AUTO_REFRESH_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="column-settings-row">
-              <label className="checkbox-row" style={{ fontSize: '11.5px' }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(column.cleanMode)}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  onChange={(e) =>
-                    onUpdateColumn(column.id, { cleanMode: e.target.checked })
-                  }
-                />
-                <span>クリーン表示（広告・ミュートワード非表示）</span>
-              </label>
-            </div>
-
-            <div className="column-settings-row">
-              <span className="column-settings-label">ズーム</span>
-              <div className="column-zoom-controls">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => applyZoomFactor(zoomFactor - COLUMN_ZOOM_STEP)}
-                  disabled={zoomFactor <= MIN_COLUMN_ZOOM}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="縮小 (-5%)"
-                  aria-label="縮小"
-                >
-                  <Minus size={12} strokeWidth={1.9} />
-                </button>
-                <input
-                  type="range"
-                  className="column-zoom-range"
-                  min={Math.round(MIN_COLUMN_ZOOM * 100)}
-                  max={Math.round(MAX_COLUMN_ZOOM * 100)}
-                  step={Math.round(COLUMN_ZOOM_STEP * 100)}
-                  value={Math.round(zoomFactor * 100)}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  aria-label="カラムズーム倍率"
-                  onChange={(e) => applyZoomFactor(Number(e.target.value) / 100)}
-                />
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => applyZoomFactor(zoomFactor + COLUMN_ZOOM_STEP)}
-                  disabled={zoomFactor >= MAX_COLUMN_ZOOM}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="拡大 (+5%)"
-                  aria-label="拡大"
-                >
-                  <Plus size={12} strokeWidth={1.9} />
-                </button>
-                <button
-                  type="button"
-                  className="column-zoom-reset"
-                  data-modified={zoomFactor !== 1}
-                  onClick={() => applyZoomFactor(1)}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="クリックで 100% にリセット（Ctrl+ホイールでも変更可能）"
-                >
-                  {Math.round(zoomFactor * 100)}%
-                </button>
-              </div>
-            </div>
-
-            <div className="column-settings-row">
-              <span className="column-settings-label">
-                幅 <span className="mono-value">{column.width}px</span>
-              </span>
-              <div className="column-actions">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => onMoveColumn(column.id, -1)}
-                  disabled={index === 0}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="左へ移動"
-                  aria-label="左へ移動"
-                >
-                  <ArrowLeft size={14} strokeWidth={1.75} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => onMoveColumn(column.id, 1)}
-                  disabled={index === totalCount - 1}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="右へ移動"
-                  aria-label="右へ移動"
-                >
-                  <ArrowRight size={14} strokeWidth={1.75} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={handleOpenExternal}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="外部ブラウザで開く"
-                  aria-label="外部ブラウザで開く"
-                >
-                  <ExternalLink size={14} strokeWidth={1.75} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => onRemoveColumn(column.id)}
-                  tabIndex={settingsOpen ? 0 : -1}
-                  title="このカラムを削除"
-                  aria-label="このカラムを削除"
-                >
-                  <Trash2 size={14} strokeWidth={1.75} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ColumnSettingsPanel
+        open={settingsOpen}
+        column={column}
+        urlDraft={urlDraft}
+        urlPlaceholder={`${normalizeInstanceOrigin(service, account.instanceUrl)}/...`}
+        zoomFactor={zoomFactor}
+        autoRefreshRemainingText={
+          autoRefreshRemainingSec !== null
+            ? formatCountdown(autoRefreshRemainingSec)
+            : null
+        }
+        autoRefreshOptions={AUTO_REFRESH_OPTIONS}
+        index={index}
+        totalCount={totalCount}
+        onChangeUrlDraft={setUrlDraft}
+        onSubmitUrl={() => navigateTo(urlDraft, 'custom')}
+        onChangeAutoRefresh={(autoRefreshSec) =>
+          onUpdateColumn(column.id, { autoRefreshSec })
+        }
+        onToggleCleanMode={(cleanMode) => onUpdateColumn(column.id, { cleanMode })}
+        onChangeZoom={applyZoomFactor}
+        onMove={(dir) => onMoveColumn(column.id, dir)}
+        onOpenExternal={handleOpenExternal}
+        onRemove={() => onRemoveColumn(column.id)}
+      />
 
       <div className="webview-frame">
         {isElectronRuntime ? (
@@ -1710,109 +1495,28 @@ export function TimelineColumnView({
       />
 
       {headerMenu && (
-        <div
-          className="column-context-menu"
-          style={{ left: `${headerMenu.x}px`, top: `${headerMenu.y}px` }}
-          role="menu"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="column-context-item"
-            role="menuitem"
-            onClick={() => {
-              setHeaderMenu(null);
-              handleReload();
-            }}
-          >
-            <RefreshCw size={12} strokeWidth={1.8} />
-            <span>再読み込み</span>
-          </button>
-          <button
-            type="button"
-            className="column-context-item"
-            role="menuitem"
-            onClick={() => {
-              setHeaderMenu(null);
-              onDuplicateColumn(column.id);
-            }}
-          >
-            <Copy size={12} strokeWidth={1.8} />
-            <span>このカラムを複製</span>
-          </button>
-          <button
-            type="button"
-            className="column-context-item"
-            role="menuitem"
-            onClick={() => {
-              setHeaderMenu(null);
-              setFindBarOpen(true);
-              window.requestAnimationFrame(() => {
-                findInputRef.current?.focus();
-                findInputRef.current?.select();
-              });
-            }}
-          >
-            <Search size={12} strokeWidth={1.8} />
-            <span>カラム内を検索 (Ctrl+F)</span>
-          </button>
-          <button
-            type="button"
-            className="column-context-item"
-            role="menuitem"
-            onClick={() => {
-              setHeaderMenu(null);
-              onUpdateColumn(column.id, { readOnly: !column.readOnly });
-            }}
-          >
-            {column.readOnly ? (
-              <LockOpen size={12} strokeWidth={1.8} />
-            ) : (
-              <Lock size={12} strokeWidth={1.8} />
-            )}
-            <span>
-              {column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化'}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="column-context-item"
-            role="menuitem"
-            disabled={zoomFactor === 1}
-            onClick={() => {
-              setHeaderMenu(null);
-              applyZoomFactor(1);
-            }}
-          >
-            <Minimize2 size={12} strokeWidth={1.8} />
-            <span>ズームを 100% に戻す</span>
-          </button>
-          <button
-            type="button"
-            className="column-context-item"
-            role="menuitem"
-            onClick={() => {
-              setHeaderMenu(null);
-              handleOpenExternal();
-            }}
-          >
-            <ExternalLink size={12} strokeWidth={1.8} />
-            <span>外部ブラウザで開く</span>
-          </button>
-          <div className="column-context-divider" role="separator" />
-          <button
-            type="button"
-            className="column-context-item column-context-item-danger"
-            role="menuitem"
-            onClick={() => {
-              setHeaderMenu(null);
-              onRemoveColumn(column.id);
-            }}
-          >
-            <Trash2 size={12} strokeWidth={1.8} />
-            <span>このカラムを削除</span>
-          </button>
-        </div>
+        <ColumnHeaderMenu
+          x={headerMenu.x}
+          y={headerMenu.y}
+          readOnly={column.readOnly}
+          zoomFactor={zoomFactor}
+          onClose={() => setHeaderMenu(null)}
+          onReload={handleReload}
+          onDuplicate={() => onDuplicateColumn(column.id)}
+          onOpenFind={() => {
+            setFindBarOpen(true);
+            window.requestAnimationFrame(() => {
+              findInputRef.current?.focus();
+              findInputRef.current?.select();
+            });
+          }}
+          onToggleReadOnly={() =>
+            onUpdateColumn(column.id, { readOnly: !column.readOnly })
+          }
+          onResetZoom={() => applyZoomFactor(1)}
+          onOpenExternal={handleOpenExternal}
+          onRemove={() => onRemoveColumn(column.id)}
+        />
       )}
 
       {dotPopover && (
