@@ -169,228 +169,234 @@ export function SettingsDialog({
       </div>
 
       <div className="modal-body">
-        <div className="field-group">
-          <span className="field-label">常駐・起動</span>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={minimizeToTray}
-              onChange={onToggleMinimizeToTray}
-            />
-            <span>閉じるボタン（×）で終了せずシステムトレイに常駐する</span>
-          </label>
-
-          {window.desktop && (
+        <section className="pref-section">
+          <span className="pref-section-title">常駐・外観</span>
+          <div className="pref-card">
             <label className="checkbox-row">
               <input
                 type="checkbox"
-                checked={autoStart}
-                disabled={!autoStartLoaded}
-                onChange={() => void handleToggleAutoStart()}
+                checked={minimizeToTray}
+                onChange={onToggleMinimizeToTray}
               />
-              <span>Windows サインイン時に自動起動する</span>
+              <span>閉じるボタン（×）で終了せずシステムトレイに常駐する</span>
             </label>
-          )}
 
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={unifyBackgroundTheme}
-              onChange={onToggleUnifyBackgroundTheme}
-            />
-            <span>X・Bluesky 等のタイムライン背景色と境界線をアプリと統一する</span>
-          </label>
-
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={quietColumnHeaders}
-              onChange={onToggleQuietColumnHeaders}
-            />
-            <span>静音ヘッダー（ホバー時のみカラム操作ボタンを表示）</span>
-          </label>
-        </div>
-
-        <hr className="section-divider" />
-
-        <div className="field-group">
-          <span className="field-label">テーマパレット</span>
-          <div className="theme-picker-grid" role="radiogroup" aria-label="テーマパレット">
-            {THEME_OPTIONS.map((mode) => {
-              const meta = THEME_META[mode];
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  role="radio"
-                  aria-checked={theme === mode}
-                  className="theme-swatch-card"
-                  data-selected={theme === mode}
-                  onClick={() => onSelectTheme(mode)}
-                >
-                  <span
-                    className="theme-swatch-preview"
-                    style={{ borderColor: meta.previewBorder }}
-                  >
-                    <span
-                      className="theme-swatch-half"
-                      style={{ backgroundColor: meta.previewBg }}
-                    />
-                    <span
-                      className="theme-swatch-half"
-                      style={{ backgroundColor: meta.previewSurface }}
-                    />
-                  </span>
-                  <span>{meta.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <hr className="section-divider" />
-
-        <div className="field-group">
-          <span className="field-label">デスクトップ通知の出し分け（種別・サイレント）</span>
-          <span className="field-hint">
-            種別フィルタは「通知」カラムを開いているアカウントに適用されます。
-          </span>
-          <div className="notification-category-grid">
-            {(
-              [
-                ['reply', '返信・メンション・引用'],
-                ['like', 'いいね'],
-                ['repost', 'リポスト・ブースト'],
-                ['follow', 'フォロー'],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="checkbox-row">
+            {window.desktop && (
+              <label className="checkbox-row">
                 <input
                   type="checkbox"
-                  checked={notificationPreferences.categories[key]}
-                  onChange={(e) =>
-                    onUpdateNotificationPreferences({
-                      ...notificationPreferences,
-                      categories: {
-                        ...notificationPreferences.categories,
-                        [key]: e.target.checked,
-                      },
-                    })
-                  }
+                  checked={autoStart}
+                  disabled={!autoStartLoaded}
+                  onChange={() => void handleToggleAutoStart()}
                 />
-                <span>{label}</span>
+                <span>Windows サインイン時に自動起動する</span>
               </label>
-            ))}
+            )}
+
+            <hr className="pref-card-divider" />
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={unifyBackgroundTheme}
+                onChange={onToggleUnifyBackgroundTheme}
+              />
+              <span>X・Bluesky 等のタイムライン背景色と境界線をアプリと統一する</span>
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={quietColumnHeaders}
+                onChange={onToggleQuietColumnHeaders}
+              />
+              <span>静音ヘッダー（ホバー時のみカラム操作ボタンを表示）</span>
+            </label>
           </div>
+        </section>
 
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={notificationPreferences.silentNotifications}
-              onChange={(e) =>
-                onUpdateNotificationPreferences({
-                  ...notificationPreferences,
-                  silentNotifications: e.target.checked,
-                })
-              }
-            />
-            <span>通常通知をサイレント（無音ポップアップ）にする</span>
-          </label>
+        <section className="pref-section">
+          <span className="pref-section-title">テーマパレット</span>
+          <div className="pref-card">
+            <div className="theme-picker-grid" role="radiogroup" aria-label="テーマパレット">
+              {THEME_OPTIONS.map((mode) => {
+                const meta = THEME_META[mode];
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === mode}
+                    className="theme-swatch-card"
+                    data-selected={theme === mode}
+                    onClick={() => onSelectTheme(mode)}
+                  >
+                    <span
+                      className="theme-swatch-preview"
+                      style={{ borderColor: meta.previewBorder }}
+                    >
+                      <span
+                        className="theme-swatch-half"
+                        style={{ backgroundColor: meta.previewBg }}
+                      />
+                      <span
+                        className="theme-swatch-half"
+                        style={{ backgroundColor: meta.previewSurface }}
+                      />
+                    </span>
+                    <span>{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={notificationPreferences.silentDm}
-              onChange={(e) =>
-                onUpdateNotificationPreferences({
-                  ...notificationPreferences,
-                  silentDm: e.target.checked,
-                })
-              }
-            />
-            <span>DM / チャット通知をサイレント（無音ポップアップ）にする</span>
-          </label>
-        </div>
+        <section className="pref-section">
+          <span className="pref-section-title">デスクトップ通知の出し分け</span>
+          <div className="pref-card">
+            <span className="field-hint">
+              種別フィルタは「通知」カラムを開いているアカウントに適用されます。
+            </span>
+            <div className="notification-category-grid">
+              {(
+                [
+                  ['reply', '返信・メンション・引用'],
+                  ['like', 'いいね'],
+                  ['repost', 'リポスト・ブースト'],
+                  ['follow', 'フォロー'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={notificationPreferences.categories[key]}
+                    onChange={(e) =>
+                      onUpdateNotificationPreferences({
+                        ...notificationPreferences,
+                        categories: {
+                          ...notificationPreferences.categories,
+                          [key]: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
 
-        <hr className="section-divider" />
+            <hr className="pref-card-divider" />
 
-        <div className="field-group">
-          <label className="field-label" htmlFor="settings-mute-words">
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={notificationPreferences.silentNotifications}
+                onChange={(e) =>
+                  onUpdateNotificationPreferences({
+                    ...notificationPreferences,
+                    silentNotifications: e.target.checked,
+                  })
+                }
+              />
+              <span>通常通知をサイレント（無音ポップアップ）にする</span>
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={notificationPreferences.silentDm}
+                onChange={(e) =>
+                  onUpdateNotificationPreferences({
+                    ...notificationPreferences,
+                    silentDm: e.target.checked,
+                  })
+                }
+              />
+              <span>DM / チャット通知をサイレント（無音ポップアップ）にする</span>
+            </label>
+          </div>
+        </section>
+
+        <section className="pref-section">
+          <label className="pref-section-title" htmlFor="settings-mute-words">
             ミュートワード（クリーン表示 ON のカラムに適用）
           </label>
-          <textarea
-            id="settings-mute-words"
-            className="textarea-input"
-            rows={4}
-            value={keywordsText}
-            onChange={(e) => setKeywordsText(e.target.value)}
-            onBlur={() => {
-              if (isKeywordsDirty) {
-                handleSaveKeywords(true);
-              }
-            }}
-            placeholder="1 行に 1 キーワード（またはカンマ区切り）で入力"
-          />
-          <div className="settings-inline-footer">
-            <span className="field-hint">
-              クリーン表示 ON のカラムではプロモーション投稿も自動で非表示になります。
-            </span>
-            <button
-              type="button"
-              className={isKeywordsDirty ? 'btn btn-primary' : 'btn'}
-              onClick={() => handleSaveKeywords(false)}
-            >
-              {isKeywordsDirty ? 'ワードを保存*' : 'ワードを保存'}
-            </button>
-          </div>
-        </div>
-
-        <hr className="section-divider" />
-
-        <div className="field-group">
-          <span className="field-label">バックアップ / 移行（JSON）</span>
-          <span className="field-hint">
-            アカウント枠・プリセット・カラム構成を JSON で書き出し／読み込みします（ログイン Cookie は含まれません）。
-          </span>
-          <div className="settings-backup-actions">
-            <button type="button" className="btn" onClick={() => void handleExport()}>
-              <Download size={13} strokeWidth={1.75} />
-              <span>設定をエクスポート</span>
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setConfirmingImport(true)}
-            >
-              <Upload size={13} strokeWidth={1.75} />
-              <span>設定をインポート</span>
-            </button>
-          </div>
-
-          {confirmingImport && (
-            <div className="settings-confirm-bar">
+          <div className="pref-card">
+            <textarea
+              id="settings-mute-words"
+              className="textarea-input"
+              rows={4}
+              value={keywordsText}
+              onChange={(e) => setKeywordsText(e.target.value)}
+              onBlur={() => {
+                if (isKeywordsDirty) {
+                  handleSaveKeywords(true);
+                }
+              }}
+              placeholder="1 行に 1 キーワード（またはカンマ区切り）で入力"
+            />
+            <div className="settings-inline-footer">
               <span className="field-hint">
-                現在の設定を上書きします（直前の設定は workspace.backup.json に自動退避されます）。
+                クリーン表示 ON のカラムではプロモーション投稿も自動で非表示になります。
               </span>
-              <div className="settings-backup-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => void handleImport()}
-                >
-                  ファイルを選択して上書き
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setConfirmingImport(false)}
-                >
-                  キャンセル
-                </button>
-              </div>
+              <button
+                type="button"
+                className={isKeywordsDirty ? 'btn btn-primary' : 'btn'}
+                onClick={() => handleSaveKeywords(false)}
+              >
+                {isKeywordsDirty ? 'ワードを保存*' : 'ワードを保存'}
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        </section>
+
+        <section className="pref-section">
+          <span className="pref-section-title">バックアップ / 移行（JSON）</span>
+          <div className="pref-card">
+            <span className="field-hint">
+              アカウント枠・プリセット・カラム構成を JSON で書き出し／読み込みします（ログイン Cookie は含まれません）。
+            </span>
+            <div className="settings-backup-actions">
+              <button type="button" className="btn" onClick={() => void handleExport()}>
+                <Download size={13} strokeWidth={1.75} />
+                <span>設定をエクスポート</span>
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setConfirmingImport(true)}
+              >
+                <Upload size={13} strokeWidth={1.75} />
+                <span>設定をインポート</span>
+              </button>
+            </div>
+
+            {confirmingImport && (
+              <div className="settings-confirm-bar">
+                <span className="field-hint">
+                  現在の設定を上書きします（直前の設定は workspace.backup.json に自動退避されます）。
+                </span>
+                <div className="settings-backup-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handleImport()}
+                  >
+                    ファイルを選択して上書き
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setConfirmingImport(false)}
+                  >
+                    キャンセル
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
 
         {statusMessage && <div className="settings-status">{statusMessage}</div>}
       </div>

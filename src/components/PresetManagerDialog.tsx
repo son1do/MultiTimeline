@@ -98,8 +98,8 @@ export function PresetManagerDialog({
       </div>
 
       <div className="modal-body">
-        <div className="field-group">
-          <span className="field-label">
+        <section className="pref-section">
+          <span className="pref-section-title">
             保存済みプリセット（各プリセットの変更は自動保存されます）
           </span>
           <div className="account-list">
@@ -222,14 +222,12 @@ export function PresetManagerDialog({
               );
             })}
           </div>
-        </div>
+        </section>
 
-        <hr className="section-divider" />
-
-        <form onSubmit={handleCreateSubmit} className="field-group" style={{ gap: '10px' }}>
-          <span className="field-label">新しいプリセットを作成</span>
-
-          <div className="field-group">
+        <section className="pref-section">
+          <span className="pref-section-title">新しいプリセットを作成</span>
+          <form onSubmit={handleCreateSubmit} className="pref-card">
+            <div className="field-group">
             <label className="field-label" htmlFor="preset-new-name">
               プリセット名
             </label>
@@ -259,7 +257,8 @@ export function PresetManagerDialog({
               <span>プリセットを追加</span>
             </button>
           </div>
-        </form>
+          </form>
+        </section>
       </div>
 
       <div className="modal-footer">

@@ -223,8 +223,8 @@ export function AccountManagerDialog({
       </div>
 
       <div className="modal-body">
-        <div className="field-group">
-          <span className="field-label">
+        <section className="pref-section">
+          <span className="pref-section-title">
             登録済みアカウント（セッションは完全に分離されます）
           </span>
           <div className="account-list">
@@ -495,14 +495,12 @@ export function AccountManagerDialog({
               })
             )}
           </div>
-        </div>
+        </section>
 
-        <hr className="section-divider" />
-
-        <form onSubmit={handleCreateSubmit} className="field-group" style={{ gap: '12px' }}>
-          <span className="field-label">新しいアカウント枠を追加</span>
-
-          <div className="field-group">
+        <section className="pref-section">
+          <span className="pref-section-title">新しいアカウント枠を追加</span>
+          <form onSubmit={handleCreateSubmit} className="pref-card">
+            <div className="field-group">
             <span className="field-label">サービス</span>
             <div className="service-selector" role="radiogroup" aria-label="サービス選択">
               {SERVICE_ORDER.map((svc) => (
@@ -640,7 +638,8 @@ export function AccountManagerDialog({
               <span>アカウントを追加</span>
             </button>
           </div>
-        </form>
+          </form>
+        </section>
       </div>
 
       <div className="modal-footer">

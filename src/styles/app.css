@@ -1304,9 +1304,40 @@ select:focus-visible {
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   max-height: calc(100vh - 160px);
   overflow-y: auto;
+  background: var(--bg-surface);
+}
+
+.pref-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pref-section-title {
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.pref-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--bg-elevated);
+}
+
+.pref-card-divider {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 0;
 }
 
 .modal-footer {
