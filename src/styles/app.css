@@ -1673,6 +1673,30 @@ select:focus-visible {
   transform: translateY(0);
 }
 
+.account-unread-badge[data-pulse='true'],
+.unread-pill[data-pulse='true'] {
+  animation: unread-badge-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes unread-badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-unread-badge[data-pulse='true'],
+  .unread-pill[data-pulse='true'] {
+    animation: none;
+  }
+}
+
 @media (max-width: 1240px) {
   .brand-meta {
     display: none;

@@ -268,6 +268,20 @@ export function TimelineColumnView({
     null
   );
   const nextAutoRefreshAtRef = useRef<number | null>(null);
+  const prevNotifRef = useRef<number | null>(null);
+  const prevDmRef = useRef<number | null>(null);
+  const notifPulseRef = useRef(0);
+  const dmPulseRef = useRef(0);
+
+  if (prevNotifRef.current !== null && unreadCounts.notifications > prevNotifRef.current) {
+    notifPulseRef.current += 1;
+  }
+  prevNotifRef.current = unreadCounts.notifications;
+
+  if (prevDmRef.current !== null && unreadCounts.dm > prevDmRef.current) {
+    dmPulseRef.current += 1;
+  }
+  prevDmRef.current = unreadCounts.dm;
 
   const isElectronRuntime = Boolean(window.desktop);
   const accent = ACCENT_COLORS[account.color];
@@ -885,8 +899,10 @@ export function TimelineColumnView({
 
           {unreadCounts.notifications > 0 && (
             <button
+              key={`notif-${notifPulseRef.current}`}
               type="button"
               className="unread-pill"
+              data-pulse={notifPulseRef.current > 0}
               onClick={() => handleViewChange('notifications')}
               title={`未読通知 ${unreadCounts.notifications} 件（クリックで通知を表示）`}
               aria-label={`未読通知 ${unreadCounts.notifications} 件`}
@@ -898,8 +914,10 @@ export function TimelineColumnView({
 
           {unreadCounts.dm > 0 && (
             <button
+              key={`dm-${dmPulseRef.current}`}
               type="button"
               className="unread-pill"
+              data-pulse={dmPulseRef.current > 0}
               onClick={() => handleViewChange('messages')}
               title={`未読DM ${unreadCounts.dm} 件（クリックでDMを表示）`}
               aria-label={`未読DM ${unreadCounts.dm} 件`}

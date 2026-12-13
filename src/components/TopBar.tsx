@@ -86,6 +86,18 @@ export function TopBar({
   const presetStripRef = useRef<HTMLDivElement | null>(null);
   const accountStripRef = useRef<HTMLElement | null>(null);
   const [accountStripFade, setAccountStripFade] = useState({ left: false, right: false });
+  const prevTotalsRef = useRef<Record<string, number>>({});
+  const pulseTickRef = useRef<Record<string, number>>({});
+
+  for (const account of accounts) {
+    const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
+    const total = unread.notifications + unread.dm;
+    const prev = prevTotalsRef.current[account.id];
+    if (prev !== undefined && total > prev) {
+      pulseTickRef.current[account.id] = (pulseTickRef.current[account.id] ?? 0) + 1;
+    }
+    prevTotalsRef.current[account.id] = total;
+  }
 
   useEffect(() => {
     const strip = presetStripRef.current;
@@ -235,8 +247,10 @@ export function TopBar({
                 </button>
                 {totalUnread > 0 && (
                   <button
+                    key={`badge-${account.id}-${pulseTickRef.current[account.id] ?? 0}`}
                     type="button"
                     className="account-unread-badge"
+                    data-pulse={(pulseTickRef.current[account.id] ?? 0) > 0}
                     onClick={() => onJumpToAccountUnread(account.id)}
                     title={unreadTooltip}
                     aria-label={unreadTooltip}
