@@ -4,7 +4,6 @@ import type {
   AccentColorId,
   AccountProfile,
   AppShortcutAction,
-  AppUpdateInfo,
   ColumnViewKind,
   NotificationCategory,
   NotificationFeedItem,
@@ -52,34 +51,10 @@ import { CrossSearchDialog } from './components/CrossSearchDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { NotificationHistoryDrawer } from './components/NotificationHistoryDrawer';
-
-const NOTIFICATION_HISTORY_STORAGE_KEY = 'multitimeline:notification-history:v1';
-const MAX_NOTIFICATION_HISTORY = 100;
-
-function loadInitialNotificationHistory(): NotificationHistoryEntry[] {
-  try {
-    const raw = window.localStorage.getItem(NOTIFICATION_HISTORY_STORAGE_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed
-      .filter(
-        (item): item is NotificationHistoryEntry =>
-          Boolean(item) &&
-          typeof item.id === 'string' &&
-          typeof item.accountId === 'string' &&
-          typeof item.body === 'string' &&
-          typeof item.timestamp === 'number'
-      )
-      .slice(0, MAX_NOTIFICATION_HISTORY);
-  } catch {
-    return [];
-  }
-}
+import { useToast } from './hooks/useToast';
+import { useNetworkStatus } from './hooks/useNetworkStatus';
+import { useAppUpdate } from './hooks/useAppUpdate';
+import { useNotificationHistory } from './hooks/useNotificationHistory';
 
 function withUpdatedColumns(
   prev: WorkspaceState,
@@ -120,19 +95,26 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
-  const [notificationHistory, setNotificationHistory] = useState<
-    NotificationHistoryEntry[]
-  >(() => loadInitialNotificationHistory());
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
-  const [toastState, setToastState] = useState<{
-    message: string;
-    actionLabel?: string;
-    onAction?: () => void;
-  } | null>(null);
-  const [isOffline, setIsOffline] = useState<boolean>(() => !navigator.onLine);
-  const [onlineRecoverSignal, setOnlineRecoverSignal] = useState(0);
-  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const { toastState, showToast, dismissToast } = useToast();
+  const { isOffline, onlineRecoverSignal } = useNetworkStatus(showToast);
+  const {
+    updateInfo,
+    checkingUpdate,
+    checkUpdate: handleCheckUpdate,
+    openUpdateRelease: handleOpenUpdateRelease,
+  } = useAppUpdate(showToast);
+  const {
+    entries: notificationHistory,
+    unreadCount: notificationHistoryUnreadCount,
+    appendEntries: appendNotificationHistory,
+    markEntryRead: markHistoryEntryRead,
+    markAccountKindRead: markHistoryAccountKindRead,
+    markAllRead: markAllHistoryRead,
+    clearAll: clearAllHistory,
+    removeAccountEntries: removeAccountHistory,
+    syncAccountMeta: syncAccountHistoryMeta,
+  } = useNotificationHistory();
   const [reloadSignal, setReloadSignal] = useState(0);
   const [safeReloadSignal, setSafeReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
@@ -159,31 +141,6 @@ export function App() {
   const deckStageRef = useRef<HTMLElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-
-  const showToast = useCallback(
-    (
-      message: string,
-      action?: { label: string; onClick: () => void }
-    ) => {
-      setToastState({
-        message,
-        actionLabel: action?.label,
-        onAction: action?.onClick,
-      });
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      toastTimerRef.current = window.setTimeout(
-        () => {
-          toastTimerRef.current = null;
-          setToastState(null);
-        },
-        action ? 4500 : 1800
-      );
-    },
-    []
-  );
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
   const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
@@ -338,9 +295,6 @@ export function App() {
       unsubscribeOpenInAccount?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
-      }
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
@@ -497,23 +451,10 @@ export function App() {
         });
       }
       if (historyBatch.length > 0) {
-        setNotificationHistory((prevList) =>
-          [...historyBatch, ...prevList].slice(0, MAX_NOTIFICATION_HISTORY)
-        );
+        appendNotificationHistory(historyBatch);
       }
     }
-  }, [workspace, unreadByAccount, notificationPreferences]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        NOTIFICATION_HISTORY_STORAGE_KEY,
-        JSON.stringify(notificationHistory.slice(0, MAX_NOTIFICATION_HISTORY))
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [notificationHistory]);
+  }, [workspace, unreadByAccount, notificationPreferences, appendNotificationHistory]);
 
   useEffect(() => {
     if (!window.desktop) {
@@ -694,11 +635,9 @@ export function App() {
         timestamp: now,
         read: false,
       }));
-      setNotificationHistory((prevList) =>
-        [...historyItems, ...prevList].slice(0, MAX_NOTIFICATION_HISTORY)
-      );
+      appendNotificationHistory(historyItems);
     },
-    []
+    [appendNotificationHistory]
   );
 
   const handleMarkAccountRead = useCallback(
@@ -751,19 +690,9 @@ export function App() {
         return changed ? next : prev;
       });
 
-      setNotificationHistory((prevList) => {
-        let changed = false;
-        const nextList = prevList.map((entry) => {
-          if (!entry.read && entry.accountId === accountId && entry.kind === kind) {
-            changed = true;
-            return { ...entry, read: true };
-          }
-          return entry;
-        });
-        return changed ? nextList : prevList;
-      });
+      markHistoryAccountKindRead(accountId, kind);
     },
-    []
+    [markHistoryAccountKindRead]
   );
 
   const executeShortcut = useCallback(
@@ -991,58 +920,6 @@ export function App() {
       unsubscribeDesktopShortcut?.();
     };
   }, [executeShortcut]);
-
-  const handleCheckUpdate = useCallback(async (manual = false) => {
-    if (!window.desktop) {
-      return;
-    }
-    setCheckingUpdate(true);
-    try {
-      const info = await window.desktop.checkAppUpdate();
-      setUpdateInfo(info);
-      if (manual) {
-        if (info.error) {
-          showToast('更新確認に失敗しました');
-        } else if (info.hasUpdate) {
-          showToast(`新バージョン v${info.latestVersion} が利用可能です`);
-        } else {
-          showToast(`最新バージョンです (v${info.currentVersion})`);
-        }
-      }
-    } finally {
-      setCheckingUpdate(false);
-    }
-  }, [showToast]);
-
-  useEffect(() => {
-    if (!window.desktop) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void handleCheckUpdate(false);
-    }, 4000);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [handleCheckUpdate]);
-
-  useEffect(() => {
-    const handleOffline = () => {
-      setIsOffline(true);
-      showToast('オフラインになりました');
-    };
-    const handleOnline = () => {
-      setIsOffline(false);
-      setOnlineRecoverSignal((n) => n + 1);
-      showToast('オンラインに復帰しました');
-    };
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('online', handleOnline);
-    return () => {
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('online', handleOnline);
-    };
-  }, [showToast]);
 
   if (!workspace) {
     return <div className="app-shell" />;
@@ -1398,9 +1275,7 @@ export function App() {
         delete staleBaselineRef.current[colId];
       }
     }
-    setNotificationHistory((prevList) =>
-      prevList.filter((entry) => entry.accountId !== accountId)
-    );
+    removeAccountHistory(accountId);
     setColumnUnreadMap((prev) => {
       const next: Record<string, { accountId: string; counts: UnreadCounts }> = {};
       let changed = false;
@@ -1482,13 +1357,7 @@ export function App() {
         }),
       };
     });
-    setNotificationHistory((prevList) =>
-      prevList.map((entry) =>
-        entry.accountId === accountId
-          ? { ...entry, accountName: trimmed, accountColor: patch.color }
-          : entry
-      )
-    );
+    syncAccountHistoryMeta(accountId, trimmed, patch.color);
   };
 
   const handleToggleAccountNotifications = (accountId: string) => {
@@ -1600,15 +1469,8 @@ export function App() {
     });
   };
 
-  const notificationHistoryUnreadCount = notificationHistory.reduce(
-    (sum, item) => sum + (item.read ? 0 : 1),
-    0
-  );
-
   const handleSelectNotificationHistoryEntry = (entry: NotificationHistoryEntry) => {
-    setNotificationHistory((prevList) =>
-      prevList.map((item) => (item.id === entry.id ? { ...item, read: true } : item))
-    );
+    markHistoryEntryRead(entry.id);
     setNotificationHistoryOpen(false);
 
     const accountColumns = workspace.columns.filter(
@@ -1654,14 +1516,12 @@ export function App() {
   };
 
   const handleMarkAllNotificationHistoryRead = () => {
-    setNotificationHistory((prevList) =>
-      prevList.map((item) => (item.read ? item : { ...item, read: true }))
-    );
+    markAllHistoryRead();
     showToast('通知履歴をすべて既読にしました');
   };
 
   const handleClearNotificationHistory = () => {
-    setNotificationHistory([]);
+    clearAllHistory();
     showToast('通知履歴をクリアしました');
   };
 
@@ -1898,7 +1758,7 @@ export function App() {
             }
             return next;
           });
-          setToastState(null);
+          dismissToast();
         },
       });
     } else {
@@ -1915,18 +1775,6 @@ export function App() {
     const idx = order.indexOf(workspace.theme);
     const nextTheme = order[(idx + 1) % order.length];
     applyThemeChange(nextTheme);
-  };
-
-  const handleOpenUpdateRelease = (url?: string) => {
-    const targetUrl =
-      url ??
-      updateInfo?.releaseUrl ??
-      'https://github.com/son1do/MultiTimeline/releases/latest';
-    if (window.desktop) {
-      void window.desktop.openExternal(targetUrl).catch(() => {});
-    } else {
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
-    }
   };
 
   return (
