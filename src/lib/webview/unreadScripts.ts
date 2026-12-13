@@ -1,4 +1,4 @@
-﻿import type { ServiceKind } from '../../../shared/types';
+import type { ServiceKind } from '../../../shared/types';
 
 export const SCROLL_TO_TOP_SCRIPT = `
   window.scrollTo({ top: 0, behavior: 'smooth' });

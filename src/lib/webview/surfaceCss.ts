@@ -1,4 +1,4 @@
-﻿import type { ResolvedTheme, ServiceKind } from '../../../shared/types';
+import type { ResolvedTheme, ServiceKind } from '../../../shared/types';
 
 const SURFACE_PALETTES: Record<
   ResolvedTheme,

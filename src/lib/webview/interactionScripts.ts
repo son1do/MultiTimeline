@@ -1,4 +1,4 @@
-﻿import type { ServiceKind } from '../../../shared/types';
+import type { ServiceKind } from '../../../shared/types';
 
 export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
 (() => {
