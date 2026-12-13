@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PenSquare, Plus, Search, Users } from 'lucide-react';
 import type {
   AccentColorId,
   AccountProfile,
@@ -1615,27 +1616,99 @@ export function App() {
         >
         {visibleColumns.length === 0 && (
           <div className="deck-empty">
-            <h2>表示中のカラムがありません</h2>
-            <p>
-              上部の「アカウント」からアカウント枠を作成し、「カラム追加」でタイムラインを並べて表示できます。
-            </p>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setAccountManagerOpen(true)}
-              >
-                アカウント管理
-              </button>
-              {workspace.accounts.length > 0 && (
+            <div className="empty-quickstart-card">
+              <div className="empty-quickstart-header">
+                <h2>
+                  {workspace.columns.length > 0 && hiddenAccountIds.length > 0
+                    ? 'すべてのアカウントが非表示になっています'
+                    : '表示中のカラムがありません'}
+                </h2>
+                <p>
+                  {workspace.accounts.length === 0
+                    ? 'まずアカウント枠を作成してから、タイムラインカラムを追加してください。'
+                    : 'ショートカットまたは以下のアクションからタイムラインを開けます。'}
+                </p>
+              </div>
+
+              <div className="empty-action-list">
+                {workspace.columns.length > 0 && hiddenAccountIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="empty-action-row"
+                    onClick={handleShowAllAccounts}
+                  >
+                    <span className="empty-action-label">
+                      <Users size={14} strokeWidth={1.75} />
+                      <span>非表示アカウントをすべて表示</span>
+                    </span>
+                    <span className="mono-value">{hiddenAccountIds.length}件</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="empty-action-row"
+                  disabled={workspace.accounts.length === 0}
                   onClick={() => setAddColumnOpen(true)}
                 >
-                  カラムを追加
+                  <span className="empty-action-label">
+                    <Plus size={14} strokeWidth={1.8} />
+                    <span>カラムを追加</span>
+                  </span>
+                  <span className="shortcut-keys">
+                    <kbd className="kbd-chip">Ctrl</kbd>
+                    <span className="shortcut-plus">+</span>
+                    <kbd className="kbd-chip">N</kbd>
+                  </span>
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  className="empty-action-row"
+                  disabled={workspace.accounts.length === 0}
+                  onClick={() => setCrossSearchOpen(true)}
+                >
+                  <span className="empty-action-label">
+                    <Search size={14} strokeWidth={1.75} />
+                    <span>クロスサービス一括検索</span>
+                  </span>
+                  <span className="shortcut-keys">
+                    <kbd className="kbd-chip">Ctrl</kbd>
+                    <span className="shortcut-plus">+</span>
+                    <kbd className="kbd-chip">K</kbd>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="empty-action-row"
+                  disabled={workspace.accounts.length === 0}
+                  onClick={() => setQuickPostOpen(true)}
+                >
+                  <span className="empty-action-label">
+                    <PenSquare size={14} strokeWidth={1.75} />
+                    <span>クイックポスト / クロスポスト</span>
+                  </span>
+                  <span className="shortcut-keys">
+                    <kbd className="kbd-chip">Ctrl</kbd>
+                    <span className="shortcut-plus">+</span>
+                    <kbd className="kbd-chip">Shift</kbd>
+                    <span className="shortcut-plus">+</span>
+                    <kbd className="kbd-chip">P</kbd>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="empty-action-row"
+                  onClick={() => setAccountManagerOpen(true)}
+                >
+                  <span className="empty-action-label">
+                    <Users size={14} strokeWidth={1.75} />
+                    <span>アカウント管理（X / Bluesky / Threads / Mastodon / Misskey）</span>
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         )}
