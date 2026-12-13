@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  Columns3,
   Keyboard,
   Layers,
   Moon,
   PenSquare,
   Plus,
   RefreshCw,
+  Settings,
   Sun,
   Users,
 } from 'lucide-react';
@@ -36,9 +38,11 @@ interface TopBarProps {
   onJumpToAccountUnread: (accountId: string) => void;
   onReloadAll: () => void;
   onScrollAllTop: () => void;
+  onEqualizeColumnWidths: () => void;
   onOpenQuickPost: () => void;
   onOpenAddColumn: () => void;
   onOpenAccountManager: () => void;
+  onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
   onToggleMinimizeToTray: () => void;
   onToggleTheme: () => void;
@@ -61,9 +65,11 @@ export function TopBar({
   onJumpToAccountUnread,
   onReloadAll,
   onScrollAllTop,
+  onEqualizeColumnWidths,
   onOpenQuickPost,
   onOpenAddColumn,
   onOpenAccountManager,
+  onOpenSettings,
   onOpenShortcutsHelp,
   onToggleMinimizeToTray,
   onToggleTheme,
@@ -194,6 +200,16 @@ export function TopBar({
         <button
           type="button"
           className="icon-btn"
+          onClick={onEqualizeColumnWidths}
+          disabled={visibleColumnCount === 0}
+          title="表示中カラムの幅を均等に揃える（再クリックで 440px に統一）"
+          aria-label="カラム幅を均等に揃える"
+        >
+          <Columns3 size={15} strokeWidth={1.75} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
           onClick={onScrollAllTop}
           title="全カラムを先頭へ戻す"
           aria-label="全カラムを先頭へ戻す"
@@ -255,6 +271,16 @@ export function TopBar({
           aria-label="トレイ常駐モード切替"
         >
           <ArrowDownToLine size={14} strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onOpenSettings}
+          title="アプリ設定（自動起動・ミュートワード・JSONバックアップ）"
+          aria-label="アプリ設定"
+        >
+          <Settings size={14} strokeWidth={1.75} />
         </button>
 
         <button

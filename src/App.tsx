@@ -13,6 +13,7 @@ import {
   createColumn,
   createPreset,
   loadWorkspaceState,
+  normalizeWorkspaceState,
   saveWorkspaceState,
 } from './lib/workspaceStorage';
 import { TopBar } from './components/TopBar';
@@ -21,6 +22,7 @@ import { AddColumnDialog } from './components/AddColumnDialog';
 import { AccountManagerDialog } from './components/AccountManagerDialog';
 import { PresetManagerDialog } from './components/PresetManagerDialog';
 import { QuickPostDialog } from './components/QuickPostDialog';
+import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 
 function withUpdatedColumns(
@@ -58,8 +60,10 @@ export function App() {
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
   const [presetManagerOpen, setPresetManagerOpen] = useState(false);
   const [quickPostOpen, setQuickPostOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [reloadSignal, setReloadSignal] = useState(0);
+  const [safeReloadSignal, setSafeReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
     Record<string, number>
   >({});
@@ -140,8 +144,12 @@ export function App() {
     };
 
     window.addEventListener('beforeunload', flushWorkspaceSave);
+    const unsubscribeResume = window.desktop?.onSystemResume(() => {
+      setSafeReloadSignal((n) => n + 1);
+    });
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
+      unsubscribeResume?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -247,6 +255,17 @@ export function App() {
       }
     }
   }, [workspace, unreadByAccount]);
+
+  useEffect(() => {
+    if (!window.desktop) {
+      return;
+    }
+    let totalUnread = 0;
+    for (const counts of Object.values(unreadByAccount)) {
+      totalUnread += counts.notifications + counts.dm;
+    }
+    void window.desktop.setTrayUnreadBadge(totalUnread > 0, totalUnread).catch(() => {});
+  }, [unreadByAccount]);
 
   const handleReportUnreadCounts = useCallback(
     (columnId: string, accountId: string, rawCounts: UnreadCounts) => {
@@ -375,6 +394,7 @@ export function App() {
         accountManagerOpen ||
         presetManagerOpen ||
         quickPostOpen ||
+        settingsOpen ||
         shortcutsOpen
       ) {
         return;
@@ -436,6 +456,7 @@ export function App() {
       accountManagerOpen,
       presetManagerOpen,
       quickPostOpen,
+      settingsOpen,
       shortcutsOpen,
     ]
   );
@@ -1046,6 +1067,91 @@ export function App() {
     }
   };
 
+  const handleEqualizeColumnWidths = () => {
+    if (visibleColumns.length === 0) {
+      return;
+    }
+    const stageWidth = deckStageRef.current?.clientWidth ?? window.innerWidth;
+    const fitWidth = Math.min(
+      760,
+      Math.max(320, Math.floor(stageWidth / visibleColumns.length))
+    );
+    const alreadyFitted = visibleColumns.every(
+      (col) => Math.abs(col.width - fitWidth) <= 2
+    );
+    const targetWidth = alreadyFitted ? 440 : fitWidth;
+
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const visibleIds = new Set(visibleColumns.map((c) => c.id));
+      return withUpdatedColumns(
+        prev,
+        prev.columns.map((col) =>
+          visibleIds.has(col.id) ? { ...col, width: targetWidth } : col
+        )
+      );
+    });
+  };
+
+  const handleMoveAccount = (accountId: string, direction: -1 | 1) => {
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const idx = prev.accounts.findIndex((a) => a.id === accountId);
+      const targetIdx = idx + direction;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= prev.accounts.length) {
+        return prev;
+      }
+      const nextAccounts = [...prev.accounts];
+      const [moved] = nextAccounts.splice(idx, 1);
+      nextAccounts.splice(targetIdx, 0, moved);
+      return { ...prev, accounts: nextAccounts };
+    });
+  };
+
+  const handleUpdateMutedKeywords = (keywords: string[]) => {
+    setWorkspace((prev) => (prev ? { ...prev, mutedKeywords: keywords } : prev));
+  };
+
+  const handleExportWorkspace = async (): Promise<boolean> => {
+    if (window.desktop) {
+      return window.desktop.exportWorkspace(workspace);
+    }
+    const blob = new Blob([JSON.stringify(workspace, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `multitimeline-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    return true;
+  };
+
+  const handleImportWorkspace = async (): Promise<boolean> => {
+    if (!window.desktop) {
+      return false;
+    }
+    const imported = await window.desktop.importWorkspace();
+    if (!imported) {
+      return false;
+    }
+    const normalized = normalizeWorkspaceState(imported);
+    resetColumnUnreadTracking();
+    setActiveColumnId(null);
+    setWorkspace(normalized);
+    if (window.desktop) {
+      void window.desktop
+        .setMinimizeToTray(Boolean(normalized.minimizeToTray))
+        .catch(() => {});
+    }
+    return true;
+  };
+
   const handleOpenQuickPostAccount = (account: AccountProfile) => {
     if (window.desktop) {
       void window.desktop
@@ -1086,9 +1192,11 @@ export function App() {
         onJumpToAccountUnread={handleJumpToAccountUnread}
         onReloadAll={() => setReloadSignal((n) => n + 1)}
         onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
+        onEqualizeColumnWidths={handleEqualizeColumnWidths}
         onOpenQuickPost={() => setQuickPostOpen(true)}
         onOpenAddColumn={() => setAddColumnOpen(true)}
         onOpenAccountManager={() => setAccountManagerOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsOpen(true)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleTheme={handleToggleTheme}
@@ -1149,6 +1257,7 @@ export function App() {
               column={column}
               account={account}
               unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
+              mutedKeywords={workspace.mutedKeywords ?? []}
               index={visibleIndex >= 0 ? visibleIndex : 0}
               totalCount={visibleColumns.length}
               isHidden={isHidden}
@@ -1164,6 +1273,7 @@ export function App() {
                   : null
               }
               reloadSignal={reloadSignal + (reloadSignalByAccount[account.id] ?? 0)}
+              safeReloadSignal={safeReloadSignal}
               scrollTopSignal={scrollTopSignal}
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
@@ -1218,6 +1328,7 @@ export function App() {
         onUpdateAccount={handleUpdateAccount}
         onToggleNotifications={handleToggleAccountNotifications}
         onToggleDmNotifications={handleToggleAccountDmNotifications}
+        onMoveAccount={handleMoveAccount}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}
       />
@@ -1239,6 +1350,17 @@ export function App() {
         accounts={workspace.accounts}
         onClose={() => setQuickPostOpen(false)}
         onSelectAccount={handleOpenQuickPostAccount}
+      />
+
+      <SettingsDialog
+        open={settingsOpen}
+        minimizeToTray={Boolean(workspace.minimizeToTray)}
+        mutedKeywords={workspace.mutedKeywords ?? []}
+        onClose={() => setSettingsOpen(false)}
+        onToggleMinimizeToTray={handleToggleMinimizeToTray}
+        onUpdateMutedKeywords={handleUpdateMutedKeywords}
+        onExportWorkspace={handleExportWorkspace}
+        onImportWorkspace={handleImportWorkspace}
       />
 
       <ShortcutsDialog

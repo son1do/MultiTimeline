@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Bell,
   BellOff,
   Check,
@@ -39,6 +41,7 @@ interface AccountManagerDialogProps {
   ) => void;
   onToggleNotifications: (accountId: string) => void;
   onToggleDmNotifications: (accountId: string) => void;
+  onMoveAccount: (accountId: string, direction: -1 | 1) => void;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
 }
@@ -54,6 +57,7 @@ export function AccountManagerDialog({
   onUpdateAccount,
   onToggleNotifications,
   onToggleDmNotifications,
+  onMoveAccount,
   onResetSession,
   onDeleteAccount,
 }: AccountManagerDialogProps) {
@@ -195,7 +199,7 @@ export function AccountManagerDialog({
                 <span className="field-hint">アカウントがまだ登録されていません。</span>
               </div>
             ) : (
-              accounts.map((account) => {
+              accounts.map((account, idx) => {
                 const count = columnCountByAccount[account.id] ?? 0;
                 const isEditing = editingAccountId === account.id;
                 if (isEditing) {
@@ -319,6 +323,26 @@ export function AccountManagerDialog({
                     </div>
 
                     <div className="account-row-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={idx === 0}
+                        onClick={() => onMoveAccount(account.id, -1)}
+                        title="上へ移動"
+                        aria-label={`${account.name}を上へ移動`}
+                      >
+                        <ArrowUp size={13} strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={idx === accounts.length - 1}
+                        onClick={() => onMoveAccount(account.id, 1)}
+                        title="下へ移動"
+                        aria-label={`${account.name}を下へ移動`}
+                      >
+                        <ArrowDown size={13} strokeWidth={1.75} />
+                      </button>
                       <button
                         type="button"
                         className="icon-btn"
