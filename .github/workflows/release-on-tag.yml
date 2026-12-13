@@ -1,0 +1,77 @@
+name: Release on Tag
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target tag name (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-on-tag-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-attach:
+    runs-on: windows-latest
+    steps:
+      - name: Resolve target tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "${{ inputs.tag }}"
+          } else {
+            "${{ github.ref_name }}"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Target tag: $tag"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build Windows binaries
+        run: |
+          npm run typecheck
+          npm run dist
+
+      - name: Create or update GitHub Release with exe assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $setupExe = (Get-ChildItem "release/MultiTimeline-Setup-*.exe" | Select-Object -First 1).FullName
+          $portableExe = (Get-ChildItem "release/MultiTimeline-Portable-*.exe" | Select-Object -First 1).FullName
+
+          if (-not $setupExe -or -not $portableExe) {
+            throw "Expected Windows exe artifacts were not found in release/"
+          }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists. Uploading exe assets with --clobber..."
+            gh release upload $tag $setupExe $portableExe --clobber
+          } else {
+            Write-Host "Creating new GitHub Release $tag..."
+            gh release create $tag $setupExe $portableExe --title $tag --generate-notes
+          }
