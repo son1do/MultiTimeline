@@ -22,11 +22,12 @@ interface TopBarProps {
   unreadByAccount: Record<string, UnreadCounts>;
   columnCount: number;
   visibleColumnCount: number;
-  filterAccountId: string | null;
+  hiddenAccountIds: string[];
   theme: ThemeMode;
   onSelectPreset: (presetId: string) => void;
   onOpenPresetManager: () => void;
-  onSelectFilterAccount: (accountId: string | null) => void;
+  onToggleAccountVisibility: (accountId: string) => void;
+  onShowAllAccounts: () => void;
   onJumpToAccountUnread: (accountId: string) => void;
   onReloadAll: () => void;
   onScrollAllTop: () => void;
@@ -42,11 +43,12 @@ export function TopBar({
   unreadByAccount,
   columnCount,
   visibleColumnCount,
-  filterAccountId,
+  hiddenAccountIds,
   theme,
   onSelectPreset,
   onOpenPresetManager,
-  onSelectFilterAccount,
+  onToggleAccountVisibility,
+  onShowAllAccounts,
   onJumpToAccountUnread,
   onReloadAll,
   onScrollAllTop,
@@ -92,16 +94,18 @@ export function TopBar({
 
         <div className="topbar-divider" />
 
-        <nav className="account-strip" aria-label="アカウント絞り込み">
+        <nav className="account-strip" aria-label="アカウント表示切替">
           <button
             type="button"
             className="account-pill"
-            data-active={filterAccountId === null}
-            onClick={() => onSelectFilterAccount(null)}
+            data-active={hiddenAccountIds.length === 0}
+            onClick={onShowAllAccounts}
+            title="全アカウントを表示"
           >
             すべて
           </button>
           {accounts.map((account) => {
+            const isVisible = !hiddenAccountIds.includes(account.id);
             const unread = unreadByAccount[account.id] ?? { notifications: 0, dm: 0 };
             const totalUnread = unread.notifications + unread.dm;
             const accountTitle = account.handle
@@ -120,18 +124,16 @@ export function TopBar({
               <div
                 key={account.id}
                 className="account-chip-group"
-                data-active={filterAccountId === account.id}
+                data-active={isVisible}
+                data-hidden-account={!isVisible}
               >
                 <button
                   type="button"
                   className="account-pill"
-                  data-active={filterAccountId === account.id}
-                  onClick={() =>
-                    onSelectFilterAccount(
-                      filterAccountId === account.id ? null : account.id
-                    )
-                  }
-                  title={`${accountTitle} で絞り込み`}
+                  data-active={isVisible}
+                  aria-pressed={isVisible}
+                  onClick={() => onToggleAccountVisibility(account.id)}
+                  title={isVisible ? `${accountTitle} を非表示にする` : `${accountTitle} を表示する`}
                 >
                   <span
                     className="color-dot"

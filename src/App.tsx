@@ -38,7 +38,7 @@ function withUpdatedColumns(
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
-  const [filterAccountId, setFilterAccountId] = useState<string | null>(null);
+  const [hiddenAccountIds, setHiddenAccountIds] = useState<string[]>([]);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
   const [presetManagerOpen, setPresetManagerOpen] = useState(false);
@@ -151,11 +151,11 @@ export function App() {
     if (!workspace) {
       return [];
     }
-    if (!filterAccountId) {
+    if (hiddenAccountIds.length === 0) {
       return workspace.columns;
     }
-    return workspace.columns.filter((col) => col.accountId === filterAccountId);
-  }, [workspace, filterAccountId]);
+    return workspace.columns.filter((col) => !hiddenAccountIds.includes(col.accountId));
+  }, [workspace, hiddenAccountIds]);
 
   const unreadByAccount = useMemo(() => {
     const aggregated: Record<string, UnreadCounts> = {};
@@ -420,7 +420,7 @@ export function App() {
       observer.disconnect();
       stage.removeEventListener('scroll', updateScrollFade);
     };
-  }, [updateScrollFade, workspace, filterAccountId]);
+  }, [updateScrollFade, workspace, hiddenAccountIds]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -508,7 +508,7 @@ export function App() {
       }
       const matchingIndices = prev.columns
         .map((col, idx) => ({ col, idx }))
-        .filter(({ col }) => !filterAccountId || col.accountId === filterAccountId);
+        .filter(({ col }) => !hiddenAccountIds.includes(col.accountId));
       const pos = matchingIndices.findIndex(({ col }) => col.id === columnId);
       const targetPos = pos + direction;
       if (pos < 0 || targetPos < 0 || targetPos >= matchingIndices.length) {
@@ -618,7 +618,7 @@ export function App() {
     if (presetId === activePresetId) {
       return;
     }
-    setFilterAccountId(null);
+    setHiddenAccountIds([]);
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -642,7 +642,7 @@ export function App() {
       payload.name,
       payload.copyCurrent ? workspace.columns : []
     );
-    setFilterAccountId(null);
+    setHiddenAccountIds([]);
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -682,7 +682,7 @@ export function App() {
       return;
     }
     const duplicated = createPreset(`${source.name} (コピー)`, source.columns);
-    setFilterAccountId(null);
+    setHiddenAccountIds([]);
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -722,7 +722,7 @@ export function App() {
       };
     });
     if (activePresetId === presetId) {
-      setFilterAccountId(null);
+      setHiddenAccountIds([]);
       setActiveColumnId(null);
       resetColumnUnreadTracking();
     }
@@ -774,9 +774,7 @@ export function App() {
     if (target && window.desktop) {
       void window.desktop.clearAccountSession(target.partition).catch(() => {});
     }
-    if (filterAccountId === accountId) {
-      setFilterAccountId(null);
-    }
+    setHiddenAccountIds((prev) => prev.filter((id) => id !== accountId));
     delete prevUnreadByAccountRef.current[accountId];
     delete lastNotifiedAtRef.current[accountId];
     for (const [colId, entry] of Object.entries(rawColumnUnreadRef.current)) {
@@ -879,6 +877,18 @@ export function App() {
 
   const highlightTimerRef = useRef<number | null>(null);
 
+  const handleToggleAccountVisibility = (accountId: string) => {
+    setHiddenAccountIds((prev) =>
+      prev.includes(accountId)
+        ? prev.filter((id) => id !== accountId)
+        : [...prev, accountId]
+    );
+  };
+
+  const handleShowAllAccounts = () => {
+    setHiddenAccountIds([]);
+  };
+
   const handleJumpToAccountUnread = (accountId: string) => {
     const accountColumns = workspace.columns.filter((col) => col.accountId === accountId);
     if (accountColumns.length === 0) {
@@ -899,9 +909,9 @@ export function App() {
       }) ??
       accountColumns[0];
 
-    if (filterAccountId && filterAccountId !== accountId) {
-      setFilterAccountId(null);
-    }
+    setHiddenAccountIds((prev) =>
+      prev.includes(accountId) ? prev.filter((id) => id !== accountId) : prev
+    );
 
     setActiveColumnId(targetCol.id);
     setHighlightedColumnId(targetCol.id);
@@ -936,11 +946,12 @@ export function App() {
         unreadByAccount={unreadByAccount}
         columnCount={workspace.columns.length}
         visibleColumnCount={visibleColumns.length}
-        filterAccountId={filterAccountId}
+        hiddenAccountIds={hiddenAccountIds}
         theme={workspace.theme}
         onSelectPreset={handleSelectPreset}
         onOpenPresetManager={() => setPresetManagerOpen(true)}
-        onSelectFilterAccount={setFilterAccountId}
+        onToggleAccountVisibility={handleToggleAccountVisibility}
+        onShowAllAccounts={handleShowAllAccounts}
         onJumpToAccountUnread={handleJumpToAccountUnread}
         onReloadAll={() => setReloadSignal((n) => n + 1)}
         onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
@@ -996,7 +1007,7 @@ export function App() {
           if (!account) {
             return null;
           }
-          const isHidden = Boolean(filterAccountId && column.accountId !== filterAccountId);
+          const isHidden = hiddenAccountIds.includes(column.accountId);
           const visibleIndex = visibleColumns.findIndex((c) => c.id === column.id);
           return (
             <TimelineColumnView
@@ -1057,7 +1068,9 @@ export function App() {
       <AddColumnDialog
         open={addColumnOpen}
         accounts={workspace.accounts}
-        defaultAccountId={filterAccountId}
+        defaultAccountId={
+          workspace.accounts.find((a) => !hiddenAccountIds.includes(a.id))?.id ?? null
+        }
         onClose={() => setAddColumnOpen(false)}
         onSubmit={handleAddColumn}
       />

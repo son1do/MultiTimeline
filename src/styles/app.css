@@ -214,6 +214,16 @@ select:focus-visible {
   border-color: var(--border-strong);
 }
 
+.account-chip-group[data-hidden-account='true'] .account-pill {
+  opacity: 0.45;
+  text-decoration: line-through;
+  text-decoration-color: var(--text-muted);
+}
+
+.account-chip-group[data-hidden-account='true']:hover .account-pill {
+  opacity: 0.8;
+}
+
 .account-pill {
   display: inline-flex;
   align-items: center;
