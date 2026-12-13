@@ -8,6 +8,7 @@ import {
   SERVICE_CHAR_LIMITS,
   SERVICE_META,
 } from '../../shared/types';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface QuickPostDialogProps {
   open: boolean;
@@ -186,8 +187,13 @@ export function QuickPostDialog({
                         className="color-dot"
                         style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
                       />
-                      <span className="service-badge" data-service={svc}>
-                        {SERVICE_META[svc].shortLabel}
+                      <span
+                        className="service-badge"
+                        data-service={svc}
+                        title={SERVICE_META[svc].label}
+                        aria-label={SERVICE_META[svc].label}
+                      >
+                        <ServiceGlyph service={svc} size={11} />
                       </span>
                       <span className="account-row-name">
                         {account.name}

@@ -21,6 +21,7 @@ import {
   SERVICE_META,
   SERVICE_ORDER,
 } from '../../shared/types';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface AccountManagerDialogProps {
   open: boolean;
@@ -423,8 +424,13 @@ export function AccountManagerDialog({
                       />
                       <div className="account-row-text">
                         <span className="account-row-name">
-                          <span className="service-badge" data-service={accountService}>
-                            {SERVICE_META[accountService].shortLabel}
+                          <span
+                            className="service-badge"
+                            data-service={accountService}
+                            title={SERVICE_META[accountService].label}
+                            aria-label={SERVICE_META[accountService].label}
+                          >
+                            <ServiceGlyph service={accountService} size={11} />
                           </span>
                           {account.name}
                           {account.handle ? ` (@${account.handle})` : ''}

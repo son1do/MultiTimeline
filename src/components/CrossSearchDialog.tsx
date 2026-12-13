@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { AccountProfile, ServiceKind } from '../../shared/types';
 import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface CrossSearchDialogProps {
   open: boolean;
@@ -159,8 +160,13 @@ export function CrossSearchDialog({
                       className="color-dot"
                       style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
                     />
-                    <span className="service-badge" data-service={svc}>
-                      {SERVICE_META[svc].shortLabel}
+                    <span
+                      className="service-badge"
+                      data-service={svc}
+                      title={SERVICE_META[svc].label}
+                      aria-label={SERVICE_META[svc].label}
+                    >
+                      <ServiceGlyph service={svc} size={11} />
                     </span>
                     <span className="account-row-name">
                       {account.name}
