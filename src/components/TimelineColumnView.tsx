@@ -1007,117 +1007,134 @@ export function TimelineColumnView({
 
       <div className="column-loading-bar" data-loading={isLoading} />
 
-      {settingsOpen && (
-        <div className="column-settings-bar">
-          <form
-            className="column-url-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              navigateTo(urlDraft, 'custom');
-            }}
-          >
-            <input
-              type="text"
-              className="text-input"
-              value={urlDraft}
-              onChange={(e) => setUrlDraft(e.target.value)}
-              placeholder={`${normalizeInstanceOrigin(service, account.instanceUrl)}/...`}
-              aria-label="カスタムURL"
-            />
-            <button type="submit" className="btn">
-              移動
-            </button>
-          </form>
-
-          <div className="column-settings-row">
-            <span className="column-settings-label">
-              自動更新
-              {autoRefreshRemainingSec !== null && (
-                <>
-                  {' '}
-                  <span className="mono-value">
-                    （残り {formatCountdown(autoRefreshRemainingSec)}）
-                  </span>
-                </>
-              )}
-            </span>
-            <select
-              className="select-input"
-              value={column.autoRefreshSec}
-              onChange={(e) =>
-                onUpdateColumn(column.id, {
-                  autoRefreshSec: Number(e.target.value) as AutoRefreshInterval,
-                })
-              }
+      <div
+        className="column-settings-accordion"
+        data-open={settingsOpen}
+        aria-hidden={!settingsOpen}
+      >
+        <div className="column-settings-inner">
+          <div className="column-settings-bar">
+            <form
+              className="column-url-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigateTo(urlDraft, 'custom');
+              }}
             >
-              {AUTO_REFRESH_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="column-settings-row">
-            <label className="checkbox-row" style={{ fontSize: '11.5px' }}>
               <input
-                type="checkbox"
-                checked={Boolean(column.cleanMode)}
-                onChange={(e) =>
-                  onUpdateColumn(column.id, { cleanMode: e.target.checked })
-                }
+                type="text"
+                className="text-input"
+                value={urlDraft}
+                onChange={(e) => setUrlDraft(e.target.value)}
+                placeholder={`${normalizeInstanceOrigin(service, account.instanceUrl)}/...`}
+                aria-label="カスタムURL"
+                tabIndex={settingsOpen ? 0 : -1}
               />
-              <span>クリーン表示（広告・ミュートワード非表示）</span>
-            </label>
-          </div>
+              <button
+                type="submit"
+                className="btn"
+                tabIndex={settingsOpen ? 0 : -1}
+              >
+                移動
+              </button>
+            </form>
 
-          <div className="column-settings-row">
-            <span className="column-settings-label">
-              幅 <span className="mono-value">{column.width}px</span>
-            </span>
-            <div className="column-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => onMoveColumn(column.id, -1)}
-                disabled={index === 0}
-                title="左へ移動"
-                aria-label="左へ移動"
+            <div className="column-settings-row">
+              <span className="column-settings-label">
+                自動更新
+                {autoRefreshRemainingSec !== null && (
+                  <>
+                    {' '}
+                    <span className="mono-value">
+                      （残り {formatCountdown(autoRefreshRemainingSec)}）
+                    </span>
+                  </>
+                )}
+              </span>
+              <select
+                className="select-input"
+                value={column.autoRefreshSec}
+                tabIndex={settingsOpen ? 0 : -1}
+                onChange={(e) =>
+                  onUpdateColumn(column.id, {
+                    autoRefreshSec: Number(e.target.value) as AutoRefreshInterval,
+                  })
+                }
               >
-                <ArrowLeft size={14} strokeWidth={1.75} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => onMoveColumn(column.id, 1)}
-                disabled={index === totalCount - 1}
-                title="右へ移動"
-                aria-label="右へ移動"
-              >
-                <ArrowRight size={14} strokeWidth={1.75} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={handleOpenExternal}
-                title="外部ブラウザで開く"
-                aria-label="外部ブラウザで開く"
-              >
-                <ExternalLink size={14} strokeWidth={1.75} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => onRemoveColumn(column.id)}
-                title="このカラムを削除"
-                aria-label="このカラムを削除"
-              >
-                <Trash2 size={14} strokeWidth={1.75} />
-              </button>
+                {AUTO_REFRESH_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="column-settings-row">
+              <label className="checkbox-row" style={{ fontSize: '11.5px' }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(column.cleanMode)}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  onChange={(e) =>
+                    onUpdateColumn(column.id, { cleanMode: e.target.checked })
+                  }
+                />
+                <span>クリーン表示（広告・ミュートワード非表示）</span>
+              </label>
+            </div>
+
+            <div className="column-settings-row">
+              <span className="column-settings-label">
+                幅 <span className="mono-value">{column.width}px</span>
+              </span>
+              <div className="column-actions">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => onMoveColumn(column.id, -1)}
+                  disabled={index === 0}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="左へ移動"
+                  aria-label="左へ移動"
+                >
+                  <ArrowLeft size={14} strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => onMoveColumn(column.id, 1)}
+                  disabled={index === totalCount - 1}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="右へ移動"
+                  aria-label="右へ移動"
+                >
+                  <ArrowRight size={14} strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={handleOpenExternal}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="外部ブラウザで開く"
+                  aria-label="外部ブラウザで開く"
+                >
+                  <ExternalLink size={14} strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => onRemoveColumn(column.id)}
+                  tabIndex={settingsOpen ? 0 : -1}
+                  title="このカラムを削除"
+                  aria-label="このカラムを削除"
+                >
+                  <Trash2 size={14} strokeWidth={1.75} />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      )}
+      </div>
 
       <div className="webview-frame">
         {isElectronRuntime ? (

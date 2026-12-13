@@ -21,6 +21,7 @@ import {
   getServiceSearchUrl,
   normalizeInstanceOrigin,
   SERVICE_META,
+  THEME_META,
 } from '../shared/types';
 
 const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
@@ -87,6 +88,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [reloadSignal, setReloadSignal] = useState(0);
   const [safeReloadSignal, setSafeReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
@@ -110,6 +112,18 @@ export function App() {
   const deckStageRef = useRef<HTMLElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 1800);
+  }, []);
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
   const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
@@ -262,6 +276,9 @@ export function App() {
       unsubscribeOpenInAccount?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
+      }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
@@ -632,6 +649,7 @@ export function App() {
       switch (action.type) {
         case 'reload-all':
           setReloadSignal((n) => n + 1);
+          showToast('全カラムを再読み込みしました');
           break;
         case 'add-column':
           if (workspace && workspace.accounts.length > 0) {
@@ -650,6 +668,7 @@ export function App() {
           break;
         case 'scroll-all-top':
           setScrollTopSignal((n) => n + 1);
+          showToast('全カラムを先頭へ戻しました');
           break;
         case 'toggle-active-readonly': {
           const targetCol =
@@ -945,6 +964,7 @@ export function App() {
     if (presetId === activePresetId) {
       return;
     }
+    const targetPreset = presets.find((p) => p.id === presetId);
     setActiveColumnId(null);
     resetColumnUnreadTracking();
     setWorkspace((prev) => {
@@ -961,6 +981,9 @@ export function App() {
         columns: target.columns,
       };
     });
+    if (targetPreset) {
+      showToast(`ワークスペース: ${targetPreset.name}`);
+    }
   };
 
   const handleCreatePreset = (payload: { name: string; copyCurrent: boolean }) => {
@@ -1325,22 +1348,23 @@ export function App() {
     if (window.desktop) {
       void window.desktop.setMinimizeToTray(next).catch(() => {});
     }
+    showToast(`トレイ常駐: ${next ? 'ON' : 'OFF'}`);
   };
 
   const handleToggleUnifyBackgroundTheme = () => {
+    const next = workspace.unifyBackgroundTheme === false;
     setWorkspace((prev) =>
-      prev
-        ? { ...prev, unifyBackgroundTheme: prev.unifyBackgroundTheme === false }
-        : prev
+      prev ? { ...prev, unifyBackgroundTheme: next } : prev
     );
+    showToast(`背景色統一: ${next ? 'ON' : 'OFF'}`);
   };
 
   const handleToggleQuietColumnHeaders = () => {
+    const next = !Boolean(workspace.quietColumnHeaders);
     setWorkspace((prev) =>
-      prev
-        ? { ...prev, quietColumnHeaders: !Boolean(prev.quietColumnHeaders) }
-        : prev
+      prev ? { ...prev, quietColumnHeaders: next } : prev
     );
+    showToast(`静音ヘッダー: ${next ? 'ON' : 'OFF'}`);
   };
 
   const handleEqualizeColumnWidths = () => {
@@ -1369,6 +1393,11 @@ export function App() {
         )
       );
     });
+    showToast(
+      alreadyFitted
+        ? '全カラムを 440px に統一しました'
+        : `全カラムを均等幅（${targetWidth}px）に揃えました`
+    );
   };
 
   const handleMoveAccount = (accountId: string, direction: -1 | 1) => {
@@ -1509,6 +1538,7 @@ export function App() {
     });
 
     setActiveColumnId(firstNewId);
+    showToast(`「${payload.query}」を ${newColumns.length} カラムで検索`);
     window.requestAnimationFrame(() => {
       const el = document.querySelector(`[data-column-id="${firstNewId}"]`);
       el?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
@@ -1517,18 +1547,15 @@ export function App() {
 
   const handleSelectTheme = (nextTheme: ThemeMode) => {
     setWorkspace((prev) => (prev ? { ...prev, theme: nextTheme } : prev));
+    showToast(`テーマ: ${THEME_META[nextTheme].label}`);
   };
 
   const handleToggleTheme = () => {
     const order: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
-    setWorkspace((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      const idx = order.indexOf(prev.theme);
-      const nextTheme = order[(idx + 1) % order.length];
-      return { ...prev, theme: nextTheme };
-    });
+    const idx = order.indexOf(workspace.theme);
+    const nextTheme = order[(idx + 1) % order.length];
+    setWorkspace((prev) => (prev ? { ...prev, theme: nextTheme } : prev));
+    showToast(`テーマ: ${THEME_META[nextTheme].label}`);
   };
 
   return (
@@ -1551,8 +1578,14 @@ export function App() {
         onToggleAccountVisibility={handleToggleAccountVisibility}
         onShowAllAccounts={handleShowAllAccounts}
         onJumpToAccountUnread={handleJumpToAccountUnread}
-        onReloadAll={() => setReloadSignal((n) => n + 1)}
-        onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
+        onReloadAll={() => {
+          setReloadSignal((n) => n + 1);
+          showToast('全カラムを再読み込みしました');
+        }}
+        onScrollAllTop={() => {
+          setScrollTopSignal((n) => n + 1);
+          showToast('全カラムを先頭へ戻しました');
+        }}
         onEqualizeColumnWidths={handleEqualizeColumnWidths}
         onOpenCrossSearch={() => setCrossSearchOpen(true)}
         onOpenQuickPost={() => setQuickPostOpen(true)}
@@ -1747,6 +1780,15 @@ export function App() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
+
+      <div
+        className="status-toast"
+        data-visible={Boolean(toastMessage)}
+        role="status"
+        aria-live="polite"
+      >
+        {toastMessage ?? ''}
+      </div>
     </div>
   );
 }
