@@ -1,0 +1,522 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpToLine,
+  ChevronLeft,
+  ExternalLink,
+  Lock,
+  LockOpen,
+  Minimize2,
+  Maximize2,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
+import type {
+  AccountProfile,
+  AutoRefreshInterval,
+  ColumnViewKind,
+  TimelineColumn,
+} from '../../shared/types';
+import { ACCENT_COLORS, VIEW_PRESETS } from '../../shared/types';
+import type { ElectronWebViewElement } from '../types/webview';
+import {
+  COMPACT_MODE_CSS,
+  READ_ONLY_LOCK_CSS,
+  SCROLL_TO_TOP_SCRIPT,
+} from '../lib/webviewScripts';
+
+interface TimelineColumnViewProps {
+  column: TimelineColumn;
+  account: AccountProfile;
+  index: number;
+  totalCount: number;
+  reloadSignal: number;
+  scrollTopSignal: number;
+  onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
+  onMoveColumn: (columnId: string, direction: -1 | 1) => void;
+  onRemoveColumn: (columnId: string) => void;
+  onResizeStateChange: (isResizing: boolean) => void;
+}
+
+const MIN_COLUMN_WIDTH = 320;
+const MAX_COLUMN_WIDTH = 760;
+
+const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }> = [
+  { value: 0, label: 'オフ' },
+  { value: 60, label: '1分ごと' },
+  { value: 180, label: '3分ごと' },
+  { value: 300, label: '5分ごと' },
+  { value: 600, label: '10分ごと' },
+];
+
+function normalizeXUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return 'https://x.com/home';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/')) {
+    return `https://x.com${trimmed}`;
+  }
+  return `https://x.com/${trimmed}`;
+}
+
+export function TimelineColumnView({
+  column,
+  account,
+  index,
+  totalCount,
+  reloadSignal,
+  scrollTopSignal,
+  onUpdateColumn,
+  onMoveColumn,
+  onRemoveColumn,
+  onResizeStateChange,
+}: TimelineColumnViewProps) {
+  const webviewRef = useRef<ElectronWebViewElement | null>(null);
+  const initialUrlRef = useRef<string>(column.url);
+  const compactCssKeyRef = useRef<string | null>(null);
+  const readOnlyCssKeyRef = useRef<string | null>(null);
+  const isDomReadyRef = useRef(false);
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(column.url);
+  const [isResizing, setIsResizing] = useState(false);
+
+  const isElectronRuntime = Boolean(window.desktop);
+  const accent = ACCENT_COLORS[account.color];
+
+  const syncInjectedStyles = async (
+    webview: ElectronWebViewElement,
+    compactMode: boolean,
+    readOnly: boolean
+  ) => {
+    if (!isDomReadyRef.current) {
+      return;
+    }
+
+    try {
+      if (compactMode && !compactCssKeyRef.current) {
+        compactCssKeyRef.current = await webview.insertCSS(COMPACT_MODE_CSS);
+      } else if (!compactMode && compactCssKeyRef.current) {
+        await webview.removeInsertedCSS(compactCssKeyRef.current);
+        compactCssKeyRef.current = null;
+      }
+    } catch {
+      compactCssKeyRef.current = null;
+    }
+
+    try {
+      if (readOnly && !readOnlyCssKeyRef.current) {
+        readOnlyCssKeyRef.current = await webview.insertCSS(READ_ONLY_LOCK_CSS);
+      } else if (!readOnly && readOnlyCssKeyRef.current) {
+        await webview.removeInsertedCSS(readOnlyCssKeyRef.current);
+        readOnlyCssKeyRef.current = null;
+      }
+    } catch {
+      readOnlyCssKeyRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    setUrlDraft(column.url);
+  }, [column.url]);
+
+  useEffect(() => {
+    const webview = webviewRef.current;
+    if (!webview || !isElectronRuntime) {
+      return;
+    }
+
+    const handleStartLoading = () => setIsLoading(true);
+    const handleStopLoading = () => setIsLoading(false);
+
+    const handleDomReady = () => {
+      isDomReadyRef.current = true;
+      compactCssKeyRef.current = null;
+      readOnlyCssKeyRef.current = null;
+      void syncInjectedStyles(webview, column.compactMode, column.readOnly);
+    };
+
+    const handleDidNavigate = () => {
+      try {
+        const currentUrl = webview.getURL();
+        if (currentUrl) {
+          setUrlDraft(currentUrl);
+        }
+      } catch {
+        // Ignore if webview not ready
+      }
+    };
+
+    webview.addEventListener('did-start-loading', handleStartLoading);
+    webview.addEventListener('did-stop-loading', handleStopLoading);
+    webview.addEventListener('dom-ready', handleDomReady);
+    webview.addEventListener('did-navigate', handleDidNavigate);
+    webview.addEventListener('did-navigate-in-page', handleDidNavigate);
+
+    return () => {
+      webview.removeEventListener('did-start-loading', handleStartLoading);
+      webview.removeEventListener('did-stop-loading', handleStopLoading);
+      webview.removeEventListener('dom-ready', handleDomReady);
+      webview.removeEventListener('did-navigate', handleDidNavigate);
+      webview.removeEventListener('did-navigate-in-page', handleDidNavigate);
+    };
+  }, [isElectronRuntime, column.compactMode, column.readOnly]);
+
+  useEffect(() => {
+    const webview = webviewRef.current;
+    if (!webview || !isElectronRuntime) {
+      return;
+    }
+    void syncInjectedStyles(webview, column.compactMode, column.readOnly);
+  }, [column.compactMode, column.readOnly, isElectronRuntime]);
+
+  useEffect(() => {
+    if (reloadSignal === 0) {
+      return;
+    }
+    webviewRef.current?.reload();
+  }, [reloadSignal]);
+
+  useEffect(() => {
+    if (scrollTopSignal === 0) {
+      return;
+    }
+    void webviewRef.current?.executeJavaScript(SCROLL_TO_TOP_SCRIPT).catch(() => {});
+  }, [scrollTopSignal]);
+
+  useEffect(() => {
+    if (!isElectronRuntime || column.autoRefreshSec <= 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      webviewRef.current?.reload();
+    }, column.autoRefreshSec * 1000);
+    return () => window.clearInterval(timer);
+  }, [column.autoRefreshSec, isElectronRuntime]);
+
+  const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
+    const normalized = normalizeXUrl(targetUrl);
+    onUpdateColumn(column.id, {
+      url: normalized,
+      ...(viewKind ? { viewKind, title: VIEW_PRESETS[viewKind].label } : {}),
+    });
+    setUrlDraft(normalized);
+    if (webviewRef.current && isElectronRuntime) {
+      void webviewRef.current.loadURL(normalized).catch(() => {});
+    }
+  };
+
+  const handleViewChange = (nextKind: ColumnViewKind) => {
+    if (nextKind === 'custom') {
+      onUpdateColumn(column.id, { viewKind: 'custom', title: VIEW_PRESETS.custom.label });
+      setSettingsOpen(true);
+      return;
+    }
+    navigateTo(VIEW_PRESETS[nextKind].defaultUrl, nextKind);
+  };
+
+  const handleGoBack = () => {
+    const webview = webviewRef.current;
+    if (webview && webview.canGoBack()) {
+      webview.goBack();
+    }
+  };
+
+  const handleReload = () => {
+    webviewRef.current?.reload();
+  };
+
+  const handleScrollTop = () => {
+    void webviewRef.current?.executeJavaScript(SCROLL_TO_TOP_SCRIPT).catch(() => {});
+  };
+
+  const handleOpenExternal = () => {
+    const currentUrl = isElectronRuntime
+      ? webviewRef.current?.getURL() || column.url
+      : column.url;
+    if (window.desktop) {
+      void window.desktop.openExternal(currentUrl);
+    } else {
+      window.open(currentUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = column.width;
+    setIsResizing(true);
+    onResizeStateChange(true);
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const nextWidth = Math.min(
+        MAX_COLUMN_WIDTH,
+        Math.max(MIN_COLUMN_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX)))
+      );
+      onUpdateColumn(column.id, { width: nextWidth });
+    };
+
+    const handlePointerUp = () => {
+      setIsResizing(false);
+      onResizeStateChange(false);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
+  return (
+    <section
+      className="timeline-column"
+      style={{ width: `${column.width}px` }}
+      aria-label={`${account.name} - ${column.title}`}
+    >
+      <div
+        className="column-accent-bar"
+        style={{ backgroundColor: accent.hex }}
+      />
+
+      <header className="column-header">
+        <div className="column-identity">
+          <span
+            className="color-dot"
+            style={{ backgroundColor: accent.hex }}
+          />
+          <span
+            className="column-account-name"
+            title={account.handle ? `${account.name} (@${account.handle})` : account.name}
+          >
+            {account.name}
+          </span>
+
+          <select
+            className="column-view-select"
+            value={column.viewKind}
+            onChange={(e) => handleViewChange(e.target.value as ColumnViewKind)}
+            aria-label="表示ビュー"
+          >
+            {(Object.keys(VIEW_PRESETS) as ColumnViewKind[]).map((kind) => (
+              <option key={kind} value={kind}>
+                {VIEW_PRESETS[kind].label}
+              </option>
+            ))}
+          </select>
+
+          {column.readOnly && (
+            <span className="readonly-tag" title="誤爆防止のため閲覧専用ロック中">
+              RO
+            </span>
+          )}
+        </div>
+
+        <div className="column-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={handleGoBack}
+            title="戻る"
+            aria-label="戻る"
+          >
+            <ChevronLeft size={14} strokeWidth={1.75} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={handleScrollTop}
+            title="先頭へスクロール"
+            aria-label="先頭へスクロール"
+          >
+            <ArrowUpToLine size={13} strokeWidth={1.75} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={handleReload}
+            title="再読み込み"
+            aria-label="再読み込み"
+          >
+            <RefreshCw size={13} strokeWidth={1.75} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            data-locked={column.readOnly}
+            onClick={() => onUpdateColumn(column.id, { readOnly: !column.readOnly })}
+            title={column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化（誤爆防止）'}
+            aria-label={column.readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化'}
+          >
+            {column.readOnly ? (
+              <Lock size={13} strokeWidth={1.8} />
+            ) : (
+              <LockOpen size={13} strokeWidth={1.75} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            data-active={column.compactMode}
+            onClick={() => onUpdateColumn(column.id, { compactMode: !column.compactMode })}
+            title={column.compactMode ? '標準レイアウトに戻す' : 'コンパクト表示（サイドバー非表示）'}
+            aria-label="コンパクト表示切替"
+          >
+            {column.compactMode ? (
+              <Minimize2 size={13} strokeWidth={1.75} />
+            ) : (
+              <Maximize2 size={13} strokeWidth={1.75} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            data-active={settingsOpen}
+            onClick={() => setSettingsOpen((prev) => !prev)}
+            title="カラム設定"
+            aria-label="カラム設定"
+          >
+            <SlidersHorizontal size={13} strokeWidth={1.75} />
+          </button>
+        </div>
+      </header>
+
+      <div className="column-loading-bar" data-loading={isLoading} />
+
+      {settingsOpen && (
+        <div className="column-settings-bar">
+          <form
+            className="column-url-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigateTo(urlDraft, 'custom');
+            }}
+          >
+            <input
+              type="text"
+              className="text-input"
+              value={urlDraft}
+              onChange={(e) => setUrlDraft(e.target.value)}
+              placeholder="https://x.com/..."
+              aria-label="カスタムURL"
+            />
+            <button type="submit" className="btn">
+              移動
+            </button>
+          </form>
+
+          <div className="column-settings-row">
+            <span className="column-settings-label">自動更新</span>
+            <select
+              className="select-input"
+              value={column.autoRefreshSec}
+              onChange={(e) =>
+                onUpdateColumn(column.id, {
+                  autoRefreshSec: Number(e.target.value) as AutoRefreshInterval,
+                })
+              }
+            >
+              {AUTO_REFRESH_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="column-settings-row">
+            <span className="column-settings-label">
+              幅 <span className="mono-value">{column.width}px</span>
+            </span>
+            <div className="column-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => onMoveColumn(column.id, -1)}
+                disabled={index === 0}
+                title="左へ移動"
+                aria-label="左へ移動"
+              >
+                <ArrowLeft size={14} strokeWidth={1.75} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => onMoveColumn(column.id, 1)}
+                disabled={index === totalCount - 1}
+                title="右へ移動"
+                aria-label="右へ移動"
+              >
+                <ArrowRight size={14} strokeWidth={1.75} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={handleOpenExternal}
+                title="外部ブラウザで開く"
+                aria-label="外部ブラウザで開く"
+              >
+                <ExternalLink size={14} strokeWidth={1.75} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => onRemoveColumn(column.id)}
+                title="このカラムを削除"
+                aria-label="このカラムを削除"
+              >
+                <Trash2 size={14} strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="webview-frame">
+        {isElectronRuntime ? (
+          <webview
+            ref={webviewRef}
+            className="webview-element"
+            src={initialUrlRef.current}
+            partition={account.partition}
+            allowpopups={true}
+            webpreferences="contextIsolation=yes"
+          />
+        ) : (
+          <div className="webview-fallback">
+            <strong>Electron WebView プレビュー枠</strong>
+            <span>
+              アカウント: <code>{account.name}</code> / Partition:{' '}
+              <code>{account.partition}</code>
+            </span>
+            <span>
+              URL: <code>{column.url}</code>
+            </span>
+            <span>
+              状態: {column.readOnly ? '閲覧専用ロック ON' : '通常操作'} /{' '}
+              {column.compactMode ? 'コンパクト表示' : '標準表示'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div
+        className="column-resize-handle"
+        data-resizing={isResizing}
+        onPointerDown={handleResizePointerDown}
+        title="ドラッグしてカラム幅を変更"
+      />
+    </section>
+  );
+}
