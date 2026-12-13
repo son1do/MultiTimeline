@@ -20,7 +20,18 @@ export interface AccountProfile {
   color: AccentColorId;
   partition: string;
   defaultReadOnly: boolean;
+  notificationsEnabled?: boolean;
   createdAt: number;
+}
+
+export interface UnreadCounts {
+  notifications: number;
+  dm: number;
+}
+
+export interface DesktopNotificationPayload {
+  title: string;
+  body: string;
 }
 
 export interface TimelineColumn {
@@ -47,6 +58,7 @@ export interface DesktopBridge {
   saveWorkspace: (state: WorkspaceState) => Promise<void>;
   clearAccountSession: (partition: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  showNotification: (payload: DesktopNotificationPayload) => Promise<void>;
   getPlatform: () => string;
 }
 

@@ -1,9 +1,12 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, session, shell } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { WorkspaceState } from '../shared/types';
+import type { DesktopNotificationPayload, WorkspaceState } from '../shared/types';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
+const APP_USER_MODEL_ID = 'com.multitimeline.app';
+
+let primaryWindow: BrowserWindow | null = null;
 
 const ALLOWED_POPUP_HOSTS = new Set([
   'x.com',
@@ -85,6 +88,13 @@ async function createMainWindow(): Promise<BrowserWindow> {
     await mainWindow.loadFile(indexPath);
   }
 
+  primaryWindow = mainWindow;
+  mainWindow.on('closed', () => {
+    if (primaryWindow === mainWindow) {
+      primaryWindow = null;
+    }
+  });
+
   return mainWindow;
 }
 
@@ -155,6 +165,33 @@ ipcMain.handle('shell:openExternal', async (_event, url: string): Promise<void> 
     await shell.openExternal(url);
   }
 });
+
+ipcMain.handle(
+  'notification:show',
+  async (_event, payload: DesktopNotificationPayload): Promise<void> => {
+    if (!Notification.isSupported()) {
+      return;
+    }
+    const title = typeof payload?.title === 'string' ? payload.title.slice(0, 120) : '';
+    const body = typeof payload?.body === 'string' ? payload.body.slice(0, 240) : '';
+    if (!title || !body) {
+      return;
+    }
+    const notification = new Notification({ title, body });
+    notification.on('click', () => {
+      if (primaryWindow && !primaryWindow.isDestroyed()) {
+        if (primaryWindow.isMinimized()) {
+          primaryWindow.restore();
+        }
+        primaryWindow.show();
+        primaryWindow.focus();
+      }
+    });
+    notification.show();
+  }
+);
+
+app.setAppUserModelId(APP_USER_MODEL_ID);
 
 app.whenReady().then(() => {
   void createMainWindow();
