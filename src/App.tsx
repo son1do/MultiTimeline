@@ -10,6 +10,7 @@ import type {
 import {
   createAccount,
   createColumn,
+  createPreset,
   loadWorkspaceState,
   saveWorkspaceState,
 } from './lib/workspaceStorage';
@@ -17,12 +18,29 @@ import { TopBar } from './components/TopBar';
 import { TimelineColumnView } from './components/TimelineColumnView';
 import { AddColumnDialog } from './components/AddColumnDialog';
 import { AccountManagerDialog } from './components/AccountManagerDialog';
+import { PresetManagerDialog } from './components/PresetManagerDialog';
+
+function withUpdatedColumns(
+  prev: WorkspaceState,
+  nextColumns: TimelineColumn[]
+): WorkspaceState {
+  const presets = prev.presets ?? [];
+  const activeId = prev.activePresetId;
+  return {
+    ...prev,
+    columns: nextColumns,
+    presets: presets.map((preset) =>
+      preset.id === activeId ? { ...preset, columns: nextColumns } : preset
+    ),
+  };
+}
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
   const [filterAccountId, setFilterAccountId] = useState<string | null>(null);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
+  const [presetManagerOpen, setPresetManagerOpen] = useState(false);
   const [reloadSignal, setReloadSignal] = useState(0);
   const [scrollTopSignal, setScrollTopSignal] = useState(0);
   const [isAnyResizing, setIsAnyResizing] = useState(false);
@@ -190,7 +208,7 @@ export function App() {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) {
         return;
       }
-      if (addColumnOpen || accountManagerOpen) {
+      if (addColumnOpen || accountManagerOpen || presetManagerOpen) {
         return;
       }
 
@@ -235,12 +253,12 @@ export function App() {
           setActiveColumnId(targetCol.id);
           setWorkspace((prev) =>
             prev
-              ? {
-                  ...prev,
-                  columns: prev.columns.map((col) =>
+              ? withUpdatedColumns(
+                  prev,
+                  prev.columns.map((col) =>
                     col.id === targetCol.id ? { ...col, readOnly: !col.readOnly } : col
-                  ),
-                }
+                  )
+                )
               : prev
           );
         }
@@ -261,23 +279,31 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [workspace, visibleColumns, activeColumnId, addColumnOpen, accountManagerOpen]);
+  }, [
+    workspace,
+    visibleColumns,
+    activeColumnId,
+    addColumnOpen,
+    accountManagerOpen,
+    presetManagerOpen,
+  ]);
 
   if (!workspace) {
     return <div className="app-shell" />;
   }
+
+  const presets = workspace.presets ?? [];
+  const activePresetId = workspace.activePresetId ?? presets[0]?.id ?? '';
 
   const handleUpdateColumn = (columnId: string, patch: Partial<TimelineColumn>) => {
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
       }
-      return {
-        ...prev,
-        columns: prev.columns.map((col) =>
-          col.id === columnId ? { ...col, ...patch } : col
-        ),
-      };
+      return withUpdatedColumns(
+        prev,
+        prev.columns.map((col) => (col.id === columnId ? { ...col, ...patch } : col))
+      );
     });
   };
 
@@ -294,7 +320,7 @@ export function App() {
       const nextColumns = [...prev.columns];
       const [moved] = nextColumns.splice(idx, 1);
       nextColumns.splice(targetIdx, 0, moved);
-      return { ...prev, columns: nextColumns };
+      return withUpdatedColumns(prev, nextColumns);
     });
   };
 
@@ -320,7 +346,7 @@ export function App() {
       const adjustedTargetIdx = nextColumns.findIndex((c) => c.id === targetId);
       const insertIdx = edge === 'left' ? adjustedTargetIdx : adjustedTargetIdx + 1;
       nextColumns.splice(insertIdx, 0, moved);
-      return { ...prev, columns: nextColumns };
+      return withUpdatedColumns(prev, nextColumns);
     });
   };
 
@@ -337,10 +363,10 @@ export function App() {
       if (!prev) {
         return prev;
       }
-      return {
-        ...prev,
-        columns: prev.columns.filter((col) => col.id !== columnId),
-      };
+      return withUpdatedColumns(
+        prev,
+        prev.columns.filter((col) => col.id !== columnId)
+      );
     });
   };
 
@@ -365,8 +391,122 @@ export function App() {
       compactMode: payload.compactMode,
     });
     setWorkspace((prev) =>
-      prev ? { ...prev, columns: [...prev.columns, nextColumn] } : prev
+      prev ? withUpdatedColumns(prev, [...prev.columns, nextColumn]) : prev
     );
+  };
+
+  const handleSelectPreset = (presetId: string) => {
+    if (presetId === activePresetId) {
+      return;
+    }
+    setFilterAccountId(null);
+    setActiveColumnId(null);
+    setColumnUnreadMap({});
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const target = (prev.presets ?? []).find((p) => p.id === presetId);
+      if (!target) {
+        return prev;
+      }
+      return {
+        ...prev,
+        activePresetId: target.id,
+        columns: target.columns,
+      };
+    });
+  };
+
+  const handleCreatePreset = (payload: { name: string; copyCurrent: boolean }) => {
+    const nextPreset = createPreset(
+      payload.name,
+      payload.copyCurrent ? workspace.columns : []
+    );
+    setFilterAccountId(null);
+    setActiveColumnId(null);
+    setColumnUnreadMap({});
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      return {
+        ...prev,
+        presets: [...(prev.presets ?? []), nextPreset],
+        activePresetId: nextPreset.id,
+        columns: nextPreset.columns,
+      };
+    });
+  };
+
+  const handleRenamePreset = (presetId: string, nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed) {
+      return;
+    }
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      return {
+        ...prev,
+        presets: (prev.presets ?? []).map((preset) =>
+          preset.id === presetId ? { ...preset, name: trimmed } : preset
+        ),
+      };
+    });
+  };
+
+  const handleDuplicatePreset = (presetId: string) => {
+    const source = presets.find((p) => p.id === presetId);
+    if (!source) {
+      return;
+    }
+    const duplicated = createPreset(`${source.name} (コピー)`, source.columns);
+    setFilterAccountId(null);
+    setActiveColumnId(null);
+    setColumnUnreadMap({});
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      return {
+        ...prev,
+        presets: [...(prev.presets ?? []), duplicated],
+        activePresetId: duplicated.id,
+        columns: duplicated.columns,
+      };
+    });
+  };
+
+  const handleDeletePreset = (presetId: string) => {
+    if (presets.length <= 1) {
+      return;
+    }
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const remaining = (prev.presets ?? []).filter((p) => p.id !== presetId);
+      if (remaining.length === 0) {
+        return prev;
+      }
+      const nextActive =
+        prev.activePresetId === presetId
+          ? remaining[0]
+          : remaining.find((p) => p.id === prev.activePresetId) ?? remaining[0];
+      return {
+        ...prev,
+        presets: remaining,
+        activePresetId: nextActive.id,
+        columns: nextActive.columns,
+      };
+    });
+    if (activePresetId === presetId) {
+      setFilterAccountId(null);
+      setActiveColumnId(null);
+      setColumnUnreadMap({});
+    }
   };
 
   const handleAddAccount = (payload: {
@@ -400,11 +540,13 @@ export function App() {
             }),
           ]
         : prev.columns;
-      return {
-        ...prev,
-        accounts: [...prev.accounts, nextAccount],
-        columns: nextColumns,
-      };
+      return withUpdatedColumns(
+        {
+          ...prev,
+          accounts: [...prev.accounts, nextAccount],
+        },
+        nextColumns
+      );
     });
   };
 
@@ -420,10 +562,15 @@ export function App() {
       if (!prev) {
         return prev;
       }
+      const nextPresets = (prev.presets ?? []).map((preset) => ({
+        ...preset,
+        columns: preset.columns.filter((c) => c.accountId !== accountId),
+      }));
       return {
         ...prev,
         accounts: prev.accounts.filter((a) => a.id !== accountId),
         columns: prev.columns.filter((c) => c.accountId !== accountId),
+        presets: nextPresets,
       };
     });
   };
@@ -499,12 +646,16 @@ export function App() {
   return (
     <div className="app-shell">
       <TopBar
+        presets={presets}
+        activePresetId={activePresetId}
         accounts={workspace.accounts}
         unreadByAccount={unreadByAccount}
         columnCount={workspace.columns.length}
         visibleColumnCount={visibleColumns.length}
         filterAccountId={filterAccountId}
         theme={workspace.theme}
+        onSelectPreset={handleSelectPreset}
+        onOpenPresetManager={() => setPresetManagerOpen(true)}
         onSelectFilterAccount={setFilterAccountId}
         onReloadAll={() => setReloadSignal((n) => n + 1)}
         onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
@@ -615,6 +766,18 @@ export function App() {
         onToggleNotifications={handleToggleAccountNotifications}
         onResetSession={handleResetSession}
         onDeleteAccount={handleDeleteAccount}
+      />
+
+      <PresetManagerDialog
+        open={presetManagerOpen}
+        presets={presets}
+        activePresetId={activePresetId}
+        onClose={() => setPresetManagerOpen(false)}
+        onSelectPreset={handleSelectPreset}
+        onCreatePreset={handleCreatePreset}
+        onRenamePreset={handleRenamePreset}
+        onDuplicatePreset={handleDuplicatePreset}
+        onDeletePreset={handleDeletePreset}
       />
     </div>
   );

@@ -46,11 +46,19 @@ export interface TimelineColumn {
   autoRefreshSec: AutoRefreshInterval;
 }
 
+export interface WorkspacePreset {
+  id: string;
+  name: string;
+  columns: TimelineColumn[];
+}
+
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
   accounts: AccountProfile[];
   columns: TimelineColumn[];
+  presets?: WorkspacePreset[];
+  activePresetId?: string;
 }
 
 export interface DesktopBridge {

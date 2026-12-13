@@ -2,6 +2,7 @@ import type {
   AccentColorId,
   AccountProfile,
   TimelineColumn,
+  WorkspacePreset,
   WorkspaceState,
 } from '../../shared/types';
 import { VIEW_PRESETS } from '../../shared/types';
@@ -57,6 +58,43 @@ export function createColumn(params: {
   };
 }
 
+export function createPreset(
+  name: string,
+  columns: TimelineColumn[] = []
+): WorkspacePreset {
+  return {
+    id: createId('preset'),
+    name: name.trim() || 'プリセット',
+    columns: columns.map((col) => ({ ...col, id: createId('col') })),
+  };
+}
+
+export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
+  const presets =
+    Array.isArray(state.presets) && state.presets.length > 0
+      ? state.presets.map((preset) => ({
+          ...preset,
+          columns: Array.isArray(preset.columns) ? preset.columns : [],
+        }))
+      : [
+          {
+            id: 'preset_default',
+            name: 'デフォルト',
+            columns: Array.isArray(state.columns) ? state.columns : [],
+          },
+        ];
+
+  const activePreset =
+    presets.find((p) => p.id === state.activePresetId) ?? presets[0];
+
+  return {
+    ...state,
+    presets,
+    activePresetId: activePreset.id,
+    columns: activePreset.columns,
+  };
+}
+
 export function createInitialWorkspace(): WorkspaceState {
   const mainAccount = createAccount({
     name: 'メイン',
@@ -71,26 +109,36 @@ export function createInitialWorkspace(): WorkspaceState {
     defaultReadOnly: true,
   });
 
+  const initialColumns = [
+    createColumn({
+      account: mainAccount,
+      viewKind: 'home',
+      width: 460,
+      readOnly: false,
+      compactMode: true,
+    }),
+    createColumn({
+      account: subAccount,
+      viewKind: 'home',
+      width: 460,
+      readOnly: true,
+      compactMode: true,
+    }),
+  ];
+
+  const defaultPreset: WorkspacePreset = {
+    id: 'preset_default',
+    name: 'デフォルト',
+    columns: initialColumns,
+  };
+
   return {
     version: 1,
     theme: 'dark',
     accounts: [mainAccount, subAccount],
-    columns: [
-      createColumn({
-        account: mainAccount,
-        viewKind: 'home',
-        width: 460,
-        readOnly: false,
-        compactMode: true,
-      }),
-      createColumn({
-        account: subAccount,
-        viewKind: 'home',
-        width: 460,
-        readOnly: true,
-        compactMode: true,
-      }),
-    ],
+    columns: initialColumns,
+    presets: [defaultPreset],
+    activePresetId: defaultPreset.id,
   };
 }
 
@@ -98,7 +146,7 @@ export async function loadWorkspaceState(): Promise<WorkspaceState> {
   if (window.desktop) {
     const loaded = await window.desktop.loadWorkspace();
     if (loaded) {
-      return loaded;
+      return normalizeWorkspaceState(loaded);
     }
     return createInitialWorkspace();
   }
@@ -108,7 +156,7 @@ export async function loadWorkspaceState(): Promise<WorkspaceState> {
     if (raw) {
       const parsed = JSON.parse(raw) as WorkspaceState;
       if (parsed && parsed.version === 1 && Array.isArray(parsed.accounts)) {
-        return parsed;
+        return normalizeWorkspaceState(parsed);
       }
     }
   } catch {

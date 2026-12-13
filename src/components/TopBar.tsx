@@ -1,21 +1,31 @@
 import {
   ArrowUpToLine,
+  Layers,
   Moon,
   Plus,
   RefreshCw,
   Sun,
   Users,
 } from 'lucide-react';
-import type { AccountProfile, ThemeMode, UnreadCounts } from '../../shared/types';
+import type {
+  AccountProfile,
+  ThemeMode,
+  UnreadCounts,
+  WorkspacePreset,
+} from '../../shared/types';
 import { ACCENT_COLORS } from '../../shared/types';
 
 interface TopBarProps {
+  presets: WorkspacePreset[];
+  activePresetId: string;
   accounts: AccountProfile[];
   unreadByAccount: Record<string, UnreadCounts>;
   columnCount: number;
   visibleColumnCount: number;
   filterAccountId: string | null;
   theme: ThemeMode;
+  onSelectPreset: (presetId: string) => void;
+  onOpenPresetManager: () => void;
   onSelectFilterAccount: (accountId: string | null) => void;
   onReloadAll: () => void;
   onScrollAllTop: () => void;
@@ -25,12 +35,16 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  presets,
+  activePresetId,
   accounts,
   unreadByAccount,
   columnCount,
   visibleColumnCount,
   filterAccountId,
   theme,
+  onSelectPreset,
+  onOpenPresetManager,
   onSelectFilterAccount,
   onReloadAll,
   onScrollAllTop,
@@ -47,6 +61,34 @@ export function TopBar({
             {accounts.length} acct / {visibleColumnCount === columnCount ? columnCount : `${visibleColumnCount}/${columnCount}`} col
           </span>
         </div>
+
+        <div className="preset-strip" role="tablist" aria-label="ワークスペースプリセット">
+          {presets.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              role="tab"
+              aria-selected={preset.id === activePresetId}
+              className="preset-tab"
+              data-active={preset.id === activePresetId}
+              onClick={() => onSelectPreset(preset.id)}
+              title={`${preset.name}（${preset.columns.length}カラム）`}
+            >
+              <span>{preset.name}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onOpenPresetManager}
+            title="プリセットの作成・編集・削除"
+            aria-label="プリセット管理"
+          >
+            <Layers size={14} strokeWidth={1.75} />
+          </button>
+        </div>
+
+        <div className="topbar-divider" />
 
         <nav className="account-strip" aria-label="アカウント絞り込み">
           <button
