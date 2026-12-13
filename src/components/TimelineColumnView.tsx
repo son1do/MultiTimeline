@@ -4,6 +4,7 @@ import {
   ArrowUpToLine,
   Bell,
   ChevronLeft,
+  CornerUpLeft,
   Expand,
   GripVertical,
   Lock,
@@ -856,6 +857,13 @@ export function TimelineColumnView({
     }
   };
 
+  const handleReturnToCustomUrl = () => {
+    if (!column.url) {
+      return;
+    }
+    navigateTo(column.url);
+  };
+
   const handleReload = () => {
     setLoadError(null);
     setIsSurfaceReady(false);
@@ -1195,6 +1203,19 @@ export function TimelineColumnView({
             >
               <ChevronLeft size={14} strokeWidth={1.75} />
             </button>
+
+            {column.viewKind === 'custom' && (
+              <button
+                type="button"
+                className="icon-btn"
+                data-active={urlDraft !== column.url}
+                onClick={handleReturnToCustomUrl}
+                title={`元のカスタムURLに戻る (${column.url})`}
+                aria-label="元のカスタムURLに戻る"
+              >
+                <CornerUpLeft size={13} strokeWidth={1.75} />
+              </button>
+            )}
 
             <button
               type="button"
