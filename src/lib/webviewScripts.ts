@@ -148,3 +148,49 @@ export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
   return true;
 })();
 `;
+
+export function buildReadOnlyKeyGuardScript(enabled: boolean): string {
+  return `
+(() => {
+  window.__mtReadOnlyGuard = ${enabled ? 'true' : 'false'};
+  if (window.__mtReadOnlyGuardInstalled) {
+    return;
+  }
+  window.__mtReadOnlyGuardInstalled = true;
+  const blockedSingleKeys = new Set(['n', 'l', 't', 'r', 'b', 'm']);
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (!window.__mtReadOnlyGuard) {
+        return;
+      }
+      const target = event.target;
+      const isEditable =
+        target &&
+        typeof target === 'object' &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          (typeof target.closest === 'function' && Boolean(target.closest('[contenteditable="true"]'))));
+
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+
+      if (isEditable || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      if (blockedSingleKeys.has(event.key.toLowerCase())) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true
+  );
+})();
+`;
+}

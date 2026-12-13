@@ -26,6 +26,7 @@ import type {
 import { ACCENT_COLORS, VIEW_PRESETS } from '../../shared/types';
 import type { ElectronWebViewElement } from '../types/webview';
 import {
+  buildReadOnlyKeyGuardScript,
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   COMPACT_MODE_CSS,
   READ_ONLY_LOCK_CSS,
@@ -162,6 +163,12 @@ export function TimelineColumnView({
         }
       } catch {
         readOnlyCssKeyRef.current = null;
+      }
+
+      try {
+        await webview.executeJavaScript(buildReadOnlyKeyGuardScript(readOnly));
+      } catch {
+        // Ignore transient script errors during navigation
       }
     };
 
