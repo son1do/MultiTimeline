@@ -21,6 +21,7 @@ export interface AccountProfile {
   partition: string;
   defaultReadOnly: boolean;
   notificationsEnabled?: boolean;
+  dmNotificationsEnabled?: boolean;
   createdAt: number;
 }
 
@@ -39,6 +40,8 @@ export type AppShortcutAction =
   | { type: 'scroll-all-top' }
   | { type: 'add-column' }
   | { type: 'toggle-active-readonly' }
+  | { type: 'open-quick-post' }
+  | { type: 'open-shortcuts-help' }
   | { type: 'focus-column'; index: number };
 
 export interface TimelineColumn {
@@ -50,6 +53,7 @@ export interface TimelineColumn {
   width: number;
   readOnly: boolean;
   compactMode: boolean;
+  muted?: boolean;
   autoRefreshSec: AutoRefreshInterval;
 }
 
@@ -57,11 +61,13 @@ export interface WorkspacePreset {
   id: string;
   name: string;
   columns: TimelineColumn[];
+  hiddenAccountIds?: string[];
 }
 
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
+  minimizeToTray?: boolean;
   accounts: AccountProfile[];
   columns: TimelineColumn[];
   presets?: WorkspacePreset[];
@@ -74,6 +80,8 @@ export interface DesktopBridge {
   clearAccountSession: (partition: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
   showNotification: (payload: DesktopNotificationPayload) => Promise<void>;
+  openQuickPost: (params: { partition: string; accountName: string }) => Promise<void>;
+  setMinimizeToTray: (enabled: boolean) => Promise<void>;
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
   getPlatform: () => string;
 }

@@ -39,6 +39,8 @@ const DEFAULT_WINDOW_STATE: WindowState = {
 
 let primaryWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
+let minimizeToTrayEnabled = false;
+let isAppQuitting = false;
 let workspaceSaveQueue: Promise<void> = Promise.resolve();
 let workspaceSaveSeq = 0;
 
@@ -58,6 +60,12 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   }
   if (input.shift && key === 'l') {
     return { type: 'toggle-active-readonly' };
+  }
+  if (input.shift && key === 'p') {
+    return { type: 'open-quick-post' };
+  }
+  if (!input.shift && (key === '/' || key === '?')) {
+    return { type: 'open-shortcuts-help' };
   }
   if (!input.shift && /^[1-9]$/.test(key)) {
     return { type: 'focus-column', index: Number.parseInt(key, 10) - 1 };
@@ -79,6 +87,36 @@ function focusPrimaryWindow(): void {
   }
 }
 
+function refreshTrayMenu(): void {
+  if (!appTray) {
+    return;
+  }
+  appTray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'MultiTimeline を表示',
+        click: () => focusPrimaryWindow(),
+      },
+      {
+        label: '閉じるボタンでトレイに常駐',
+        type: 'checkbox',
+        checked: minimizeToTrayEnabled,
+        click: (menuItem) => {
+          minimizeToTrayEnabled = menuItem.checked;
+        },
+      },
+      { type: 'separator' },
+      {
+        label: '終了',
+        click: () => {
+          isAppQuitting = true;
+          app.quit();
+        },
+      },
+    ])
+  );
+}
+
 function setupTray(): void {
   if (appTray) {
     return;
@@ -94,19 +132,7 @@ function setupTray(): void {
   appTray.on('click', () => {
     focusPrimaryWindow();
   });
-  appTray.setContextMenu(
-    Menu.buildFromTemplate([
-      {
-        label: 'MultiTimeline を表示',
-        click: () => focusPrimaryWindow(),
-      },
-      { type: 'separator' },
-      {
-        label: '終了',
-        click: () => app.quit(),
-      },
-    ])
-  );
+  refreshTrayMenu();
 }
 
 const ALLOWED_POPUP_HOSTS = new Set([
@@ -302,12 +328,17 @@ async function createMainWindow(): Promise<BrowserWindow> {
   mainWindow.on('resize', scheduleWindowStateSave);
   mainWindow.on('maximize', scheduleWindowStateSave);
   mainWindow.on('unmaximize', scheduleWindowStateSave);
-  mainWindow.on('close', () => {
+  mainWindow.on('close', (event) => {
     if (saveStateTimer) {
       clearTimeout(saveStateTimer);
       saveStateTimer = null;
     }
     saveWindowStateSync(captureWindowState());
+
+    if (minimizeToTrayEnabled && !isAppQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
   });
 
   if (initialWindowState.isMaximized) {
@@ -390,6 +421,8 @@ ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
     const raw = await fs.readFile(getWorkspacePath(), 'utf-8');
     const parsed = JSON.parse(raw) as WorkspaceState;
     if (parsed && parsed.version === 1 && Array.isArray(parsed.accounts) && Array.isArray(parsed.columns)) {
+      minimizeToTrayEnabled = Boolean(parsed.minimizeToTray);
+      refreshTrayMenu();
       return parsed;
     }
     return null;
@@ -451,6 +484,54 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle(
+  'compose:open',
+  async (
+    _event,
+    params: { partition: string; accountName: string }
+  ): Promise<void> => {
+    if (!params?.partition || !params.partition.startsWith('persist:account-')) {
+      throw new Error('Invalid partition identifier');
+    }
+    const windowIconPath = resolveBuildAssetPath(
+      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+    );
+    const windowIcon = nativeImage.createFromPath(windowIconPath);
+
+    const composeWindow = new BrowserWindow({
+      width: 600,
+      height: 520,
+      minWidth: 460,
+      minHeight: 380,
+      backgroundColor: '#0D0E10',
+      autoHideMenuBar: true,
+      title: `[${params.accountName || 'Account'}] 新規ポスト - MultiTimeline`,
+      icon: windowIcon.isEmpty() ? undefined : windowIcon,
+      webPreferences: {
+        partition: params.partition,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    const cleanUa = getCleanChromeUserAgent(composeWindow.webContents.getUserAgent());
+    composeWindow.webContents.setUserAgent(cleanUa);
+    composeWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (isSafeExternalUrl(url)) {
+        void shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
+
+    await composeWindow.loadURL('https://x.com/compose/post');
+  }
+);
+
+ipcMain.handle('tray:setMinimizeToTray', async (_event, enabled: boolean): Promise<void> => {
+  minimizeToTrayEnabled = Boolean(enabled);
+  refreshTrayMenu();
+});
+
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
 app.whenReady().then(() => {
@@ -465,6 +546,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  isAppQuitting = true;
   if (appTray) {
     appTray.destroy();
     appTray = null;
