@@ -10,6 +10,7 @@ import {
   PenSquare,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   Sun,
   Users,
@@ -40,6 +41,7 @@ interface TopBarProps {
   onReloadAll: () => void;
   onScrollAllTop: () => void;
   onEqualizeColumnWidths: () => void;
+  onOpenCrossSearch: () => void;
   onOpenQuickPost: () => void;
   onOpenAddColumn: () => void;
   onOpenAccountManager: () => void;
@@ -67,6 +69,7 @@ export function TopBar({
   onReloadAll,
   onScrollAllTop,
   onEqualizeColumnWidths,
+  onOpenCrossSearch,
   onOpenQuickPost,
   onOpenAddColumn,
   onOpenAccountManager,
@@ -277,10 +280,21 @@ export function TopBar({
 
         <button
           type="button"
+          className="icon-btn"
+          onClick={onOpenCrossSearch}
+          disabled={accounts.length === 0}
+          title="クロスサービス一括検索 (Ctrl+K)"
+          aria-label="クロスサービス一括検索"
+        >
+          <Search size={14} strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
           className="btn topbar-action-btn"
           onClick={onOpenQuickPost}
           disabled={accounts.length === 0}
-          title="送信元アカウントを選んで新規ポストを開く (Ctrl+Shift+P)"
+          title="クイックポスト / クロスポスト (Ctrl+Shift+P)"
           aria-label="投稿"
         >
           <PenSquare size={13} strokeWidth={1.75} />

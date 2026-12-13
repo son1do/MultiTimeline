@@ -9,7 +9,11 @@ import type {
   UnreadCounts,
   WorkspaceState,
 } from '../shared/types';
-import { getAccountService, getServiceComposeUrl } from '../shared/types';
+import {
+  getAccountService,
+  getServiceComposeUrl,
+  getServiceSearchUrl,
+} from '../shared/types';
 import {
   createAccount,
   createColumn,
@@ -24,6 +28,7 @@ import { AddColumnDialog } from './components/AddColumnDialog';
 import { AccountManagerDialog } from './components/AccountManagerDialog';
 import { PresetManagerDialog } from './components/PresetManagerDialog';
 import { QuickPostDialog } from './components/QuickPostDialog';
+import { CrossSearchDialog } from './components/CrossSearchDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 
@@ -62,6 +67,7 @@ export function App() {
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
   const [presetManagerOpen, setPresetManagerOpen] = useState(false);
   const [quickPostOpen, setQuickPostOpen] = useState(false);
+  const [crossSearchOpen, setCrossSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [reloadSignal, setReloadSignal] = useState(0);
@@ -471,6 +477,7 @@ export function App() {
         accountManagerOpen ||
         presetManagerOpen ||
         quickPostOpen ||
+        crossSearchOpen ||
         settingsOpen ||
         shortcutsOpen
       ) {
@@ -489,6 +496,11 @@ export function App() {
         case 'open-quick-post':
           if (workspace && workspace.accounts.length > 0) {
             setQuickPostOpen(true);
+          }
+          break;
+        case 'open-cross-search':
+          if (workspace && workspace.accounts.length > 0) {
+            setCrossSearchOpen(true);
           }
           break;
         case 'scroll-all-top':
@@ -533,6 +545,7 @@ export function App() {
       accountManagerOpen,
       presetManagerOpen,
       quickPostOpen,
+      crossSearchOpen,
       settingsOpen,
       shortcutsOpen,
     ]
@@ -613,6 +626,12 @@ export function App() {
       if (event.shiftKey && key === 'p') {
         event.preventDefault();
         executeShortcut({ type: 'open-quick-post' });
+        return;
+      }
+
+      if (!event.shiftKey && key === 'k') {
+        event.preventDefault();
+        executeShortcut({ type: 'open-cross-search' });
         return;
       }
 
@@ -1235,24 +1254,82 @@ export function App() {
     return true;
   };
 
-  const handleOpenQuickPostAccount = (account: AccountProfile) => {
-    const service = getAccountService(account);
-    if (window.desktop) {
-      void window.desktop
-        .openQuickPost({
-          partition: account.partition,
-          accountName: account.name,
-          service,
-          instanceUrl: account.instanceUrl,
+  const handleLaunchCompose = (payload: {
+    accounts: AccountProfile[];
+    text: string;
+  }) => {
+    payload.accounts.forEach((account, idx) => {
+      const service = getAccountService(account);
+      if (window.desktop) {
+        void window.desktop
+          .openQuickPost({
+            partition: account.partition,
+            accountName: account.name,
+            service,
+            instanceUrl: account.instanceUrl,
+            initialText: payload.text,
+            windowOffset: idx * 32,
+          })
+          .catch(() => {});
+      } else {
+        window.open(
+          getServiceComposeUrl(service, account.instanceUrl, payload.text),
+          '_blank',
+          'noopener,noreferrer'
+        );
+      }
+    });
+  };
+
+  const handleCrossSearchSubmit = (payload: {
+    query: string;
+    accountIds: string[];
+  }) => {
+    const newColumns: TimelineColumn[] = [];
+    for (const accountId of payload.accountIds) {
+      const account = accountMap.get(accountId);
+      if (!account) {
+        continue;
+      }
+      const service = getAccountService(account);
+      const searchUrl = getServiceSearchUrl(service, payload.query, account.instanceUrl);
+      newColumns.push(
+        createColumn({
+          account,
+          viewKind: 'search',
+          title: `検索: ${payload.query}`,
+          url: searchUrl,
+          width: 440,
+          readOnly: account.defaultReadOnly,
+          compactMode: true,
         })
-        .catch(() => {});
-    } else {
-      window.open(
-        getServiceComposeUrl(service, account.instanceUrl),
-        '_blank',
-        'noopener,noreferrer'
       );
     }
+
+    if (newColumns.length === 0) {
+      return;
+    }
+
+    const firstNewId = newColumns[0].id;
+    const targetAccountIdSet = new Set(payload.accountIds);
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const withCols = withUpdatedColumns(prev, [...prev.columns, ...newColumns]);
+      const activePreset = (prev.presets ?? []).find((p) => p.id === prev.activePresetId);
+      const currentHidden = activePreset?.hiddenAccountIds ?? [];
+      const nextHidden = currentHidden.filter((id) => !targetAccountIdSet.has(id));
+      return nextHidden.length !== currentHidden.length
+        ? withUpdatedHiddenAccounts(withCols, nextHidden)
+        : withCols;
+    });
+
+    setActiveColumnId(firstNewId);
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-column-id="${firstNewId}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+    });
   };
 
   const handleToggleTheme = () => {
@@ -1290,6 +1367,7 @@ export function App() {
         onReloadAll={() => setReloadSignal((n) => n + 1)}
         onScrollAllTop={() => setScrollTopSignal((n) => n + 1)}
         onEqualizeColumnWidths={handleEqualizeColumnWidths}
+        onOpenCrossSearch={() => setCrossSearchOpen(true)}
         onOpenQuickPost={() => setQuickPostOpen(true)}
         onOpenAddColumn={() => setAddColumnOpen(true)}
         onOpenAccountManager={() => setAccountManagerOpen(true)}
@@ -1446,7 +1524,14 @@ export function App() {
         open={quickPostOpen}
         accounts={workspace.accounts}
         onClose={() => setQuickPostOpen(false)}
-        onSelectAccount={handleOpenQuickPostAccount}
+        onLaunchCompose={handleLaunchCompose}
+      />
+
+      <CrossSearchDialog
+        open={crossSearchOpen}
+        accounts={workspace.accounts}
+        onClose={() => setCrossSearchOpen(false)}
+        onSubmit={handleCrossSearchSubmit}
       />
 
       <SettingsDialog
