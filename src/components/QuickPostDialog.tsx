@@ -3,6 +3,7 @@ import { PenSquare, X } from 'lucide-react';
 import type { AccountProfile, ServiceKind } from '../../shared/types';
 import {
   ACCENT_COLORS,
+  countServiceChars,
   getAccountService,
   SERVICE_CHAR_LIMITS,
   SERVICE_META,
@@ -127,14 +128,20 @@ export function QuickPostDialog({
               <div className="char-limit-strip">
                 {selectedServices.map((svc) => {
                   const limit = SERVICE_CHAR_LIMITS[svc];
-                  const over = charLength > limit;
+                  const weightedCount = countServiceChars(svc, draftText);
+                  const over = weightedCount > limit;
                   return (
                     <span
                       key={svc}
                       className="char-limit-chip"
                       data-over={over}
+                      title={
+                        svc === 'x'
+                          ? 'X は全角 2 カウント・URL は 23 カウント（日本語最大 140 字）'
+                          : undefined
+                      }
                     >
-                      {SERVICE_META[svc].label}: {charLength}/{limit}
+                      {SERVICE_META[svc].label}: {weightedCount}/{limit}
                     </span>
                   );
                 })}

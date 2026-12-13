@@ -224,6 +224,40 @@ export const SERVICE_CHAR_LIMITS: Record<ServiceKind, number> = {
   misskey: 3000,
 };
 
+export function countServiceChars(service: ServiceKind, text: string): number {
+  if (service !== 'x') {
+    return Array.from(text).length;
+  }
+  const urlRegex = /https?:\/\/\S+/gi;
+  let weight = 0;
+  let lastIndex = 0;
+
+  const addWeightedSegment = (segment: string) => {
+    for (const ch of segment) {
+      const code = ch.codePointAt(0) ?? 0;
+      if (
+        (code >= 0x0000 && code <= 0x10ff) ||
+        (code >= 0x2000 && code <= 0x200d) ||
+        (code >= 0x2010 && code <= 0x201f) ||
+        (code >= 0x2032 && code <= 0x2037)
+      ) {
+        weight += 1;
+      } else {
+        weight += 2;
+      }
+    }
+  };
+
+  for (const match of text.matchAll(urlRegex)) {
+    const start = match.index ?? 0;
+    addWeightedSegment(text.slice(lastIndex, start));
+    weight += 23;
+    lastIndex = start + match[0].length;
+  }
+  addWeightedSegment(text.slice(lastIndex));
+  return weight;
+}
+
 export function getServiceComposeUrl(
   service: ServiceKind,
   instanceUrl?: string,
