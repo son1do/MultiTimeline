@@ -1,4 +1,15 @@
-import { app, BrowserWindow, ipcMain, Notification, screen, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Notification,
+  screen,
+  session,
+  shell,
+  Tray,
+} from 'electron';
 import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -23,6 +34,51 @@ const DEFAULT_WINDOW_STATE: WindowState = {
 };
 
 let primaryWindow: BrowserWindow | null = null;
+let appTray: Tray | null = null;
+
+function resolveBuildAssetPath(fileName: string): string {
+  return path.join(__dirname, '..', '..', 'build', fileName);
+}
+
+function focusPrimaryWindow(): void {
+  if (primaryWindow && !primaryWindow.isDestroyed()) {
+    if (primaryWindow.isMinimized()) {
+      primaryWindow.restore();
+    }
+    primaryWindow.show();
+    primaryWindow.focus();
+  }
+}
+
+function setupTray(): void {
+  if (appTray) {
+    return;
+  }
+  const trayIconPath = resolveBuildAssetPath('tray-icon.png');
+  const trayIcon = nativeImage.createFromPath(trayIconPath);
+  if (trayIcon.isEmpty()) {
+    return;
+  }
+
+  appTray = new Tray(trayIcon.resize({ width: 16, height: 16 }));
+  appTray.setToolTip('MultiTimeline');
+  appTray.on('click', () => {
+    focusPrimaryWindow();
+  });
+  appTray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'MultiTimeline を表示',
+        click: () => focusPrimaryWindow(),
+      },
+      { type: 'separator' },
+      {
+        label: '終了',
+        click: () => app.quit(),
+      },
+    ])
+  );
+}
 
 const ALLOWED_POPUP_HOSTS = new Set([
   'x.com',
@@ -160,6 +216,11 @@ async function createMainWindow(): Promise<BrowserWindow> {
   };
   let saveStateTimer: NodeJS.Timeout | null = null;
 
+  const windowIconPath = resolveBuildAssetPath(
+    process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+  );
+  const windowIcon = nativeImage.createFromPath(windowIconPath);
+
   const mainWindow = new BrowserWindow({
     x: initialWindowState.x,
     y: initialWindowState.y,
@@ -170,6 +231,7 @@ async function createMainWindow(): Promise<BrowserWindow> {
     backgroundColor: '#0D0E10',
     autoHideMenuBar: true,
     title: 'MultiTimeline',
+    icon: windowIcon.isEmpty() ? undefined : windowIcon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -330,15 +392,13 @@ ipcMain.handle(
     if (!title || !body) {
       return;
     }
-    const notification = new Notification({ title, body });
+    const notification = new Notification({
+      title,
+      body,
+      icon: resolveBuildAssetPath('icon.png'),
+    });
     notification.on('click', () => {
-      if (primaryWindow && !primaryWindow.isDestroyed()) {
-        if (primaryWindow.isMinimized()) {
-          primaryWindow.restore();
-        }
-        primaryWindow.show();
-        primaryWindow.focus();
-      }
+      focusPrimaryWindow();
     });
     notification.show();
   }
@@ -348,12 +408,20 @@ app.setAppUserModelId(APP_USER_MODEL_ID);
 
 app.whenReady().then(() => {
   void createMainWindow();
+  setupTray();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       void createMainWindow();
     }
   });
+});
+
+app.on('before-quit', () => {
+  if (appTray) {
+    appTray.destroy();
+    appTray = null;
+  }
 });
 
 app.on('window-all-closed', () => {

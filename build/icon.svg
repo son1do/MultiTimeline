@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="#121417" stroke="#2D333D" stroke-width="6"/>
+  <!-- Left Column (Cobalt) -->
+  <rect x="44" y="52" width="46" height="16" rx="5" fill="#4B83F0"/>
+  <rect x="44" y="76" width="46" height="128" rx="6" fill="#E6EAF0"/>
+  <!-- Center Column (Amber) -->
+  <rect x="105" y="52" width="46" height="16" rx="5" fill="#D99B26"/>
+  <rect x="105" y="76" width="46" height="104" rx="6" fill="#BFC6D2"/>
+  <!-- Right Column (Sage) -->
+  <rect x="166" y="52" width="46" height="16" rx="5" fill="#4E9F72"/>
+  <rect x="166" y="76" width="46" height="128" rx="6" fill="#929BA9"/>
+</svg>
