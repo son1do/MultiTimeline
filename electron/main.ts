@@ -74,7 +74,10 @@ async function createMainWindow(): Promise<BrowserWindow> {
     return { action: 'deny' };
   });
 
-  const devUrl = process.env.VITE_DEV_SERVER_URL ?? (app.isPackaged ? undefined : 'http://localhost:5173');
+  const isDevArg = process.argv.includes('--dev');
+  const devUrl =
+    process.env.VITE_DEV_SERVER_URL ??
+    (!app.isPackaged && isDevArg ? 'http://localhost:5173' : undefined);
   if (devUrl) {
     await mainWindow.loadURL(devUrl);
   } else {
