@@ -506,7 +506,23 @@ async function syncNativeThemeAndXCookies(
 
   const nightModeValue = isDark ? '2' : '0';
   const expirationDate = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365;
-  const xAccounts = cachedAccounts.filter((acc) => getAccountService(acc) === 'x');
+  let accountsSource = cachedAccounts;
+  if (accountsSource.length === 0) {
+    try {
+      const filePath = getWorkspacePath();
+      if (fsSync.existsSync(filePath)) {
+        const raw = fsSync.readFileSync(filePath, 'utf-8');
+        const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
+        if (Array.isArray(parsed.accounts)) {
+          cachedAccounts = parsed.accounts;
+          accountsSource = parsed.accounts;
+        }
+      }
+    } catch {
+      // Ignore fallback read errors
+    }
+  }
+  const xAccounts = accountsSource.filter((acc) => getAccountService(acc) === 'x');
   await Promise.all(
     xAccounts.map(async (acc) => {
       try {
@@ -843,8 +859,19 @@ ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
 });
 
 ipcMain.handle('workspace:save', async (_event, state: WorkspaceState): Promise<void> => {
+  const prevXIds = new Set(
+    cachedAccounts
+      .filter((acc) => getAccountService(acc) === 'x')
+      .map((acc) => acc.id)
+  );
   if (Array.isArray(state?.accounts)) {
     cachedAccounts = state.accounts;
+    const hasNewX = state.accounts.some(
+      (acc) => getAccountService(acc) === 'x' && !prevXIds.has(acc.id)
+    );
+    if (hasNewX) {
+      void syncNativeThemeAndXCookies(currentResolvedTheme, state.theme).catch(() => {});
+    }
   }
   const targetPath = getWorkspacePath();
   const payload = JSON.stringify(state, null, 2);
@@ -1194,13 +1221,27 @@ ipcMain.handle('app:checkUpdate', async (): Promise<AppUpdateInfo> => {
       checkedAt,
     };
   } catch (err) {
+    let errorMessage = '確認に失敗しました';
+    if (err instanceof Error) {
+      if (err.name === 'AbortError') {
+        errorMessage = '接続がタイムアウトしました';
+      } else if (err.message.includes('HTTP 403')) {
+        errorMessage = 'API 利用制限に達しました。しばらくしてからお試しください';
+      } else if (err.message.includes('HTTP 404')) {
+        errorMessage = '公開リリースが見つかりませんでした';
+      } else if (/HTTP 5\d\d/.test(err.message)) {
+        errorMessage = 'GitHub サーバーが一時的に応答していません';
+      } else if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(err.message)) {
+        errorMessage = 'ネットワークに接続できませんでした';
+      }
+    }
     return {
       currentVersion,
       latestVersion: currentVersion,
       hasUpdate: false,
       releaseUrl: GITHUB_RELEASES_FALLBACK_URL,
       checkedAt,
-      error: err instanceof Error ? err.message : '確認に失敗しました',
+      error: errorMessage,
     };
   } finally {
     clearTimeout(timeout);

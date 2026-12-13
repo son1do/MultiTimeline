@@ -348,6 +348,14 @@ export function TimelineColumnView({
         const wantSurface = unifyBackgroundThemeRef.current;
         let surfaceMode: 'match' | 'force' | null = null;
         if (wantSurface) {
+          if (
+            surfaceCssKeyRef.current &&
+            appliedSurfaceSigRef.current?.endsWith(':force')
+          ) {
+            await webview.removeInsertedCSS(surfaceCssKeyRef.current);
+            surfaceCssKeyRef.current = null;
+            appliedSurfaceSigRef.current = null;
+          }
           const detected = await webview.executeJavaScript(
             buildDetectPagePolarityScript(service)
           );
@@ -479,6 +487,11 @@ export function TimelineColumnView({
     const handleStopLoading = () => {
       setIsLoading(false);
       if (isDomReadyRef.current) {
+        try {
+          webview.setZoomFactor(zoomFactorRef.current);
+        } catch {
+          // Ignore if webview not ready
+        }
         void enqueueStyleSync(webview, compactModeRef.current, readOnlyRef.current);
         scheduleReveal(60);
       }

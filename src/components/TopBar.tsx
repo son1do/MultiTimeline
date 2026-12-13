@@ -141,7 +141,14 @@ export function TopBar({
   };
 
   useEffect(() => {
+    const handleDismiss = () => {
+      clearAccountPopover();
+    };
+    window.addEventListener('blur', handleDismiss);
+    window.addEventListener('keydown', handleDismiss);
     return () => {
+      window.removeEventListener('blur', handleDismiss);
+      window.removeEventListener('keydown', handleDismiss);
       if (hoverCardTimerRef.current !== null) {
         window.clearTimeout(hoverCardTimerRef.current);
       }
@@ -188,9 +195,11 @@ export function TopBar({
     const activeTab = strip.querySelector(`[data-preset-id="${activePresetId}"]`);
     activeTab?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
     updatePresetIndicator();
+    const rafId = window.requestAnimationFrame(() => updatePresetIndicator());
     const observer = new ResizeObserver(() => updatePresetIndicator());
     observer.observe(strip);
     return () => {
+      window.cancelAnimationFrame(rafId);
       observer.disconnect();
     };
   }, [activePresetId, presets, updatePresetIndicator]);
@@ -213,12 +222,16 @@ export function TopBar({
       return;
     }
     updateAccountStripFade();
+    const handleStripScroll = () => {
+      updateAccountStripFade();
+      clearAccountPopover();
+    };
     const observer = new ResizeObserver(() => updateAccountStripFade());
     observer.observe(strip);
-    strip.addEventListener('scroll', updateAccountStripFade, { passive: true });
+    strip.addEventListener('scroll', handleStripScroll, { passive: true });
     return () => {
       observer.disconnect();
-      strip.removeEventListener('scroll', updateAccountStripFade);
+      strip.removeEventListener('scroll', handleStripScroll);
     };
   }, [updateAccountStripFade, accounts, unreadByAccount, hiddenAccountIds]);
 
