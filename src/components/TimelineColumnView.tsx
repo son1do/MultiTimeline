@@ -1175,6 +1175,7 @@ export function TimelineColumnView({
   const autoExpanded =
     urlMediaExpanded || lightboxExpanded || htmlFullscreenExpanded;
   const isExpanded = manualExpanded || (autoExpanded && !dismissedAutoExpand);
+  const hasUnread = unreadCounts.notifications > 0 || unreadCounts.dm > 0;
 
   useEffect(() => {
     if (!autoExpanded && dismissedAutoExpand) {
@@ -1227,6 +1228,7 @@ export function TimelineColumnView({
       data-active={isActive}
       data-readonly={column.readOnly}
       data-ro-flash={roFlash}
+      data-has-unread={hasUnread}
       data-expanded={isExpanded}
       data-settings-open={settingsOpen}
       data-highlighted={isHighlighted}
@@ -1318,37 +1320,45 @@ export function TimelineColumnView({
               RO
             </span>
           )}
-
-          {unreadCounts.notifications > 0 && (
-            <button
-              key={`notif-${notifPulseRef.current}`}
-              type="button"
-              className="unread-pill"
-              data-pulse={notifPulseRef.current > 0}
-              onClick={() => handleViewChange('notifications')}
-              title={`未読通知 ${unreadCounts.notifications} 件（クリックで通知を表示）`}
-              aria-label={`未読通知 ${unreadCounts.notifications} 件`}
-            >
-              <Bell size={10} strokeWidth={2} />
-              <span>{unreadCounts.notifications > 99 ? '99+' : unreadCounts.notifications}</span>
-            </button>
-          )}
-
-          {unreadCounts.dm > 0 && (
-            <button
-              key={`dm-${dmPulseRef.current}`}
-              type="button"
-              className="unread-pill"
-              data-pulse={dmPulseRef.current > 0}
-              onClick={() => handleViewChange('messages')}
-              title={`未読DM ${unreadCounts.dm} 件（クリックでDMを表示）`}
-              aria-label={`未読DM ${unreadCounts.dm} 件`}
-            >
-              <Mail size={10} strokeWidth={2} />
-              <span>{unreadCounts.dm > 99 ? '99+' : unreadCounts.dm}</span>
-            </button>
-          )}
         </div>
+
+        {hasUnread && (
+          <div className="column-unread-group">
+            {unreadCounts.notifications > 0 && (
+              <button
+                key={`notif-${notifPulseRef.current}`}
+                type="button"
+                className="unread-pill"
+                data-kind="notifications"
+                data-pulse={notifPulseRef.current > 0}
+                onClick={() => handleViewChange('notifications')}
+                title={`未読通知 ${unreadCounts.notifications} 件（クリックで通知を表示）`}
+                aria-label={`未読通知 ${unreadCounts.notifications} 件`}
+              >
+                <Bell size={10} strokeWidth={2.2} />
+                <span>
+                  {unreadCounts.notifications > 99 ? '99+' : unreadCounts.notifications}
+                </span>
+              </button>
+            )}
+
+            {unreadCounts.dm > 0 && (
+              <button
+                key={`dm-${dmPulseRef.current}`}
+                type="button"
+                className="unread-pill"
+                data-kind="dm"
+                data-pulse={dmPulseRef.current > 0}
+                onClick={() => handleViewChange('messages')}
+                title={`未読DM ${unreadCounts.dm} 件（クリックでDMを表示）`}
+                aria-label={`未読DM ${unreadCounts.dm} 件`}
+              >
+                <Mail size={10} strokeWidth={2.2} />
+                <span>{unreadCounts.dm > 99 ? '99+' : unreadCounts.dm}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="column-actions">
           <div className="column-secondary-actions">
