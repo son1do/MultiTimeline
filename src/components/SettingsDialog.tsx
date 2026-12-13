@@ -63,14 +63,26 @@ export function SettingsDialog({
     }
   };
 
-  const handleSaveKeywords = () => {
-    const parsed = keywordsText
-      .split(/[\r\n,、]+/)
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0);
-    const unique = Array.from(new Set(parsed));
-    onUpdateMutedKeywords(unique);
-    setStatusMessage(`ミュートワードを保存しました（${unique.length} 件）`);
+  const parseKeywords = (raw: string): string[] =>
+    Array.from(
+      new Set(
+        raw
+          .split(/[\r\n,、]+/)
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0)
+      )
+    );
+
+  const parsedDraftKeywords = parseKeywords(keywordsText);
+  const isKeywordsDirty =
+    parsedDraftKeywords.length !== mutedKeywords.length ||
+    parsedDraftKeywords.some((kw, idx) => kw !== mutedKeywords[idx]);
+
+  const handleSaveKeywords = (silent = false) => {
+    onUpdateMutedKeywords(parsedDraftKeywords);
+    if (!silent) {
+      setStatusMessage(`ミュートワードを保存しました（${parsedDraftKeywords.length} 件）`);
+    }
   };
 
   const handleToggleAutoStart = async () => {
@@ -173,14 +185,23 @@ export function SettingsDialog({
             rows={4}
             value={keywordsText}
             onChange={(e) => setKeywordsText(e.target.value)}
+            onBlur={() => {
+              if (isKeywordsDirty) {
+                handleSaveKeywords(true);
+              }
+            }}
             placeholder="1 行に 1 キーワード（またはカンマ区切り）で入力"
           />
           <div className="settings-inline-footer">
             <span className="field-hint">
               クリーン表示 ON のカラムではプロモーション投稿も自動で非表示になります。
             </span>
-            <button type="button" className="btn" onClick={handleSaveKeywords}>
-              ワードを保存
+            <button
+              type="button"
+              className={isKeywordsDirty ? 'btn btn-primary' : 'btn'}
+              onClick={() => handleSaveKeywords(false)}
+            >
+              {isKeywordsDirty ? 'ワードを保存*' : 'ワードを保存'}
             </button>
           </div>
         </div>

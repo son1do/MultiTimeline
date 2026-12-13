@@ -71,6 +71,7 @@ export function AccountManagerDialog({
   const [openHomeColumn, setOpenHomeColumn] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editingHandle, setEditingHandle] = useState('');
   const [editingColor, setEditingColor] = useState<AccentColorId>('cobalt');
@@ -91,6 +92,7 @@ export function AccountManagerDialog({
       setDmNotificationsEnabled(true);
       setOpenHomeColumn(true);
       setEditingAccountId(null);
+      setConfirmingDeleteId(null);
       setEditingName('');
       setEditingHandle('');
       setEditingColor('cobalt');
@@ -137,6 +139,7 @@ export function AccountManagerDialog({
   };
 
   const handleStartEdit = (account: AccountProfile) => {
+    setConfirmingDeleteId(null);
     setEditingAccountId(account.id);
     setEditingName(account.name);
     setEditingHandle(account.handle);
@@ -398,15 +401,39 @@ export function AccountManagerDialog({
                       >
                         <LogOut size={14} strokeWidth={1.75} />
                       </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onDeleteAccount(account.id)}
-                        title="アカウントと関連カラムを削除"
-                        aria-label={`${account.name}を削除`}
-                      >
-                        <Trash2 size={14} strokeWidth={1.75} />
-                      </button>
+                      {confirmingDeleteId === account.id ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            onClick={() => {
+                              setConfirmingDeleteId(null);
+                              onDeleteAccount(account.id);
+                            }}
+                          >
+                            削除確定
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => setConfirmingDeleteId(null)}
+                            title="キャンセル"
+                            aria-label="削除をキャンセル"
+                          >
+                            <X size={14} strokeWidth={1.75} />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => setConfirmingDeleteId(account.id)}
+                          title="アカウントと関連カラムを削除"
+                          aria-label={`${account.name}を削除`}
+                        >
+                          <Trash2 size={14} strokeWidth={1.75} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
