@@ -135,6 +135,7 @@ export type AppShortcutAction =
   | { type: 'open-quick-post' }
   | { type: 'open-cross-search' }
   | { type: 'open-shortcuts-help' }
+  | { type: 'toggle-notification-history' }
   | { type: 'focus-column'; index: number };
 
 export const MIN_COLUMN_ZOOM = 0.75;
@@ -221,7 +222,17 @@ export interface DesktopBridge {
   onWebViewZoomChanged: (
     listener: (payload: WebViewZoomChangedPayload) => void
   ) => () => void;
+  checkAppUpdate: () => Promise<AppUpdateInfo>;
   getPlatform: () => string;
+}
+
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseUrl: string;
+  checkedAt: number;
+  error?: string;
 }
 
 export interface WebViewZoomChangedPayload {

@@ -20,6 +20,7 @@ import * as path from 'node:path';
 import type {
   AccountProfile,
   AppShortcutAction,
+  AppUpdateInfo,
   DesktopNotificationPayload,
   ResolvedTheme,
   ServiceKind,
@@ -174,6 +175,9 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   }
   if (!input.shift && key === 'n') {
     return { type: 'add-column' };
+  }
+  if (input.shift && key === 'n') {
+    return { type: 'toggle-notification-history' };
   }
   if (input.shift && key === 't') {
     return { type: 'scroll-all-top' };
@@ -1123,6 +1127,77 @@ ipcMain.handle('startup:get', async (): Promise<boolean> => {
 ipcMain.handle('startup:set', async (_event, enabled: boolean): Promise<boolean> => {
   app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
   return Boolean(app.getLoginItemSettings().openAtLogin);
+});
+
+const GITHUB_RELEASES_API_URL =
+  'https://api.github.com/repos/son1do/MultiTimeline/releases/latest';
+const GITHUB_RELEASES_FALLBACK_URL =
+  'https://github.com/son1do/MultiTimeline/releases/latest';
+
+function compareSemver(a: string, b: string): number {
+  const parse = (v: string) =>
+    v
+      .trim()
+      .replace(/^v/i, '')
+      .split('-')[0]
+      .split('.')
+      .map((part) => Number.parseInt(part, 10) || 0);
+  const pa = parse(a);
+  const pb = parse(b);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return 0;
+}
+
+ipcMain.handle('app:checkUpdate', async (): Promise<AppUpdateInfo> => {
+  const currentVersion = app.getVersion();
+  const checkedAt = Date.now();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(GITHUB_RELEASES_API_URL, {
+      headers: {
+        'User-Agent': `MultiTimeline/${currentVersion}`,
+        Accept: 'application/vnd.github+json',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = (await response.json()) as {
+      tag_name?: string;
+      html_url?: string;
+    };
+    const latestVersion = (data.tag_name ?? currentVersion).replace(/^v/i, '');
+    const releaseUrl =
+      typeof data.html_url === 'string' && data.html_url.startsWith('https://')
+        ? data.html_url
+        : GITHUB_RELEASES_FALLBACK_URL;
+    return {
+      currentVersion,
+      latestVersion,
+      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+      releaseUrl,
+      checkedAt,
+    };
+  } catch (err) {
+    return {
+      currentVersion,
+      latestVersion: currentVersion,
+      hasUpdate: false,
+      releaseUrl: GITHUB_RELEASES_FALLBACK_URL,
+      checkedAt,
+      error: err instanceof Error ? err.message : '確認に失敗しました',
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
 });
 
 app.setAppUserModelId(APP_USER_MODEL_ID);

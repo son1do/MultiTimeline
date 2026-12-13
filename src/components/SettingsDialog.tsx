@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload, X } from 'lucide-react';
-import type { NotificationPreferences, ThemeMode } from '../../shared/types';
+import { Download, ExternalLink, RefreshCw, Upload, X } from 'lucide-react';
+import type {
+  AppUpdateInfo,
+  NotificationPreferences,
+  ThemeMode,
+} from '../../shared/types';
 import { THEME_META } from '../../shared/types';
 
 const THEME_OPTIONS: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
@@ -22,6 +26,10 @@ interface SettingsDialogProps {
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
   onImportWorkspace: () => Promise<boolean>;
+  updateInfo: AppUpdateInfo | null;
+  checkingUpdate: boolean;
+  onCheckUpdate: () => Promise<void>;
+  onOpenUpdateRelease: (url: string) => void;
 }
 
 export function SettingsDialog({
@@ -41,6 +49,10 @@ export function SettingsDialog({
   onUpdateNotificationPreferences,
   onExportWorkspace,
   onImportWorkspace,
+  updateInfo,
+  checkingUpdate,
+  onCheckUpdate,
+  onOpenUpdateRelease,
 }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [keywordsText, setKeywordsText] = useState('');
@@ -395,6 +407,49 @@ export function SettingsDialog({
                 </div>
               </div>
             )}
+          </div>
+        </section>
+
+        <section className="pref-section">
+          <span className="pref-section-title">バージョン・アップデート</span>
+          <div className="pref-card">
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">
+                  {updateInfo?.hasUpdate
+                    ? `新バージョン v${updateInfo.latestVersion} が利用可能`
+                    : updateInfo && !updateInfo.error
+                      ? `最新バージョンです（v${updateInfo.currentVersion}）`
+                      : `現在バージョン${updateInfo ? ` v${updateInfo.currentVersion}` : ''}`}
+                </span>
+                <span className="field-hint">
+                  {updateInfo?.error
+                    ? `確認できませんでした: ${updateInfo.error}`
+                    : 'GitHub Releases の最新タグを確認します。'}
+                </span>
+              </div>
+              <div className="settings-backup-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={checkingUpdate}
+                  onClick={() => void onCheckUpdate()}
+                >
+                  <RefreshCw size={12} strokeWidth={1.8} />
+                  <span>{checkingUpdate ? '確認中…' : '更新を確認'}</span>
+                </button>
+                {updateInfo?.hasUpdate && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => onOpenUpdateRelease(updateInfo.releaseUrl)}
+                  >
+                    <ExternalLink size={12} strokeWidth={1.8} />
+                    <span>取得ページ</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </section>
 

@@ -74,6 +74,7 @@ interface TimelineColumnViewProps {
   dropEdge: 'left' | 'right' | null;
   reloadSignal: number;
   safeReloadSignal: number;
+  onlineRecoverSignal: number;
   scrollTopSignal: number;
   onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
@@ -220,6 +221,7 @@ export function TimelineColumnView({
   dropEdge,
   reloadSignal,
   safeReloadSignal,
+  onlineRecoverSignal,
   scrollTopSignal,
   onFocusColumn,
   onUpdateColumn,
@@ -271,6 +273,8 @@ export function TimelineColumnView({
   const [loadError, setLoadError] = useState<{ code: number; description: string } | null>(
     null
   );
+  const loadErrorRef = useRef<{ code: number; description: string } | null>(null);
+  loadErrorRef.current = loadError;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(column.url);
   const [pageHint, setPageHint] = useState<string | null>(() =>
@@ -687,6 +691,22 @@ export function TimelineColumnView({
       )
       .catch(() => {});
   }, [column.cleanMode, mutedKeywords, service, isElectronRuntime]);
+
+  useEffect(() => {
+    if (onlineRecoverSignal === 0 || !isElectronRuntime || !loadErrorRef.current) {
+      return;
+    }
+    const webview = webviewRef.current;
+    if (!webview) {
+      return;
+    }
+    setLoadError(null);
+    try {
+      webview.reload();
+    } catch {
+      // Ignore transient reload error
+    }
+  }, [onlineRecoverSignal, isElectronRuntime]);
 
   useEffect(() => {
     if (reloadSignal === 0) {

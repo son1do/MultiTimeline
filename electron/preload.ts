@@ -87,6 +87,7 @@ const desktopBridge: DesktopBridge = {
       ipcRenderer.removeListener('webview:zoomChanged', wrapped);
     };
   },
+  checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   getPlatform: () => process.platform,
 };
 

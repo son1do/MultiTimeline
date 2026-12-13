@@ -1759,6 +1759,9 @@ select:focus-visible {
   bottom: 18px;
   z-index: 60;
   pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   padding: 6px 11px;
   border-radius: 5px;
   border: 1px solid var(--border-strong);
@@ -1776,6 +1779,27 @@ select:focus-visible {
 .status-toast[data-visible='true'] {
   opacity: 1;
   transform: translateY(0);
+}
+
+.status-toast[data-visible='true'][data-interactive='true'] {
+  pointer-events: auto;
+}
+
+.status-toast-action {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--focus-ring);
+  background: var(--bg-active);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.status-toast-action:hover {
+  background: var(--focus-ring);
+  color: #ffffff;
 }
 
 .account-unread-badge[data-pulse='true'],
@@ -2312,4 +2336,44 @@ select:focus-visible {
 .column-zoom-hud[data-visible='true'] {
   opacity: 0.96;
   transform: translateY(0);
+}
+
+/* Offline status banner & TopBar update pill */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--accent-readonly-border);
+  background: var(--accent-readonly-bg);
+  color: var(--accent-readonly-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.topbar-update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--focus-ring);
+  background: var(--bg-active);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.topbar-update-pill:hover {
+  background: var(--focus-ring);
+  color: #ffffff;
 }

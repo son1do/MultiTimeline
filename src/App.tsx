@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PenSquare, Plus, Search, Users } from 'lucide-react';
+import { PenSquare, Plus, Search, Users, WifiOff } from 'lucide-react';
 import type {
   AccentColorId,
   AccountProfile,
   AppShortcutAction,
+  AppUpdateInfo,
   ColumnViewKind,
   NotificationCategory,
   NotificationFeedItem,
@@ -123,7 +124,15 @@ export function App() {
     NotificationHistoryEntry[]
   >(() => loadInitialNotificationHistory());
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() => !navigator.onLine);
+  const [onlineRecoverSignal, setOnlineRecoverSignal] = useState(0);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [reloadSignal, setReloadSignal] = useState(0);
   const [safeReloadSignal, setSafeReloadSignal] = useState(0);
   const [reloadSignalByAccount, setReloadSignalByAccount] = useState<
@@ -149,16 +158,29 @@ export function App() {
   const highlightTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message);
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      toastTimerRef.current = null;
-      setToastMessage(null);
-    }, 1800);
-  }, []);
+  const showToast = useCallback(
+    (
+      message: string,
+      action?: { label: string; onClick: () => void }
+    ) => {
+      setToastState({
+        message,
+        actionLabel: action?.label,
+        onAction: action?.onClick,
+      });
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(
+        () => {
+          toastTimerRef.current = null;
+          setToastState(null);
+        },
+        action ? 4500 : 1800
+      );
+    },
+    []
+  );
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
   const prevUnreadByAccountRef = useRef<Record<string, UnreadCounts>>({});
@@ -748,6 +770,11 @@ export function App() {
         return;
       }
 
+      if (action.type === 'toggle-notification-history') {
+        setNotificationHistoryOpen((prev) => !prev);
+        return;
+      }
+
       if (
         addColumnOpen ||
         accountManagerOpen ||
@@ -888,6 +915,12 @@ export function App() {
       if (!event.shiftKey && key === 'n') {
         event.preventDefault();
         executeShortcut({ type: 'add-column' });
+        return;
+      }
+
+      if (event.shiftKey && key === 'n') {
+        event.preventDefault();
+        executeShortcut({ type: 'toggle-notification-history' });
         return;
       }
 
@@ -1736,17 +1769,117 @@ export function App() {
     });
   };
 
-  const handleSelectTheme = (nextTheme: ThemeMode) => {
+  const handleCheckUpdate = useCallback(async (manual = false) => {
+    if (!window.desktop) {
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const info = await window.desktop.checkAppUpdate();
+      setUpdateInfo(info);
+      if (manual) {
+        if (info.error) {
+          showToast('更新確認に失敗しました');
+        } else if (info.hasUpdate) {
+          showToast(`新バージョン v${info.latestVersion} が利用可能です`);
+        } else {
+          showToast(`最新バージョンです (v${info.currentVersion})`);
+        }
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!window.desktop) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void handleCheckUpdate(false);
+    }, 4000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [handleCheckUpdate]);
+
+  useEffect(() => {
+    const handleOffline = () => {
+      setIsOffline(true);
+      showToast('オフラインになりました');
+    };
+    const handleOnline = () => {
+      setIsOffline(false);
+      setOnlineRecoverSignal((n) => n + 1);
+      showToast('オンラインに復帰しました');
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [showToast]);
+
+  const applyThemeChange = (nextTheme: ThemeMode) => {
+    const prevIsDark = THEME_META[resolvedTheme].isDark;
+    const nextResolved: ResolvedTheme =
+      nextTheme === 'system'
+        ? window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark'
+        : nextTheme;
+    const nextIsDark = THEME_META[nextResolved].isDark;
+
     setWorkspace((prev) => (prev ? { ...prev, theme: nextTheme } : prev));
-    showToast(`テーマ: ${THEME_META[nextTheme].label}`);
+
+    const xAccountIds = workspace.accounts
+      .filter((acc) => getAccountService(acc) === 'x')
+      .map((acc) => acc.id);
+    const hasXColumn = workspace.columns.some((col) =>
+      xAccountIds.includes(col.accountId)
+    );
+
+    if (prevIsDark !== nextIsDark && hasXColumn) {
+      showToast(`テーマ: ${THEME_META[nextTheme].label}`, {
+        label: 'Xを再読み込み',
+        onClick: () => {
+          setReloadSignalByAccount((prev) => {
+            const next = { ...prev };
+            for (const id of xAccountIds) {
+              next[id] = (next[id] ?? 0) + 1;
+            }
+            return next;
+          });
+          setToastState(null);
+        },
+      });
+    } else {
+      showToast(`テーマ: ${THEME_META[nextTheme].label}`);
+    }
+  };
+
+  const handleSelectTheme = (nextTheme: ThemeMode) => {
+    applyThemeChange(nextTheme);
   };
 
   const handleToggleTheme = () => {
     const order: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
     const idx = order.indexOf(workspace.theme);
     const nextTheme = order[(idx + 1) % order.length];
-    setWorkspace((prev) => (prev ? { ...prev, theme: nextTheme } : prev));
-    showToast(`テーマ: ${THEME_META[nextTheme].label}`);
+    applyThemeChange(nextTheme);
+  };
+
+  const handleOpenUpdateRelease = (url?: string) => {
+    const targetUrl =
+      url ??
+      updateInfo?.releaseUrl ??
+      'https://github.com/son1do/MultiTimeline/releases/latest';
+    if (window.desktop) {
+      void window.desktop.openExternal(targetUrl).catch(() => {});
+    } else {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (
@@ -1786,11 +1919,22 @@ export function App() {
         onOpenNotificationHistory={() =>
           setNotificationHistoryOpen((prev) => !prev)
         }
+        availableUpdate={updateInfo}
+        onOpenUpdateRelease={() => handleOpenUpdateRelease()}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsOpen(true)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleTheme={handleToggleTheme}
       />
+
+      {isOffline && (
+        <div className="offline-banner" role="status" aria-live="polite">
+          <WifiOff size={13} strokeWidth={1.85} />
+          <span>
+            オフライン状態です — ネットワーク復帰時にエラー状態のカラムを自動で再読み込みします
+          </span>
+        </div>
+      )}
 
       <div className="deck-viewport">
         <div
@@ -1938,6 +2082,7 @@ export function App() {
               }
               reloadSignal={reloadSignal + (reloadSignalByAccount[account.id] ?? 0)}
               safeReloadSignal={safeReloadSignal}
+              onlineRecoverSignal={onlineRecoverSignal}
               scrollTopSignal={scrollTopSignal}
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
@@ -2041,6 +2186,10 @@ export function App() {
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}
         onImportWorkspace={handleImportWorkspace}
+        updateInfo={updateInfo}
+        checkingUpdate={checkingUpdate}
+        onCheckUpdate={() => handleCheckUpdate(true)}
+        onOpenUpdateRelease={handleOpenUpdateRelease}
       />
 
       <ShortcutsDialog
@@ -2060,11 +2209,21 @@ export function App() {
 
       <div
         className="status-toast"
-        data-visible={Boolean(toastMessage)}
+        data-visible={Boolean(toastState)}
+        data-interactive={Boolean(toastState?.actionLabel)}
         role="status"
         aria-live="polite"
       >
-        {toastMessage ?? ''}
+        <span>{toastState?.message ?? ''}</span>
+        {toastState?.actionLabel && toastState.onAction && (
+          <button
+            type="button"
+            className="status-toast-action"
+            onClick={toastState.onAction}
+          >
+            {toastState.actionLabel}
+          </button>
+        )}
       </div>
     </div>
   );

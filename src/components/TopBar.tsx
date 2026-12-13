@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
+  ArrowUpCircle,
   ArrowUpToLine,
   Bell,
   Columns3,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import type {
   AccountProfile,
+  AppUpdateInfo,
   ThemeMode,
   UnreadCounts,
   WorkspacePreset,
@@ -53,6 +55,8 @@ interface TopBarProps {
   notificationHistoryUnreadCount: number;
   isNotificationHistoryOpen: boolean;
   onOpenNotificationHistory: () => void;
+  availableUpdate: AppUpdateInfo | null;
+  onOpenUpdateRelease: () => void;
   onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
   onToggleMinimizeToTray: () => void;
@@ -83,6 +87,8 @@ export function TopBar({
   notificationHistoryUnreadCount,
   isNotificationHistoryOpen,
   onOpenNotificationHistory,
+  availableUpdate,
+  onOpenUpdateRelease,
   onOpenSettings,
   onOpenShortcutsHelp,
   onToggleMinimizeToTray,
@@ -359,6 +365,19 @@ export function TopBar({
         >
           <ArrowDownToLine size={14} strokeWidth={1.75} />
         </button>
+
+        {availableUpdate?.hasUpdate && (
+          <button
+            type="button"
+            className="topbar-update-pill"
+            onClick={onOpenUpdateRelease}
+            title={`新しいバージョン v${availableUpdate.latestVersion} が利用可能です（現在 v${availableUpdate.currentVersion}）。クリックしてリリースページを開く`}
+            aria-label={`アップデート v${availableUpdate.latestVersion} を開く`}
+          >
+            <ArrowUpCircle size={12} strokeWidth={1.9} />
+            <span>v{availableUpdate.latestVersion}</span>
+          </button>
+        )}
 
         <button
           type="button"
