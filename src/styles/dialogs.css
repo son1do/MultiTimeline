@@ -306,6 +306,10 @@
   cursor: pointer;
 }
 
+label.multi-select-row {
+  justify-content: flex-start;
+}
+
 .multi-select-row:last-child {
   border-bottom: none;
 }
