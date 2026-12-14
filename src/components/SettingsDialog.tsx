@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, ExternalLink, History, RefreshCw, RotateCcw, Upload } from 'lucide-react';
+import {
+  ArrowUpCircle,
+  Bell,
+  Download,
+  ExternalLink,
+  Filter,
+  HardDrive,
+  History,
+  Palette,
+  RefreshCw,
+  RotateCcw,
+  Sliders,
+  Upload,
+} from 'lucide-react';
 import type {
   AppUpdateInfo,
   NotificationPreferences,
@@ -10,6 +23,14 @@ import { THEME_META } from '../../shared/types';
 import { ModalDialog } from './ModalDialog';
 
 const THEME_OPTIONS: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
+
+type SettingsTabId =
+  | 'general'
+  | 'theme'
+  | 'notifications'
+  | 'mute'
+  | 'backup'
+  | 'updates';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -63,6 +84,7 @@ export function SettingsDialog({
   onOpenUpdateRelease,
 }: SettingsDialogProps) {
   const prevOpenRef = useRef(false);
+  const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
   const [keywordsText, setKeywordsText] = useState('');
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoaded, setAutoStartLoaded] = useState(false);
@@ -198,8 +220,44 @@ export function SettingsDialog({
   };
 
   return (
-    <ModalDialog open={open} title="アプリ設定" onClose={onClose}>
-      <div className="modal-body">
+    <ModalDialog
+      open={open}
+      title="アプリ設定"
+      className="settings-modal"
+      onClose={onClose}
+    >
+      <div className="settings-shell">
+        <nav className="settings-sidebar" role="tablist" aria-label="設定カテゴリ">
+          {(
+            [
+              { id: 'general', label: '一般', icon: Sliders },
+              { id: 'theme', label: 'テーマ', icon: Palette },
+              { id: 'notifications', label: '通知', icon: Bell },
+              { id: 'mute', label: 'ミュート', icon: Filter },
+              { id: 'backup', label: 'バックアップ', icon: HardDrive },
+              { id: 'updates', label: '更新', icon: ArrowUpCircle },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              className="settings-nav-item"
+              data-active={activeTab === id}
+              onClick={() => setActiveTab(id)}
+            >
+              <Icon size={13} strokeWidth={1.8} />
+              <span>{label}</span>
+              {id === 'updates' && updateInfo?.hasUpdate && (
+                <span className="settings-nav-dot" aria-label="アップデートあり" />
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="modal-body settings-content" role="tabpanel">
+        {activeTab === 'general' && (
         <section className="pref-section">
           <span className="pref-section-title">常駐・外観</span>
           <div className="pref-card">
@@ -254,7 +312,9 @@ export function SettingsDialog({
             </label>
           </div>
         </section>
+        )}
 
+        {activeTab === 'theme' && (
         <section className="pref-section">
           <span className="pref-section-title">テーマパレット</span>
           <div className="pref-card">
@@ -295,7 +355,9 @@ export function SettingsDialog({
             </div>
           </div>
         </section>
+        )}
 
+        {activeTab === 'notifications' && (
         <section className="pref-section">
           <span className="pref-section-title">デスクトップ通知の出し分け</span>
           <div className="pref-card">
@@ -361,7 +423,9 @@ export function SettingsDialog({
             </label>
           </div>
         </section>
+        )}
 
+        {activeTab === 'mute' && (
         <section className="pref-section">
           <label className="pref-section-title" htmlFor="settings-mute-words">
             ミュートワード（クリーン表示 ON のカラムに適用）
@@ -394,7 +458,9 @@ export function SettingsDialog({
             </div>
           </div>
         </section>
+        )}
 
+        {activeTab === 'backup' && (
         <section className="pref-section">
           <span className="pref-section-title">バックアップ / 移行（JSON）</span>
           <div className="pref-card">
@@ -499,7 +565,9 @@ export function SettingsDialog({
             )}
           </div>
         </section>
+        )}
 
+        {activeTab === 'updates' && (
         <section className="pref-section">
           <span className="pref-section-title">バージョン・アップデート</span>
           <div className="pref-card">
@@ -542,8 +610,10 @@ export function SettingsDialog({
             </div>
           </div>
         </section>
+        )}
 
         {statusMessage && <div className="settings-status">{statusMessage}</div>}
+        </div>
       </div>
 
       <div className="modal-footer">
