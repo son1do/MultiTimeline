@@ -1,5 +1,9 @@
-import type { AutoRefreshInterval, ServiceKind } from '../../shared/types';
-import { getServiceViewPresets, normalizeInstanceOrigin } from '../../shared/types';
+import type { AccountProfile, AutoRefreshInterval, ServiceKind } from '../../shared/types';
+import {
+  getAccountService,
+  getServiceViewPresets,
+  normalizeInstanceOrigin,
+} from '../../shared/types';
 
 export const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }> = [
   { value: 0, label: 'オフ' },
@@ -188,5 +192,87 @@ export function areSameNormalizedUrl(a: string, b: string): boolean {
     );
   } catch {
     return a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+  }
+}
+
+export function extractDroppedUrl(dataTransfer: DataTransfer): string | null {
+  const uriList = dataTransfer.getData('text/uri-list');
+  const plain = dataTransfer.getData('text/plain');
+  const raw = (uriList || plain || '').trim();
+  if (!raw) {
+    return null;
+  }
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.toString();
+      }
+    } catch {
+      // Ignore non-URL line
+    }
+  }
+  return null;
+}
+
+export function findMatchingAccountForUrl(
+  rawUrl: string,
+  accounts: AccountProfile[]
+): AccountProfile | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase();
+    let detectedService: ServiceKind | null = null;
+    if (
+      host === 'x.com' ||
+      host === 'twitter.com' ||
+      host.endsWith('.x.com') ||
+      host.endsWith('.twitter.com')
+    ) {
+      detectedService = 'x';
+    } else if (host === 'bsky.app' || host.endsWith('.bsky.app')) {
+      detectedService = 'bluesky';
+    } else if (
+      host === 'threads.net' ||
+      host === 'threads.com' ||
+      host.endsWith('.threads.net') ||
+      host.endsWith('.threads.com')
+    ) {
+      detectedService = 'threads';
+    } else if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+      detectedService = 'instagram';
+    } else if (host === 'reddit.com' || host.endsWith('.reddit.com')) {
+      detectedService = 'reddit';
+    } else if (host === 'tumblr.com' || host.endsWith('.tumblr.com')) {
+      detectedService = 'tumblr';
+    }
+
+    if (detectedService) {
+      return (
+        accounts.find((account) => getAccountService(account) === detectedService) ?? null
+      );
+    }
+
+    for (const account of accounts) {
+      const svc = getAccountService(account);
+      if (svc === 'mastodon' || svc === 'misskey') {
+        const originHost = new URL(
+          normalizeInstanceOrigin(svc, account.instanceUrl)
+        ).hostname.toLowerCase();
+        if (host === originHost) {
+          return account;
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
   }
 }

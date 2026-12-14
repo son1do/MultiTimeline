@@ -7,6 +7,27 @@
   overflow: hidden;
 }
 
+.deck-viewport[data-url-drop='true'] {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.deck-url-drop-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--focus-ring);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+}
+
 .deck-edge-fade {
   position: absolute;
   top: 0;

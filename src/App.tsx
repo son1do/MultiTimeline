@@ -56,6 +56,10 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useNotificationHistory } from './hooks/useNotificationHistory';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useUnreadNotifications } from './hooks/useUnreadNotifications';
+import {
+  extractDroppedUrl,
+  findMatchingAccountForUrl,
+} from './lib/columnUrlHelpers';
 
 function withUpdatedColumns(
   prev: WorkspaceState,
@@ -136,6 +140,7 @@ export function App() {
     viewportWidthPct: 100,
   });
   const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
+  const [externalUrlDropActive, setExternalUrlDropActive] = useState(false);
   const [dropTarget, setDropTarget] = useState<{
     columnId: string;
     edge: 'left' | 'right';
@@ -1490,7 +1495,82 @@ export function App() {
         </div>
       )}
 
-      <div className="deck-viewport">
+      <div
+        className="deck-viewport"
+        data-url-drop={externalUrlDropActive}
+        onDragOver={(event) => {
+          if (draggingColumnId) {
+            return;
+          }
+          const types = Array.from(event.dataTransfer.types);
+          if (types.includes('text/uri-list') || types.includes('text/plain')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            if (!externalUrlDropActive) {
+              setExternalUrlDropActive(true);
+            }
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setExternalUrlDropActive(false);
+          }
+        }}
+        onDrop={(event) => {
+          setExternalUrlDropActive(false);
+          if (draggingColumnId) {
+            return;
+          }
+          const droppedUrl = extractDroppedUrl(event.dataTransfer);
+          if (!droppedUrl) {
+            return;
+          }
+          event.preventDefault();
+          const matchedAccount = findMatchingAccountForUrl(
+            droppedUrl,
+            workspace.accounts
+          );
+          if (!matchedAccount) {
+            showToast('対応する登録アカウントが見つかりませんでした（URL を確認してください）');
+            return;
+          }
+          const nextColumn = createColumn({
+            account: matchedAccount,
+            viewKind: 'custom',
+            url: droppedUrl,
+            width: 440,
+            readOnly: matchedAccount.defaultReadOnly,
+            compactMode: true,
+          });
+          setWorkspace((prev) => {
+            if (!prev) {
+              return prev;
+            }
+            const active = (prev.presets ?? []).find(
+              (p) => p.id === prev.activePresetId
+            );
+            const currentHidden = active?.hiddenAccountIds ?? [];
+            const nextWithCol = withUpdatedColumns(prev, [...prev.columns, nextColumn]);
+            return currentHidden.includes(matchedAccount.id)
+              ? withUpdatedHiddenAccounts(
+                  nextWithCol,
+                  currentHidden.filter((id) => id !== matchedAccount.id)
+                )
+              : nextWithCol;
+          });
+          showToast(`${matchedAccount.name} でドロップした URL を開きました`);
+          window.requestAnimationFrame(() => {
+            setActiveColumnId(nextColumn.id);
+            const el = document.querySelector(`[data-column-id="${nextColumn.id}"]`);
+            el?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+          });
+        }}
+      >
+        {externalUrlDropActive && (
+          <div className="deck-url-drop-banner" aria-live="polite">
+            URL をドロップして対応アカウントの新規カラムで開く
+          </div>
+        )}
         <div
           className="deck-edge-fade deck-edge-fade-left"
           data-visible={scrollFade.left}
