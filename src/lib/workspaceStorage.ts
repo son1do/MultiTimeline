@@ -58,6 +58,7 @@ export function createColumn(params: {
   account: AccountProfile;
   viewKind: TimelineColumn['viewKind'];
   title?: string;
+  customLabel?: string;
   url?: string;
   width?: number;
   readOnly?: boolean;
@@ -67,10 +68,12 @@ export function createColumn(params: {
   const preset = getServiceViewPresets(service, params.account.instanceUrl)[
     params.viewKind
   ];
+  const trimmedLabel = params.customLabel?.trim().slice(0, 40) || undefined;
   return {
     id: createId('col'),
     accountId: params.account.id,
     title: params.title?.trim() || preset.label,
+    ...(trimmedLabel ? { customLabel: trimmedLabel } : {}),
     viewKind: params.viewKind,
     url: params.url?.trim() || preset.defaultUrl,
     width: params.width ?? 440,
@@ -114,8 +117,13 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
               typeof col.width === 'number' && Number.isFinite(col.width)
                 ? col.width
                 : 460;
+            const trimmedLabel =
+              typeof col.customLabel === 'string'
+                ? col.customLabel.trim().slice(0, 40) || undefined
+                : undefined;
             return {
               ...col,
+              customLabel: trimmedLabel,
               width: Math.min(760, Math.max(320, Math.round(rawWidth))),
               zoomFactor: clampColumnZoom(col.zoomFactor),
             };

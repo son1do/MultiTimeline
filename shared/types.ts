@@ -144,6 +144,7 @@ export interface TimelineColumn {
   id: string;
   accountId: string;
   title: string;
+  customLabel?: string;
   viewKind: ColumnViewKind;
   url: string;
   width: number;

@@ -5,6 +5,7 @@ import {
   Minus,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { AutoRefreshInterval, TimelineColumn } from '../../shared/types';
 import {
@@ -25,6 +26,7 @@ interface ColumnSettingsPanelProps {
   totalCount: number;
   onChangeUrlDraft: (next: string) => void;
   onSubmitUrl: () => void;
+  onChangeCustomLabel: (nextLabel: string) => void;
   onChangeAutoRefresh: (sec: AutoRefreshInterval) => void;
   onToggleCleanMode: (checked: boolean) => void;
   onChangeZoom: (nextZoom: number) => void;
@@ -45,6 +47,7 @@ export function ColumnSettingsPanel({
   totalCount,
   onChangeUrlDraft,
   onSubmitUrl,
+  onChangeCustomLabel,
   onChangeAutoRefresh,
   onToggleCleanMode,
   onChangeZoom,
@@ -80,6 +83,34 @@ export function ColumnSettingsPanel({
               移動
             </button>
           </form>
+
+          <div className="column-settings-row">
+            <span className="column-settings-label">ラベル</span>
+            <div className="column-label-input-wrap">
+              <input
+                type="text"
+                className="text-input"
+                value={column.customLabel ?? ''}
+                maxLength={40}
+                onChange={(e) => onChangeCustomLabel(e.target.value)}
+                placeholder="任意ラベル（例: 技術ニュース）"
+                aria-label="カラムの任意ラベル"
+                tabIndex={open ? 0 : -1}
+              />
+              {column.customLabel && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => onChangeCustomLabel('')}
+                  tabIndex={open ? 0 : -1}
+                  title="ラベルをクリア"
+                  aria-label="ラベルをクリア"
+                >
+                  <X size={12} strokeWidth={1.9} />
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="column-settings-row">
             <span className="column-settings-label">

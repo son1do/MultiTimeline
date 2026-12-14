@@ -789,6 +789,7 @@ export function App() {
     accountId: string;
     viewKind: ColumnViewKind;
     customUrl: string;
+    customLabel?: string;
     width: number;
     readOnly: boolean;
     compactMode: boolean;
@@ -800,6 +801,7 @@ export function App() {
     const nextColumn = createColumn({
       account,
       viewKind: payload.viewKind,
+      customLabel: payload.customLabel,
       url: payload.customUrl,
       width: payload.width,
       readOnly: payload.readOnly,
@@ -1931,8 +1933,8 @@ export function App() {
                       block: 'nearest',
                     });
                   }}
-                  title={`${acct?.name ?? ''} · ${col.title}`}
-                  aria-label={`${acct?.name ?? ''} ${col.title} へ移動`}
+                  title={`${acct?.name ?? ''} · ${col.customLabel || col.title}`}
+                  aria-label={`${acct?.name ?? ''} ${col.customLabel || col.title} へ移動`}
                 />
               );
             })}

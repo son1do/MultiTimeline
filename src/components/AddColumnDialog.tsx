@@ -22,6 +22,7 @@ interface AddColumnDialogProps {
     accountId: string;
     viewKind: ColumnViewKind;
     customUrl: string;
+    customLabel?: string;
     width: number;
     readOnly: boolean;
     compactMode: boolean;
@@ -39,6 +40,7 @@ export function AddColumnDialog({
   const [accountId, setAccountId] = useState<string>('');
   const [viewKind, setViewKind] = useState<ColumnViewKind>('home');
   const [customUrl, setCustomUrl] = useState('https://x.com/home');
+  const [customLabel, setCustomLabel] = useState('');
   const [width, setWidth] = useState(440);
   const [readOnly, setReadOnly] = useState(false);
   const [compactMode, setCompactMode] = useState(true);
@@ -68,6 +70,7 @@ export function AddColumnDialog({
       setCustomUrl(
         getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
       );
+      setCustomLabel('');
       setWidth(440);
       setCompactMode(true);
       return;
@@ -109,6 +112,7 @@ export function AddColumnDialog({
       accountId,
       viewKind,
       customUrl: viewKind === 'custom' ? customUrl : servicePresets[viewKind].defaultUrl,
+      customLabel: customLabel.trim() || undefined,
       width,
       readOnly,
       compactMode,
@@ -200,6 +204,21 @@ export function AddColumnDialog({
               </span>
             </div>
           )}
+
+          <div className="field-group">
+            <label className="field-label" htmlFor="add-col-label">
+              カラムラベル（任意）
+            </label>
+            <input
+              id="add-col-label"
+              type="text"
+              className="text-input"
+              maxLength={40}
+              value={customLabel}
+              onChange={(e) => setCustomLabel(e.target.value)}
+              placeholder="例: 技術リスト / r/programming"
+            />
+          </div>
 
           <div className="field-group">
             <label className="field-label" htmlFor="add-col-width">

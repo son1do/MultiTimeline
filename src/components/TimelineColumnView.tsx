@@ -1218,7 +1218,7 @@ export function TimelineColumnView({
       onPointerDown={() => onFocusColumn(column.id)}
       onDragOver={handleSectionDragOver}
       onDrop={handleSectionDrop}
-      aria-label={`${account.name} - ${column.title}`}
+      aria-label={`${account.name} - ${column.customLabel || column.title}`}
     >
       <div
         className="column-accent-bar"
@@ -1289,10 +1289,23 @@ export function TimelineColumnView({
             ))}
           </select>
 
-          {pageHint && (
-            <span className="column-page-hint" title={pageHint}>
-              {pageHint}
+          {column.customLabel ? (
+            <span
+              className="column-custom-label"
+              title={
+                pageHint
+                  ? `${column.customLabel} (${pageHint})`
+                  : column.customLabel
+              }
+            >
+              {column.customLabel}
             </span>
+          ) : (
+            pageHint && (
+              <span className="column-page-hint" title={pageHint}>
+                {pageHint}
+              </span>
+            )
           )}
 
           {column.readOnly && (
@@ -1533,6 +1546,12 @@ export function TimelineColumnView({
         totalCount={totalCount}
         onChangeUrlDraft={setUrlDraft}
         onSubmitUrl={() => navigateTo(urlDraft, 'custom')}
+        onChangeCustomLabel={(nextLabel) => {
+          const normalized = nextLabel.slice(0, 40);
+          onUpdateColumn(column.id, {
+            customLabel: normalized.trim() ? normalized : undefined,
+          });
+        }}
         onChangeAutoRefresh={(autoRefreshSec) =>
           onUpdateColumn(column.id, { autoRefreshSec })
         }
