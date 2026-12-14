@@ -106,9 +106,20 @@ export function App() {
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [dndClockTick, setDndClockTick] = useState<number>(() => Date.now());
+  const [startupMs, setStartupMs] = useState<number | null>(null);
+  const [loadTimingByColumn, setLoadTimingByColumn] = useState<
+    Record<string, { loadMs: number; updatedAt: number }>
+  >({});
   const [isNarrowWindow, setIsNarrowWindow] = useState<boolean>(
     () => typeof window !== 'undefined' && window.innerWidth <= 560
   );
+
+  useEffect(() => {
+    if (!workspace || startupMs !== null) {
+      return;
+    }
+    setStartupMs(Math.max(1, Math.round(performance.now())));
+  }, [workspace, startupMs]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -2069,6 +2080,12 @@ export function App() {
               onReportNotificationItems={handleReportNotificationItems}
               onMarkAccountRead={handleMarkAccountRead}
               onExtendNotifyWarmup={() => extendNotifyWarmup(8000)}
+              onReportLoadTiming={(columnId, loadMs) => {
+                setLoadTimingByColumn((prev) => ({
+                  ...prev,
+                  [columnId]: { loadMs, updatedAt: Date.now() },
+                }));
+              }}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) =>
                 setDropTarget((prev) =>
@@ -2252,6 +2269,20 @@ export function App() {
         onRestoreBackup={handleRestoreWorkspaceBackup}
         updateInfo={updateInfo}
         checkingUpdate={checkingUpdate}
+        startupMs={startupMs}
+        columnLoadMetrics={workspace.columns
+          .filter((col) => Boolean(loadTimingByColumn[col.id]))
+          .map((col) => {
+            const acct = accountMap.get(col.accountId);
+            const timing = loadTimingByColumn[col.id];
+            return {
+              columnId: col.id,
+              label: `${acct?.name ?? ''} · ${col.customLabel || col.title}`,
+              service: getAccountService(acct),
+              loadMs: timing.loadMs,
+              updatedAt: timing.updatedAt,
+            };
+          })}
         onCheckUpdate={() => handleCheckUpdate(true)}
         onOpenUpdateRelease={handleOpenUpdateRelease}
       />

@@ -285,6 +285,14 @@ export interface AppMemoryMetrics {
   sampledAt: number;
 }
 
+export interface ColumnLoadMetric {
+  columnId: string;
+  label: string;
+  service: ServiceKind;
+  loadMs: number;
+  updatedAt: number;
+}
+
 export interface WorkspaceBackupInfo {
   id: string;
   timestamp: number;

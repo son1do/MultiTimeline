@@ -17,6 +17,7 @@ import {
 import type {
   AppMemoryMetrics,
   AppUpdateInfo,
+  ColumnLoadMetric,
   NotificationPreferences,
   NotificationSoundPreset,
   ThemeMode,
@@ -62,6 +63,8 @@ interface SettingsDialogProps {
   onRestoreBackup: (backupId: string) => Promise<boolean>;
   updateInfo: AppUpdateInfo | null;
   checkingUpdate: boolean;
+  startupMs: number | null;
+  columnLoadMetrics: ColumnLoadMetric[];
   onCheckUpdate: () => Promise<void>;
   onOpenUpdateRelease: (url: string) => void;
 }
@@ -90,6 +93,8 @@ export function SettingsDialog({
   onRestoreBackup,
   updateInfo,
   checkingUpdate,
+  startupMs,
+  columnLoadMetrics,
   onCheckUpdate,
   onOpenUpdateRelease,
 }: SettingsDialogProps) {
@@ -442,6 +447,49 @@ export function SettingsDialog({
               </div>
             </>
           )}
+
+          <span className="pref-section-title" style={{ marginTop: '14px' }}>
+            起動・カラム読込パフォーマンス診断
+          </span>
+          <div className="pref-card">
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">
+                  {startupMs !== null
+                    ? `初回ワークスペース描画: ${startupMs} ms`
+                    : '起動時間を計測中…'}
+                </span>
+                <span className="field-hint">
+                  各カラムの直近ページ読み込み所要時間（遅い順）を表示します。
+                </span>
+              </div>
+            </div>
+            {columnLoadMetrics.length > 0 ? (
+              <div className="backup-history-list">
+                {[...columnLoadMetrics]
+                  .sort((a, b) => b.loadMs - a.loadMs)
+                  .map((metric) => (
+                    <div key={metric.columnId} className="backup-history-row">
+                      <div className="backup-history-meta">
+                        <span className="backup-history-time">{metric.label}</span>
+                        <span className="backup-history-counts">
+                          {metric.service.toUpperCase()}
+                        </span>
+                      </div>
+                      <span className="mono-value">
+                        {metric.loadMs >= 1000
+                          ? `${(metric.loadMs / 1000).toFixed(2)} s`
+                          : `${metric.loadMs} ms`}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <span className="field-hint">
+                カラムの読み込みが完了するとここに所要時間が記録されます。
+              </span>
+            )}
+          </div>
         </section>
         )}
 

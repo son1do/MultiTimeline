@@ -117,6 +117,7 @@ interface TimelineColumnViewProps {
   ) => void;
   onMarkAccountRead: (accountId: string, kind: 'notifications' | 'dm') => void;
   onExtendNotifyWarmup?: () => void;
+  onReportLoadTiming?: (columnId: string, loadMs: number) => void;
   onDragStartColumn: (columnId: string) => void;
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
   onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
@@ -160,6 +161,7 @@ export function TimelineColumnView({
   onReportNotificationItems,
   onMarkAccountRead,
   onExtendNotifyWarmup,
+  onReportLoadTiming,
   onDragStartColumn,
   onDragOverColumn,
   onDropColumn,
@@ -418,6 +420,9 @@ export function TimelineColumnView({
   markReadRef.current = onMarkAccountRead;
   const extendWarmupRef = useRef(onExtendNotifyWarmup);
   extendWarmupRef.current = onExtendNotifyWarmup;
+  const reportLoadTimingRef = useRef(onReportLoadTiming);
+  reportLoadTimingRef.current = onReportLoadTiming;
+  const loadStartedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (staggerReady) {
@@ -535,12 +540,18 @@ export function TimelineColumnView({
 
     const handleStartLoading = () => {
       wasLoadingRef.current = true;
+      loadStartedAtRef.current = performance.now();
       setIsLoading(true);
       setLoadError(null);
       extendWarmupRef.current?.();
     };
     const handleStopLoading = () => {
       setIsLoading(false);
+      if (loadStartedAtRef.current !== null) {
+        const elapsed = Math.max(1, Math.round(performance.now() - loadStartedAtRef.current));
+        loadStartedAtRef.current = null;
+        reportLoadTimingRef.current?.(column.id, elapsed);
+      }
       if (wasLoadingRef.current) {
         wasLoadingRef.current = false;
         setLoadDoneFlash(true);
