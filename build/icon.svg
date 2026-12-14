@@ -1,12 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <rect x="8" y="8" width="240" height="240" rx="44" fill="#121417" stroke="#2D333D" stroke-width="6"/>
-  <!-- Left Column (Cobalt) -->
-  <rect x="44" y="52" width="46" height="16" rx="5" fill="#4B83F0"/>
-  <rect x="44" y="76" width="46" height="128" rx="6" fill="#E6EAF0"/>
-  <!-- Center Column (Amber) -->
-  <rect x="105" y="52" width="46" height="16" rx="5" fill="#D99B26"/>
-  <rect x="105" y="76" width="46" height="104" rx="6" fill="#BFC6D2"/>
-  <!-- Right Column (Sage) -->
-  <rect x="166" y="52" width="46" height="16" rx="5" fill="#4E9F72"/>
-  <rect x="166" y="76" width="46" height="128" rx="6" fill="#929BA9"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22262E"/>
+      <stop offset="100%" stop-color="#111419"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)" stroke="#383E4A" stroke-width="5"/>
+  <!-- Three vertical timeline columns -->
+  <rect x="52" y="54" width="32" height="148" rx="10" fill="#EEF2F8"/>
+  <rect x="112" y="54" width="32" height="148" rx="10" fill="#EEF2F8"/>
+  <rect x="172" y="54" width="32" height="148" rx="10" fill="#EEF2F8"/>
+  <!-- Top color caps -->
+  <path d="M52 64a10 10 0 0 1 10-10h12a10 10 0 0 1 10 10v10H52V64z" fill="#4B83F0"/>
+  <path d="M112 64a10 10 0 0 1 10-10h12a10 10 0 0 1 10 10v10h-32V64z" fill="#F0A526"/>
+  <path d="M172 64a10 10 0 0 1 10-10h12a10 10 0 0 1 10 10v10h-32V64z" fill="#22B573"/>
+  <!-- Diagonal M bridge -->
+  <path d="M68 82 L128 136 L188 82" fill="none" stroke="#EEF2F8" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
