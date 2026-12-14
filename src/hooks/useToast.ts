@@ -13,7 +13,7 @@ function inferToastTone(message: string): ToastTone {
   if (/失敗|オフライン|エラー|警告|できませ|無効/.test(message)) {
     return 'warning';
   }
-  if (/保存|復元|既読|追加|作成|複製|統一|揃え|完了|再読み込み|戻しました|オン|オフ|切り替え/.test(message)) {
+  if (/保存|復元|既読|追加|作成|複製|統一|揃え|完了|再読み込み|戻しました|オン|オフ|切り替え|復帰|展開/.test(message)) {
     return 'success';
   }
   return 'info';

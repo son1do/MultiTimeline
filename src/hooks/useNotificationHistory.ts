@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AccentColorId, NotificationHistoryEntry } from '../../shared/types';
+import { ACCENT_COLORS, getAccountService } from '../../shared/types';
 
 const NOTIFICATION_HISTORY_STORAGE_KEY = 'multitimeline:notification-history:v1';
 const MAX_NOTIFICATION_HISTORY = 100;
@@ -23,6 +24,14 @@ function loadInitialNotificationHistory(): NotificationHistoryEntry[] {
           typeof item.body === 'string' &&
           typeof item.timestamp === 'number'
       )
+      .map((item) => ({
+        ...item,
+        accountColor:
+          item.accountColor && item.accountColor in ACCENT_COLORS
+            ? item.accountColor
+            : ('cobalt' as AccentColorId),
+        service: getAccountService({ service: item.service }),
+      }))
       .slice(0, MAX_NOTIFICATION_HISTORY);
   } catch {
     return [];

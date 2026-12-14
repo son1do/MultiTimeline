@@ -2,6 +2,7 @@
   "name": "multi-timeline",
   "version": "0.1.0",
   "private": true,
+  "author": "son1do",
   "description": "Multi-account X (Twitter) desktop viewer with isolated WebView sessions",
   "main": "dist-electron/electron/main.js",
   "scripts": {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const MIN_COLUMN_WIDTH = 320;
 const MAX_COLUMN_WIDTH = 760;
@@ -21,9 +21,19 @@ export function useColumnResize({
   const [isResizing, setIsResizing] = useState(false);
   const [isSnapped, setIsSnapped] = useState(false);
   const [resizeHudY, setResizeHudY] = useState(120);
+  const cleanupResizeRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupResizeRef.current?.();
+      cleanupResizeRef.current = null;
+    };
+  }, []);
 
   const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    cleanupResizeRef.current?.();
+
     const startX = event.clientX;
     const startWidth = currentWidth;
     const columnRect = event.currentTarget.parentElement?.getBoundingClientRect();
@@ -76,16 +86,22 @@ export function useColumnResize({
       onUpdateWidth(columnId, nextWidth);
     };
 
-    const handlePointerUp = () => {
+    const finishResize = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', finishResize);
+      window.removeEventListener('pointercancel', finishResize);
+      window.removeEventListener('blur', finishResize);
+      cleanupResizeRef.current = null;
       setIsResizing(false);
       setIsSnapped(false);
       onResizeStateChange(false);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
     };
 
+    cleanupResizeRef.current = finishResize;
     window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointerup', finishResize);
+    window.addEventListener('pointercancel', finishResize);
+    window.addEventListener('blur', finishResize);
   };
 
   return {

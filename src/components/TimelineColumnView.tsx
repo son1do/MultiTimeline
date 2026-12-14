@@ -1342,6 +1342,7 @@ export function TimelineColumnView({
             <button
               type="button"
               className="icon-btn"
+              disabled={shouldSuspendWebview}
               onClick={handleGoBack}
               title="戻る"
               aria-label="戻る"
@@ -1353,6 +1354,7 @@ export function TimelineColumnView({
               <button
                 type="button"
                 className="icon-btn"
+                disabled={shouldSuspendWebview}
                 data-active={!areSameNormalizedUrl(urlDraft, column.url)}
                 onClick={handleReturnToCustomUrl}
                 title={`元のカスタムURLに戻る (${column.url})`}
@@ -1365,6 +1367,7 @@ export function TimelineColumnView({
             <button
               type="button"
               className="icon-btn"
+              disabled={shouldSuspendWebview}
               onClick={handleScrollTop}
               title="先頭へスクロール"
               aria-label="先頭へスクロール"
@@ -1379,6 +1382,7 @@ export function TimelineColumnView({
                   ? 'icon-btn icon-btn-autorefresh'
                   : 'icon-btn'
               }
+              disabled={shouldSuspendWebview}
               onClick={handleReload}
               title={
                 autoRefreshRemainingSec !== null
