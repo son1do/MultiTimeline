@@ -169,7 +169,15 @@ export function useUnreadNotifications({
       }
 
       if (window.desktop) {
-        void window.desktop.showNotification({ title, body, silent }).catch(() => {});
+        void window.desktop
+          .showNotification({
+            title,
+            body,
+            silent,
+            accountId: account.id,
+            kind: dmIncreased && !notifIncreased ? 'dm' : 'notifications',
+          })
+          .catch(() => {});
       }
 
       const historyBatch: NotificationHistoryEntry[] = [];
@@ -432,6 +440,8 @@ export function useUnreadNotifications({
             title,
             body,
             silent: prefs.silentNotifications,
+            accountId: account.id,
+            kind: 'notifications',
           })
           .catch(() => {});
       }

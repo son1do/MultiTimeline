@@ -530,6 +530,16 @@ ipcMain.handle(
     });
     notification.on('click', () => {
       focusPrimaryWindow();
+      if (
+        payload?.accountId &&
+        primaryWindow &&
+        !primaryWindow.isDestroyed()
+      ) {
+        primaryWindow.webContents.send('notification:clicked', {
+          accountId: payload.accountId,
+          kind: payload.kind,
+        });
+      }
     });
     notification.show();
   }

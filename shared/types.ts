@@ -93,6 +93,13 @@ export interface DesktopNotificationPayload {
   title: string;
   body: string;
   silent?: boolean;
+  accountId?: string;
+  kind?: 'notifications' | 'dm';
+}
+
+export interface NotificationClickPayload {
+  accountId: string;
+  kind?: 'notifications' | 'dm';
 }
 
 export interface NotificationHistoryEntry {
@@ -214,6 +221,9 @@ export interface DesktopBridge {
   onOpenUrlInAccount: (listener: (payload: OpenUrlInAccountPayload) => void) => () => void;
   onWebViewZoomChanged: (
     listener: (payload: WebViewZoomChangedPayload) => void
+  ) => () => void;
+  onNotificationClick: (
+    listener: (payload: NotificationClickPayload) => void
   ) => () => void;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
   getPlatform: () => string;

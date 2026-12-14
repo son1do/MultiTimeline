@@ -303,11 +303,60 @@ export function App() {
         });
       }
     );
+    const unsubscribeNotificationClick = window.desktop?.onNotificationClick(
+      ({ accountId, kind }) => {
+        const current = latestWorkspaceRef.current;
+        if (!current) {
+          return;
+        }
+        const accountCols = current.columns.filter((col) => col.accountId === accountId);
+        if (accountCols.length === 0) {
+          setNotificationHistoryOpen(true);
+          return;
+        }
+        const targetCol =
+          (kind === 'dm'
+            ? accountCols.find((col) => col.viewKind === 'messages')
+            : accountCols.find((col) => col.viewKind === 'notifications')) ??
+          accountCols[0];
+
+        setWorkspace((prev) => {
+          if (!prev) {
+            return prev;
+          }
+          const active = (prev.presets ?? []).find((p) => p.id === prev.activePresetId);
+          const currentHidden = active?.hiddenAccountIds ?? [];
+          if (!currentHidden.includes(accountId)) {
+            return prev;
+          }
+          return withUpdatedHiddenAccounts(
+            prev,
+            currentHidden.filter((id) => id !== accountId)
+          );
+        });
+
+        setActiveColumnId(targetCol.id);
+        setHighlightedColumnId(targetCol.id);
+        if (highlightTimerRef.current !== null) {
+          window.clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = window.setTimeout(() => {
+          highlightTimerRef.current = null;
+          setHighlightedColumnId(null);
+        }, 900);
+
+        window.requestAnimationFrame(() => {
+          const el = document.querySelector(`[data-column-id="${targetCol.id}"]`);
+          el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        });
+      }
+    );
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
       unsubscribeResume?.();
       unsubscribeTray?.();
       unsubscribeOpenInAccount?.();
+      unsubscribeNotificationClick?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }

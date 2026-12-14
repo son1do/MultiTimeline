@@ -3,6 +3,7 @@ import type {
   AppShortcutAction,
   DesktopBridge,
   DesktopNotificationPayload,
+  NotificationClickPayload,
   OpenUrlInAccountPayload,
   ResolvedTheme,
   ServiceKind,
@@ -98,6 +99,18 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.on('webview:zoomChanged', wrapped);
     return () => {
       ipcRenderer.removeListener('webview:zoomChanged', wrapped);
+    };
+  },
+  onNotificationClick: (listener: (payload: NotificationClickPayload) => void) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: NotificationClickPayload
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on('notification:clicked', wrapped);
+    return () => {
+      ipcRenderer.removeListener('notification:clicked', wrapped);
     };
   },
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
