@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Columns3,
   Info,
   PenSquare,
   Plus,
@@ -1533,6 +1534,38 @@ export function App() {
                       <span>非表示アカウントをすべて表示</span>
                     </span>
                     <span className="mono-value">{hiddenAccountIds.length}件</span>
+                  </button>
+                )}
+
+                {workspace.columns.length === 0 && workspace.accounts.length > 0 && (
+                  <button
+                    type="button"
+                    className="empty-action-row"
+                    onClick={() => {
+                      const starterCols = workspace.accounts.map((account) =>
+                        createColumn({
+                          account,
+                          viewKind: 'home',
+                          width: 440,
+                          readOnly: account.defaultReadOnly,
+                          compactMode: true,
+                        })
+                      );
+                      setWorkspace((prev) =>
+                        prev ? withUpdatedColumns(prev, starterCols) : prev
+                      );
+                      showToast(
+                        `全アカウントのホーム（${starterCols.length} カラム）を一括展開しました`
+                      );
+                    }}
+                  >
+                    <span className="empty-action-label">
+                      <Columns3 size={14} strokeWidth={1.75} />
+                      <span>
+                        全アカウントのホームを一括展開（{workspace.accounts.length} カラム）
+                      </span>
+                    </span>
+                    <span className="mono-value">スターター</span>
                   </button>
                 )}
 

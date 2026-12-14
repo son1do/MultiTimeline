@@ -251,6 +251,19 @@
   flex-shrink: 0;
 }
 
+.account-pill-glyph {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: color 0.12s ease, opacity 0.12s ease;
+}
+
+.account-pill:hover .account-pill-glyph,
+.account-pill[data-active='true'] .account-pill-glyph {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
 .column-color-dot {
   width: 8px;
   height: 8px;

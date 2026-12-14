@@ -32,6 +32,7 @@ import {
   THEME_META,
 } from '../../shared/types';
 import { AccountHoverPopover } from './AccountHoverPopover';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface TopBarProps {
   presets: WorkspacePreset[];
@@ -401,7 +402,14 @@ export function TopBar({
                 >
                   <span
                     className="color-dot"
-                    style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}
+                    style={{
+                      backgroundColor: (ACCENT_COLORS[account.color] ?? ACCENT_COLORS.cobalt).hex,
+                    }}
+                  />
+                  <ServiceGlyph
+                    service={svc}
+                    size={11}
+                    className="account-pill-glyph"
                   />
                   <span>{account.name}</span>
                 </button>

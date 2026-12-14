@@ -79,7 +79,7 @@
 }
 
 .deck-stage::-webkit-scrollbar {
-  height: 10px;
+  height: 9px;
 }
 
 .deck-stage::-webkit-scrollbar-track {
@@ -88,9 +88,14 @@
 }
 
 .deck-stage::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border: 2px solid var(--bg-surface);
+  background: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  border: 3px solid var(--bg-surface);
   border-radius: 6px;
+}
+
+.deck-stage::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+  border-width: 2px;
 }
 
 .deck-empty {
@@ -257,11 +262,12 @@
 }
 
 .timeline-column[data-dragging='true'] {
-  opacity: 0.42;
-  transform: scale(0.99);
+  opacity: 0.44;
+  transform: scale(0.985);
   border-style: dashed;
-  border-color: var(--border-strong);
-  filter: saturate(0.55);
+  border-color: var(--focus-ring);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus-ring) 35%, transparent);
+  filter: saturate(0.5);
 }
 
 .timeline-column[data-drop-edge='left']::before,
@@ -270,8 +276,9 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 2px;
+  width: 3px;
   background: var(--focus-ring);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--focus-ring) 65%, transparent);
   z-index: 20;
   pointer-events: none;
 }
