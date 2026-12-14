@@ -160,6 +160,7 @@ export async function downloadAndLaunchUpdate(
     '_'
   );
   const destPath = path.join(app.getPath('downloads'), safeName);
+  const partPath = `${destPath}.part`;
 
   try {
     const response = await fetch(downloadUrl, {
@@ -170,24 +171,41 @@ export async function downloadAndLaunchUpdate(
     if (!response.ok || !response.body) {
       throw new Error(`HTTP ${response.status}`);
     }
+    if (response.url && !isAllowedReleaseAssetUrl(response.url)) {
+      throw new Error('許可されていないリダイレクト先です');
+    }
     const totalBytes = Number.parseInt(
       response.headers.get('content-length') ?? '0',
       10
     ) || 0;
 
     const reader = response.body.getReader();
-    const writer = fs.createWriteStream(destPath);
+    const writer = fs.createWriteStream(partPath);
+    let writerError: Error | null = null;
+    const writerDone = new Promise<void>((resolve, reject) => {
+      writer.on('error', (err) => {
+        writerError = err;
+        reject(err);
+      });
+      writer.on('finish', () => resolve());
+    });
     let receivedBytes = 0;
     let lastEmitAt = 0;
 
     try {
       for (;;) {
+        if (writerError) {
+          throw writerError;
+        }
         const { done, value } = await reader.read();
         if (done) {
           break;
         }
         if (value) {
-          writer.write(Buffer.from(value));
+          const ok = writer.write(Buffer.from(value));
+          if (!ok) {
+            await new Promise<void>((resolve) => writer.once('drain', resolve));
+          }
           receivedBytes += value.byteLength;
           const now = Date.now();
           if (now - lastEmitAt >= 120) {
@@ -204,12 +222,12 @@ export async function downloadAndLaunchUpdate(
           }
         }
       }
-      await new Promise<void>((resolve, reject) => {
-        writer.end(() => resolve());
-        writer.on('error', reject);
-      });
+      writer.end();
+      await writerDone;
+      await fs.promises.rename(partPath, destPath);
     } catch (err) {
       writer.destroy();
+      await fs.promises.unlink(partPath).catch(() => {});
       throw err;
     }
 
