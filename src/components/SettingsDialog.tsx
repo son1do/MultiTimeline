@@ -196,6 +196,7 @@ export function SettingsDialog({
     setConfirmingImport(false);
     setConfirmingRestoreId(null);
     setBackupPassword('');
+    setUpdateProgress((prev) => (prev?.status === 'downloading' ? prev : null));
     setStatusMessage(null);
     if (window.desktop) {
       void window.desktop

@@ -193,14 +193,18 @@
   border-color: var(--border-strong);
 }
 
+.account-chip-group[data-hidden-account='true'] {
+  border-style: dashed;
+  border-color: var(--border-subtle);
+  background: transparent;
+}
+
 .account-chip-group[data-hidden-account='true'] .account-pill {
-  opacity: 0.45;
-  text-decoration: line-through;
-  text-decoration-color: var(--text-muted);
+  opacity: 0.42;
 }
 
 .account-chip-group[data-hidden-account='true']:hover .account-pill {
-  opacity: 0.8;
+  opacity: 0.82;
 }
 
 .all-hidden-count {

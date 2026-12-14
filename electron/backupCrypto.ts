@@ -2,9 +2,18 @@ import * as crypto from 'node:crypto';
 
 export const ENCRYPTED_BACKUP_FORMAT = 'multitimeline-encrypted-v1';
 
+const DEFAULT_SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 } as const;
+
+interface ScryptParams {
+  N: number;
+  r: number;
+  p: number;
+}
+
 interface EncryptedBackupEnvelope {
   format: typeof ENCRYPTED_BACKUP_FORMAT;
   kdf: 'scrypt';
+  kdfParams?: ScryptParams;
   cipher: 'aes-256-gcm';
   salt: string;
   iv: string;
@@ -22,7 +31,7 @@ export function encryptWorkspacePayload(
   }
   const salt = crypto.randomBytes(16);
   const iv = crypto.randomBytes(12);
-  const key = crypto.scryptSync(trimmed, salt, 32);
+  const key = crypto.scryptSync(trimmed, salt, 32, DEFAULT_SCRYPT_PARAMS);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const encrypted = Buffer.concat([
     cipher.update(plaintextJson, 'utf8'),
@@ -32,6 +41,7 @@ export function encryptWorkspacePayload(
   const envelope: EncryptedBackupEnvelope = {
     format: ENCRYPTED_BACKUP_FORMAT,
     kdf: 'scrypt',
+    kdfParams: { ...DEFAULT_SCRYPT_PARAMS },
     cipher: 'aes-256-gcm',
     salt: salt.toString('base64'),
     iv: iv.toString('base64'),
@@ -65,12 +75,21 @@ export function decryptWorkspacePayload(
   ) {
     throw new Error('MultiTimeline 暗号化バックアップファイルではありません');
   }
+  const kdfParams: ScryptParams =
+    parsed.kdfParams &&
+    typeof parsed.kdfParams.N === 'number' &&
+    typeof parsed.kdfParams.r === 'number' &&
+    typeof parsed.kdfParams.p === 'number' &&
+    parsed.kdfParams.N >= 1024 &&
+    parsed.kdfParams.N <= 131072
+      ? parsed.kdfParams
+      : DEFAULT_SCRYPT_PARAMS;
   try {
     const salt = Buffer.from(parsed.salt, 'base64');
     const iv = Buffer.from(parsed.iv, 'base64');
     const tag = Buffer.from(parsed.tag, 'base64');
     const ciphertext = Buffer.from(parsed.ciphertext, 'base64');
-    const key = crypto.scryptSync(trimmed, salt, 32);
+    const key = crypto.scryptSync(trimmed, salt, 32, kdfParams);
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([

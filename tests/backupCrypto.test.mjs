@@ -18,6 +18,7 @@ test('encrypted backup round-trips with AES-256-GCM and rejects wrong password o
   const envelope = JSON.parse(encrypted);
   assert.equal(envelope.format, ENCRYPTED_BACKUP_FORMAT);
   assert.equal(envelope.cipher, 'aes-256-gcm');
+  assert.deepEqual(envelope.kdfParams, { N: 16384, r: 8, p: 1 });
   assert.equal(encrypted.includes('acct_1'), false);
 
   const decrypted = decryptWorkspacePayload(encrypted, 'my-secret-pass');

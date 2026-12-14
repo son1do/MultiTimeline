@@ -1,20 +1,39 @@
 import type {
   AccentColorId,
   AccountProfile,
+  NotificationSoundPreset,
   ServiceKind,
   TimelineColumn,
   UrlBookmark,
+  WebViewFontPreset,
   WorkspacePreset,
   WorkspaceState,
 } from '../../shared/types';
 import {
   ACCENT_COLORS,
   clampColumnZoom,
+  DEFAULT_NOTIFICATION_PREFERENCES,
   getAccountService,
   getServiceViewPresets,
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../../shared/types';
+
+const VALID_FONT_PRESETS = new Set<WebViewFontPreset>([
+  'default',
+  'yu-gothic',
+  'biz-udpgothic',
+  'meiryo',
+  'system-sans',
+]);
+
+const VALID_SOUND_PRESETS = new Set<NotificationSoundPreset>([
+  'default',
+  'chime',
+  'pop',
+  'bell',
+  'none',
+]);
 
 const LOCAL_STORAGE_KEY = 'multitimeline.workspace.v1';
 
@@ -181,8 +200,45 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
         }))
     : [];
 
+  const webviewFontPreset: WebViewFontPreset =
+    typeof state.webviewFontPreset === 'string' &&
+    VALID_FONT_PRESETS.has(state.webviewFontPreset as WebViewFontPreset)
+      ? (state.webviewFontPreset as WebViewFontPreset)
+      : 'default';
+
+  const dndUntil =
+    state.dndUntil === -1 ||
+    (typeof state.dndUntil === 'number' &&
+      Number.isFinite(state.dndUntil) &&
+      state.dndUntil > 0)
+      ? state.dndUntil
+      : null;
+
+  const rawNotifPrefs = state.notificationPreferences;
+  const soundPreset: NotificationSoundPreset =
+    rawNotifPrefs &&
+    typeof rawNotifPrefs.soundPreset === 'string' &&
+    VALID_SOUND_PRESETS.has(rawNotifPrefs.soundPreset as NotificationSoundPreset)
+      ? (rawNotifPrefs.soundPreset as NotificationSoundPreset)
+      : 'default';
+  const notificationPreferences = rawNotifPrefs
+    ? {
+        categories: {
+          ...DEFAULT_NOTIFICATION_PREFERENCES.categories,
+          ...(rawNotifPrefs.categories ?? {}),
+        },
+        silentNotifications: Boolean(rawNotifPrefs.silentNotifications),
+        silentDm: Boolean(rawNotifPrefs.silentDm),
+        soundPreset,
+      }
+    : undefined;
+
   return {
     ...state,
+    webviewFontPreset,
+    alwaysOnTop: Boolean(state.alwaysOnTop),
+    dndUntil,
+    ...(notificationPreferences ? { notificationPreferences } : {}),
     accounts,
     presets,
     activePresetId: activePreset.id,
