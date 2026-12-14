@@ -1757,6 +1757,22 @@ export function App() {
         onCreatePreset={handleCreatePreset}
         onRenamePreset={handleRenamePreset}
         onDuplicatePreset={handleDuplicatePreset}
+        onMovePreset={(presetId, direction) => {
+          setWorkspace((prev) => {
+            if (!prev || !Array.isArray(prev.presets)) {
+              return prev;
+            }
+            const idx = prev.presets.findIndex((p) => p.id === presetId);
+            const targetIdx = idx + direction;
+            if (idx < 0 || targetIdx < 0 || targetIdx >= prev.presets.length) {
+              return prev;
+            }
+            const nextPresets = [...prev.presets];
+            const [moved] = nextPresets.splice(idx, 1);
+            nextPresets.splice(targetIdx, 0, moved);
+            return { ...prev, presets: nextPresets };
+          });
+        }}
         onDeletePreset={handleDeletePreset}
       />
 

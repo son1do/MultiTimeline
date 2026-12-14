@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Copy,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { WorkspacePreset } from '../../shared/types';
 import { ModalDialog } from './ModalDialog';
 
@@ -12,6 +21,7 @@ interface PresetManagerDialogProps {
   onCreatePreset: (payload: { name: string; copyCurrent: boolean }) => void;
   onRenamePreset: (presetId: string, nextName: string) => void;
   onDuplicatePreset: (presetId: string) => void;
+  onMovePreset: (presetId: string, direction: -1 | 1) => void;
   onDeletePreset: (presetId: string) => void;
 }
 
@@ -24,12 +34,14 @@ export function PresetManagerDialog({
   onCreatePreset,
   onRenamePreset,
   onDuplicatePreset,
+  onMovePreset,
   onDeletePreset,
 }: PresetManagerDialogProps) {
   const [newName, setNewName] = useState('');
   const [copyCurrent, setCopyCurrent] = useState(true);
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -39,12 +51,25 @@ export function PresetManagerDialog({
     setCopyCurrent(true);
     setEditingPresetId(null);
     setEditingName('');
+    setConfirmDeleteId(null);
   }, [open]);
+
+  const isDuplicateName = (candidate: string, ignoreId?: string): boolean => {
+    const normalized = candidate.trim().toLowerCase();
+    if (!normalized) {
+      return false;
+    }
+    return presets.some(
+      (p) => p.id !== ignoreId && p.name.trim().toLowerCase() === normalized
+    );
+  };
+
+  const isCreateDuplicate = isDuplicateName(newName);
 
   const handleCreateSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = newName.trim();
-    if (!trimmed) {
+    if (!trimmed || isDuplicateName(trimmed)) {
       return;
     }
     onCreatePreset({ name: trimmed, copyCurrent });
@@ -53,7 +78,7 @@ export function PresetManagerDialog({
 
   const handleConfirmRename = (presetId: string) => {
     const trimmed = editingName.trim();
-    if (!trimmed) {
+    if (!trimmed || isDuplicateName(trimmed, presetId)) {
       return;
     }
     onRenamePreset(presetId, trimmed);
@@ -73,9 +98,12 @@ export function PresetManagerDialog({
             保存済みプリセット（各プリセットの変更は自動保存されます）
           </span>
           <div className="account-list">
-            {presets.map((preset) => {
+            {presets.map((preset, idx) => {
               const isActive = preset.id === activePresetId;
               const isEditing = editingPresetId === preset.id;
+              const isEditDuplicate =
+                isEditing && isDuplicateName(editingName, preset.id);
+              const isConfirmingDelete = confirmDeleteId === preset.id;
 
               return (
                 <div key={preset.id} className="account-row">
@@ -128,9 +156,13 @@ export function PresetManagerDialog({
                         <button
                           type="button"
                           className="icon-btn"
-                          disabled={!editingName.trim()}
+                          disabled={!editingName.trim() || isEditDuplicate}
                           onClick={() => handleConfirmRename(preset.id)}
-                          title="名前を保存"
+                          title={
+                            isEditDuplicate
+                              ? '同名のプリセットが既に存在します'
+                              : '名前を保存'
+                          }
                           aria-label="名前を保存"
                         >
                           <Check size={14} strokeWidth={2} />
@@ -148,12 +180,53 @@ export function PresetManagerDialog({
                           <X size={14} strokeWidth={1.75} />
                         </button>
                       </>
+                    ) : isConfirmingDelete ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-danger backup-restore-btn"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            onDeletePreset(preset.id);
+                          }}
+                        >
+                          削除確定
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost backup-restore-btn"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          中止
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button
                           type="button"
                           className="icon-btn"
+                          disabled={idx === 0}
+                          onClick={() => onMovePreset(preset.id, -1)}
+                          title="上へ移動"
+                          aria-label={`${preset.name}を上へ移動`}
+                        >
+                          <ArrowUp size={13} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          disabled={idx === presets.length - 1}
+                          onClick={() => onMovePreset(preset.id, 1)}
+                          title="下へ移動"
+                          aria-label={`${preset.name}を下へ移動`}
+                        >
+                          <ArrowDown size={13} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
                           onClick={() => {
+                            setConfirmDeleteId(null);
                             setEditingPresetId(preset.id);
                             setEditingName(preset.name);
                           }}
@@ -175,7 +248,7 @@ export function PresetManagerDialog({
                           type="button"
                           className="icon-btn"
                           disabled={presets.length <= 1}
-                          onClick={() => onDeletePreset(preset.id)}
+                          onClick={() => setConfirmDeleteId(preset.id)}
                           title={
                             presets.length <= 1
                               ? '最後のプリセットは削除できません'
@@ -210,6 +283,11 @@ export function PresetManagerDialog({
               placeholder="例: 仕事用 / 情報収集用 / イベント監視用"
               required
             />
+            {isCreateDuplicate && (
+              <span className="field-hint" style={{ color: 'var(--danger-text)' }}>
+                同じ名前のプリセットが既に存在します
+              </span>
+            )}
           </div>
 
           <label className="checkbox-row">
@@ -222,7 +300,11 @@ export function PresetManagerDialog({
           </label>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="submit" className="btn btn-primary" disabled={!newName.trim()}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!newName.trim() || isCreateDuplicate}
+            >
               <Plus size={14} strokeWidth={2} />
               <span>プリセットを追加</span>
             </button>

@@ -614,22 +614,31 @@ ipcMain.handle('app:checkUpdate', () => checkForAppUpdate());
 
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
-app.whenReady().then(() => {
-  void createMainWindow();
-  setupTray();
-
-  powerMonitor.on('resume', () => {
-    if (primaryWindow && !primaryWindow.isDestroyed()) {
-      primaryWindow.webContents.send('system:resume');
-    }
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    focusPrimaryWindow();
   });
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      void createMainWindow();
-    }
+  app.whenReady().then(() => {
+    void createMainWindow();
+    setupTray();
+
+    powerMonitor.on('resume', () => {
+      if (primaryWindow && !primaryWindow.isDestroyed()) {
+        primaryWindow.webContents.send('system:resume');
+      }
+    });
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        void createMainWindow();
+      }
+    });
   });
-});
+}
 
 app.on('before-quit', () => {
   isAppQuitting = true;

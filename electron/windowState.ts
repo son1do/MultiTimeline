@@ -45,36 +45,36 @@ export function loadWindowState(): WindowState {
   try {
     const raw = fsSync.readFileSync(getWindowStatePath(), 'utf-8');
     const parsed = JSON.parse(raw) as Partial<WindowState>;
-    const primaryWorkArea = screen.getPrimaryDisplay().workArea;
-    const width = Math.max(
-      780,
-      Math.min(
-        typeof parsed.width === 'number' && Number.isFinite(parsed.width)
-          ? Math.round(parsed.width)
-          : DEFAULT_WINDOW_STATE.width,
-        primaryWorkArea.width
-      )
-    );
-    const height = Math.max(
-      540,
-      Math.min(
-        typeof parsed.height === 'number' && Number.isFinite(parsed.height)
-          ? Math.round(parsed.height)
-          : DEFAULT_WINDOW_STATE.height,
-        primaryWorkArea.height
-      )
-    );
-    const isMaximized = Boolean(parsed.isMaximized);
-
-    if (
+    const rawWidth =
+      typeof parsed.width === 'number' && Number.isFinite(parsed.width)
+        ? Math.round(parsed.width)
+        : DEFAULT_WINDOW_STATE.width;
+    const rawHeight =
+      typeof parsed.height === 'number' && Number.isFinite(parsed.height)
+        ? Math.round(parsed.height)
+        : DEFAULT_WINDOW_STATE.height;
+    const hasCoords =
       typeof parsed.x === 'number' &&
       Number.isFinite(parsed.x) &&
       typeof parsed.y === 'number' &&
-      Number.isFinite(parsed.y)
-    ) {
+      Number.isFinite(parsed.y);
+    const targetWorkArea = hasCoords
+      ? screen.getDisplayMatching({
+          x: Math.round(parsed.x as number),
+          y: Math.round(parsed.y as number),
+          width: Math.max(780, rawWidth),
+          height: Math.max(540, rawHeight),
+        }).workArea
+      : screen.getPrimaryDisplay().workArea;
+
+    const width = Math.max(780, Math.min(rawWidth, targetWorkArea.width));
+    const height = Math.max(540, Math.min(rawHeight, targetWorkArea.height));
+    const isMaximized = Boolean(parsed.isMaximized);
+
+    if (hasCoords) {
       const candidate = {
-        x: Math.round(parsed.x),
-        y: Math.round(parsed.y),
+        x: Math.round(parsed.x as number),
+        y: Math.round(parsed.y as number),
         width,
         height,
       };
@@ -92,8 +92,10 @@ export function loadWindowState(): WindowState {
 export function saveWindowStateSync(state: WindowState): void {
   try {
     const targetPath = getWindowStatePath();
+    const tempPath = `${targetPath}.${process.pid}.tmp`;
     fsSync.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fsSync.writeFileSync(targetPath, JSON.stringify(state, null, 2), 'utf-8');
+    fsSync.writeFileSync(tempPath, JSON.stringify(state, null, 2), 'utf-8');
+    fsSync.renameSync(tempPath, targetPath);
   } catch {
     // Ignore disk write errors on shutdown
   }

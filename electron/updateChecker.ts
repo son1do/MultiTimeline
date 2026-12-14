@@ -7,23 +7,33 @@ const GITHUB_RELEASES_FALLBACK_URL =
   'https://github.com/son1do/MultiTimeline/releases/latest';
 
 function compareSemver(a: string, b: string): number {
-  const parse = (v: string) =>
-    v
-      .trim()
-      .replace(/^v/i, '')
-      .split('-')[0]
-      .split('.')
-      .map((part) => Number.parseInt(part, 10) || 0);
-  const pa = parse(a);
-  const pb = parse(b);
-  const len = Math.max(pa.length, pb.length);
+  const split = (v: string) => {
+    const cleaned = v.trim().replace(/^v/i, '');
+    const [core, ...rest] = cleaned.split('-');
+    return {
+      nums: core.split('.').map((part) => Number.parseInt(part, 10) || 0),
+      pre: rest.join('-'),
+    };
+  };
+  const pa = split(a);
+  const pb = split(b);
+  const len = Math.max(pa.nums.length, pb.nums.length);
   for (let i = 0; i < len; i += 1) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    const diff = (pa.nums[i] ?? 0) - (pb.nums[i] ?? 0);
     if (diff !== 0) {
       return diff;
     }
   }
-  return 0;
+  if (!pa.pre && !pb.pre) {
+    return 0;
+  }
+  if (!pa.pre && pb.pre) {
+    return 1;
+  }
+  if (pa.pre && !pb.pre) {
+    return -1;
+  }
+  return pa.pre.localeCompare(pb.pre, undefined, { numeric: true });
 }
 
 export async function checkForAppUpdate(): Promise<AppUpdateInfo> {
