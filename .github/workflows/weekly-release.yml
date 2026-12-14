@@ -2,8 +2,8 @@ name: Weekly Release
 
 on:
   schedule:
-    # Every Monday at 09:00 JST (00:00 UTC)
-    - cron: '0 0 * * 1'
+    # Every Monday at 09:17 JST (00:17 UTC) — offset from 00:00 UTC peak
+    - cron: '17 0 * * 1'
   workflow_dispatch:
     inputs:
       force:
@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: weekly-release
@@ -22,6 +23,7 @@ concurrency:
 jobs:
   release:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -37,11 +39,13 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($latestTag)) {
             Write-Host "No existing tags found. Release will proceed."
             "has_changes=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "latest_tag=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 0
           }
 
           $commitCount = [int](git rev-list --count "$latestTag..HEAD")
           Write-Host "Latest tag: $latestTag, commits since tag: $commitCount"
+          "latest_tag=$latestTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
           $force = "${{ inputs.force }}" -eq "true"
           if ($commitCount -gt 0 -or $force) {
@@ -67,33 +71,64 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          npm version patch --no-git-tag-version
           $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $newVersion = $pkg.version
-          $newTag = "v$newVersion"
-          "version=$newVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          $pkgVer = [version]$pkg.version
+          $latestTagRaw = "${{ steps.check.outputs.latest_tag }}"
+          $baseVer = $pkgVer
+          if ($latestTagRaw -match '^v?(\d+\.\d+\.\d+)$') {
+            $tagVer = [version]$Matches[1]
+            if ($tagVer -gt $baseVer) {
+              $baseVer = $tagVer
+            }
+          }
+          $nextVersion = "$($baseVer.Major).$($baseVer.Minor).$($baseVer.Build + 1)"
+          npm version $nextVersion --no-git-tag-version --allow-same-version
+          $newTag = "v$nextVersion"
+          "version=$nextVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "tag=$newTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Prepared release version: $newTag"
 
-      - name: Typecheck and build Windows binaries
+      - name: Typecheck, test, and build Windows binaries
         if: steps.check.outputs.has_changes == 'true'
         run: |
           npm run typecheck
+          npm test
           npm run dist
 
-      - name: Commit version bump, tag, and push
+      - name: Push release branch, tag, and open auto-merge PR
         if: steps.check.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
           $tag = "${{ steps.version.outputs.tag }}"
+          $branch = "release/$tag"
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b $branch
           git add package.json package-lock.json
           git commit -m "bump version to $version"
           git tag -a $tag -m "Release $tag"
-          git push origin HEAD:main
+          git push origin "HEAD:refs/heads/$branch" --force
           git push origin $tag
+
+          $prBody = "Automated weekly release version bump to ``$tag``."
+          $prUrl = gh pr create `
+            --base main `
+            --head $branch `
+            --title "chore: bump version to $version" `
+            --body $prBody
+          if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($prUrl)) {
+            Write-Host "Created release PR: $prUrl"
+            gh pr merge --auto --squash $prUrl 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::notice::Auto-merge could not be enabled automatically; merge $prUrl after CI passes."
+            }
+          } else {
+            Write-Host "::warning::Failed to create version bump PR for $branch."
+          }
 
       - name: Create GitHub Release
         if: steps.check.outputs.has_changes == 'true'

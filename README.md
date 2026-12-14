@@ -86,8 +86,8 @@ npm run typecheck
 ## 自動リリース（GitHub Actions）
 
 - **タグプッシュ時自動リリース**（[.github/workflows/release-on-tag.yml](.github/workflows/release-on-tag.yml)）: `v*` タグをプッシュすると Windows ランナー上でインストーラー版＆ポータブル版 `.exe` を自動ビルドし、該当タグの GitHub Release へ自動作成・添付します（既存 Release がある場合は `--clobber` で上書き添付）。
-- **自動週次リリース**（[.github/workflows/weekly-release.yml](.github/workflows/weekly-release.yml)）: 毎週月曜 09:00（JST）に前回タグ以降の新規コミットがある場合のみ自動で以下を実行します。
+- **自動週次リリース**（[.github/workflows/weekly-release.yml](.github/workflows/weekly-release.yml)）: 毎週月曜 09:17（JST）に前回タグ以降の新規コミットがある場合のみ自動で以下を実行します。
 
-1. `package.json` のパッチバージョンをインクリメントしてコミット＆タグ作成（例: `v0.1.0` → `v0.1.1`）
-2. Windows ランナー上で型チェック・インストーラー版＆ポータブル版 `.exe` をビルド
-3. 両 `.exe` を添付した GitHub Release を自動公開（手動実行 `workflow_dispatch` にも対応）
+1. `package.json` と最新タグの大きい方からパッチバージョンをインクリメント（例: `v0.1.0` → `v0.1.1`）
+2. Windows ランナー上で型チェック・テスト・インストーラー版＆ポータブル版 `.exe` をビルド
+3. リリースブランチ（`release/vX.Y.Z`）から `main` へのバージョン更新 PR（Auto-Merge 付き）を作成しつつ、タグ作成と両 `.exe` を添付した GitHub Release を自動公開（手動実行 `workflow_dispatch` にも対応）
