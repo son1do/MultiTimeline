@@ -195,6 +195,18 @@ export function AddColumnDialog({
                         type="button"
                         className="column-bookmark-select"
                         onClick={() => {
+                          if (
+                            bookmark.service &&
+                            bookmark.service !== selectedService
+                          ) {
+                            const matchingAccount = accounts.find(
+                              (a) => getAccountService(a) === bookmark.service
+                            );
+                            if (matchingAccount) {
+                              setAccountId(matchingAccount.id);
+                              setReadOnly(matchingAccount.defaultReadOnly);
+                            }
+                          }
                           setViewKind('custom');
                           setCustomUrl(bookmark.url);
                           setCustomLabel(bookmark.label);

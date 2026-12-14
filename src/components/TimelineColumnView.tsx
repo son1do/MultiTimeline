@@ -679,6 +679,9 @@ export function TimelineColumnView({
         setIsLoading(true);
         crashReloadTimer = window.setTimeout(() => {
           crashReloadTimer = null;
+          if (webviewRef.current !== webview || shouldSuspendRef.current) {
+            return;
+          }
           try {
             webview.reload();
           } catch {
@@ -951,10 +954,28 @@ export function TimelineColumnView({
     const intervalMs = column.autoRefreshSec * 1000;
     nextAutoRefreshAtRef.current = Date.now() + intervalMs;
     setAutoRefreshRemainingSec(column.autoRefreshSec);
+    let wasDocHidden = document.hidden;
+
+    const handleVisibilityChange = () => {
+      if (wasDocHidden && !document.hidden) {
+        const targetAt = nextAutoRefreshAtRef.current;
+        if (targetAt !== null && targetAt <= Date.now()) {
+          const staggerMs = Math.min(30_000, Math.max(2_000, (index + 1) * 4_000));
+          nextAutoRefreshAtRef.current = Date.now() + staggerMs;
+          setAutoRefreshRemainingSec(Math.ceil(staggerMs / 1000));
+        }
+      }
+      wasDocHidden = document.hidden;
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const timer = window.setInterval(() => {
       const targetAt = nextAutoRefreshAtRef.current;
       if (targetAt === null) {
+        return;
+      }
+      if (document.hidden) {
+        wasDocHidden = true;
         return;
       }
       const remaining = Math.ceil((targetAt - Date.now()) / 1000);
@@ -969,8 +990,11 @@ export function TimelineColumnView({
       runSafeAutoRefresh();
     }, 1000);
 
-    return () => window.clearInterval(timer);
-  }, [column.autoRefreshSec, isElectronRuntime, service]);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [column.autoRefreshSec, isElectronRuntime, service, index]);
 
   const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
     const normalized = normalizeServiceUrl(targetUrl, service, account.instanceUrl);
