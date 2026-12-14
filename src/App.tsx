@@ -1767,8 +1767,6 @@ export function App() {
           setWorkspace((prev) => (prev ? { ...prev, dndUntil: nextUntil } : prev));
           showToast(toastMsg);
         }}
-        availableUpdate={updateInfo}
-        onOpenUpdateRelease={() => handleOpenUpdateRelease()}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsOpen(true)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}

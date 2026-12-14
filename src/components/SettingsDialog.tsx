@@ -127,6 +127,12 @@ export function SettingsDialog({
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const hasNewerUpdate = Boolean(
+    updateInfo?.hasUpdate &&
+      updateInfo.latestVersion.trim().replace(/^v/i, '') !==
+        updateInfo.currentVersion.trim().replace(/^v/i, '')
+  );
+
   useEffect(() => {
     if (!open || !window.desktop) {
       return;
@@ -327,7 +333,7 @@ export function SettingsDialog({
             >
               <Icon size={13} strokeWidth={1.8} />
               <span>{label}</span>
-              {id === 'updates' && updateInfo?.hasUpdate && (
+              {id === 'updates' && hasNewerUpdate && (
                 <span className="settings-nav-dot" aria-label="アップデートあり" />
               )}
             </button>
@@ -972,17 +978,15 @@ export function SettingsDialog({
             <div className="pref-row">
               <div className="pref-row-copy">
                 <span className="pref-row-label">
-                  {updateInfo?.hasUpdate
-                    ? `新バージョン v${updateInfo.latestVersion} が利用可能`
-                    : updateInfo && !updateInfo.error
-                      ? `最新バージョンです（v${updateInfo.currentVersion}）`
-                      : `現在バージョン${updateInfo ? ` v${updateInfo.currentVersion}` : ''}`}
+                  {hasNewerUpdate
+                    ? `新バージョン v${updateInfo?.latestVersion} が利用可能`
+                    : `現在バージョン${updateInfo ? ` v${updateInfo.currentVersion}` : ''}`}
                 </span>
-                <span className="field-hint">
-                  {updateInfo?.error
-                    ? `確認できませんでした: ${updateInfo.error}`
-                    : 'GitHub Releases の最新タグを確認します。'}
-                </span>
+                {updateInfo?.error && (
+                  <span className="field-hint">
+                    確認できませんでした: {updateInfo.error}
+                  </span>
+                )}
               </div>
               <div className="settings-backup-actions">
                 <button
@@ -994,7 +998,7 @@ export function SettingsDialog({
                   <RefreshCw size={12} strokeWidth={1.8} />
                   <span>{checkingUpdate ? '確認中…' : '更新を確認'}</span>
                 </button>
-                {updateInfo?.hasUpdate && updateInfo.downloadUrl && window.desktop && (
+                {hasNewerUpdate && updateInfo?.downloadUrl && window.desktop && (
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -1009,7 +1013,7 @@ export function SettingsDialog({
                     </span>
                   </button>
                 )}
-                {updateInfo?.hasUpdate && (
+                {hasNewerUpdate && updateInfo && (
                   <button
                     type="button"
                     className={updateInfo.downloadUrl ? 'btn' : 'btn btn-primary'}
@@ -1022,7 +1026,7 @@ export function SettingsDialog({
               </div>
             </div>
 
-            {updateProgress && (
+            {hasNewerUpdate && updateProgress && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px' }}>
                 <div className="notif-drawer-progress">
                   <div
