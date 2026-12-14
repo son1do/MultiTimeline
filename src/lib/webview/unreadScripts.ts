@@ -85,7 +85,7 @@ export const BLUESKY_READ_UNREAD_COUNTS_SCRIPT = `
     return 0;
   };
 
-  let notifications = isOnNotifications
+  const notifications = isOnNotifications
     ? 0
     : parseFromSelectors([
         'a[href="/notifications"]',
@@ -97,14 +97,6 @@ export const BLUESKY_READ_UNREAD_COUNTS_SCRIPT = `
         'a[href="/messages"]',
         '[data-testid="bottomBarMessagesBtn"]',
       ]);
-
-  if (!isOnNotifications && notifications === 0) {
-    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
-    if (titleMatch) {
-      const titleCount = Number.parseInt(titleMatch[1], 10) || 0;
-      notifications = Math.max(0, titleCount - dm);
-    }
-  }
 
   return { notifications, dm };
 })();
@@ -196,6 +188,40 @@ export const READ_NOTIFICATION_ITEMS_SCRIPT = `
     return 'other';
   };
 
+  const extractStableId = (node, category) => {
+    const permalinkAnchor = node.querySelector(
+      'a[href*="/status/"], a[href*="/post/"], a[href*="/notes/"]'
+    );
+    const permalink = permalinkAnchor ? permalinkAnchor.getAttribute('href') || '' : '';
+
+    const clone = node.cloneNode(true);
+    if (clone && typeof clone.querySelectorAll === 'function') {
+      const timeNodes = clone.querySelectorAll('time');
+      for (const t of timeNodes) {
+        t.remove();
+      }
+      const statNodes = clone.querySelectorAll(
+        '[data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [role="group"]'
+      );
+      for (const s of statNodes) {
+        s.remove();
+      }
+    }
+    const cleaned = ((clone && clone.textContent) || '')
+      .replace(/\\s+/g, ' ')
+      .replace(/たった今|just now/gi, '')
+      .replace(/\\b\\d+\\s*(?:秒|分|時間|日|週間|か月|ヶ月|年)(?:前)?/g, '')
+      .replace(/\\b\\d+\\s*[smhdw]\\b/gi, '')
+      .replace(/[·•・]+/g, ' ')
+      .replace(/\\s+/g, ' ')
+      .trim();
+
+    if (permalink) {
+      return category + ':' + permalink + ':' + cleaned.slice(0, 48);
+    }
+    return category + ':' + cleaned.slice(0, 84);
+  };
+
   const nodes = document.querySelectorAll(
     'article[data-testid="notification"], article[data-testid="tweet"], [data-testid^="feedItem-"], article.notification'
   );
@@ -210,15 +236,16 @@ export const READ_NOTIFICATION_ITEMS_SCRIPT = `
     if (!rawText) {
       continue;
     }
-    const id = rawText.slice(0, 84);
-    if (seen.has(id)) {
+    const isTweetArticle = node.getAttribute('data-testid') === 'tweet';
+    const category = classify(rawText, isTweetArticle);
+    const id = extractStableId(node, category);
+    if (!id || seen.has(id)) {
       continue;
     }
     seen.add(id);
-    const isTweetArticle = node.getAttribute('data-testid') === 'tweet';
     items.push({
       id,
-      category: classify(rawText, isTweetArticle),
+      category,
       summary: rawText.slice(0, 90),
     });
   }

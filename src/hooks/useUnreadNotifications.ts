@@ -53,6 +53,11 @@ export function useUnreadNotifications({
   const detailNotifColumnsRef = useRef<Record<string, string>>({});
   const seenNotifIdsByAccountRef = useRef<Record<string, Set<string>>>({});
   const notifyWarmupUntilRef = useRef<number>(Date.now() + 8000);
+  const accountWarmupUntilRef = useRef<Record<string, number>>({});
+  const seenColumnIdsRef = useRef<Set<string>>(new Set());
+  const zeroStreakByColRef = useRef<Record<string, { notifications: number; dm: number }>>(
+    {}
+  );
   const readCooldownUntilRef = useRef<
     Record<string, { notifications: number; dm: number }>
   >({});
@@ -119,7 +124,8 @@ export function useUnreadNotifications({
       const prev = prevUnreadByAccountRef.current[account.id];
       prevUnreadByAccountRef.current[account.id] = current;
 
-      if (!prev || isWarmingUp) {
+      const accountWarmupUntil = accountWarmupUntilRef.current[account.id] ?? 0;
+      if (!prev || isWarmingUp || now < accountWarmupUntil) {
         continue;
       }
 
@@ -215,29 +221,74 @@ export function useUnreadNotifications({
 
   const handleReportUnreadCounts = useCallback(
     (columnId: string, accountId: string, rawCounts: UnreadCounts) => {
-      rawColumnUnreadRef.current[columnId] = { accountId, counts: rawCounts };
+      const now = Date.now();
+      if (!seenColumnIdsRef.current.has(columnId)) {
+        seenColumnIdsRef.current.add(columnId);
+        const warmupUntil = now + 15_000;
+        if (warmupUntil > (accountWarmupUntilRef.current[accountId] ?? 0)) {
+          accountWarmupUntilRef.current[accountId] = warmupUntil;
+        }
+      }
+
+      const prevRaw = rawColumnUnreadRef.current[columnId]?.counts ?? {
+        notifications: 0,
+        dm: 0,
+      };
+      const prevStreak = zeroStreakByColRef.current[columnId] ?? {
+        notifications: 0,
+        dm: 0,
+      };
+
+      let stabilizedNotif = rawCounts.notifications;
+      let nextNotifStreak = 0;
+      if (rawCounts.notifications === 0 && prevRaw.notifications > 0) {
+        nextNotifStreak = prevStreak.notifications + 1;
+        if (nextNotifStreak < 2) {
+          stabilizedNotif = prevRaw.notifications;
+        }
+      }
+
+      let stabilizedDm = rawCounts.dm;
+      let nextDmStreak = 0;
+      if (rawCounts.dm === 0 && prevRaw.dm > 0) {
+        nextDmStreak = prevStreak.dm + 1;
+        if (nextDmStreak < 2) {
+          stabilizedDm = prevRaw.dm;
+        }
+      }
+
+      zeroStreakByColRef.current[columnId] = {
+        notifications: nextNotifStreak,
+        dm: nextDmStreak,
+      };
+
+      const stabilizedRaw: UnreadCounts = {
+        notifications: stabilizedNotif,
+        dm: stabilizedDm,
+      };
+      rawColumnUnreadRef.current[columnId] = { accountId, counts: stabilizedRaw };
 
       const baseline = staleBaselineRef.current[columnId] ?? { notifications: 0, dm: 0 };
       let nextNotifBaseline = baseline.notifications;
-      let effectiveNotifications = rawCounts.notifications;
+      let effectiveNotifications = stabilizedRaw.notifications;
       if (nextNotifBaseline > 0) {
-        if (rawCounts.notifications <= nextNotifBaseline) {
-          nextNotifBaseline = rawCounts.notifications;
+        if (stabilizedRaw.notifications <= nextNotifBaseline) {
+          nextNotifBaseline = stabilizedRaw.notifications;
           effectiveNotifications = 0;
         } else {
-          effectiveNotifications = rawCounts.notifications - nextNotifBaseline;
+          effectiveNotifications = stabilizedRaw.notifications - nextNotifBaseline;
           nextNotifBaseline = 0;
         }
       }
 
       let nextDmBaseline = baseline.dm;
-      let effectiveDm = rawCounts.dm;
+      let effectiveDm = stabilizedRaw.dm;
       if (nextDmBaseline > 0) {
-        if (rawCounts.dm <= nextDmBaseline) {
-          nextDmBaseline = rawCounts.dm;
+        if (stabilizedRaw.dm <= nextDmBaseline) {
+          nextDmBaseline = stabilizedRaw.dm;
           effectiveDm = 0;
         } else {
-          effectiveDm = rawCounts.dm - nextDmBaseline;
+          effectiveDm = stabilizedRaw.dm - nextDmBaseline;
           nextDmBaseline = 0;
         }
       }
@@ -303,9 +354,11 @@ export function useUnreadNotifications({
 
       const now = Date.now();
       const cooldown = readCooldownUntilRef.current[accountId];
+      const accountWarmupUntil = accountWarmupUntilRef.current[accountId] ?? 0;
       const suppressNotification =
         scrolledDown ||
         now < notifyWarmupUntilRef.current ||
+        now < accountWarmupUntil ||
         Boolean(cooldown && now < cooldown.notifications);
 
       const freshItems: NotificationFeedItem[] = [];
@@ -430,6 +483,13 @@ export function useUnreadNotifications({
               : currentBaseline.notifications,
           dm: kind === 'dm' ? entry.counts.dm : currentBaseline.dm,
         };
+        const currentStreak = zeroStreakByColRef.current[colId];
+        if (currentStreak) {
+          zeroStreakByColRef.current[colId] = {
+            notifications: kind === 'notifications' ? 0 : currentStreak.notifications,
+            dm: kind === 'dm' ? 0 : currentStreak.dm,
+          };
+        }
       }
 
       const prevAccountUnread = prevUnreadByAccountRef.current[accountId];
@@ -472,6 +532,8 @@ export function useUnreadNotifications({
     delete rawColumnUnreadRef.current[columnId];
     delete staleBaselineRef.current[columnId];
     delete detailNotifColumnsRef.current[columnId];
+    delete zeroStreakByColRef.current[columnId];
+    seenColumnIdsRef.current.delete(columnId);
     setColumnUnreadMap((prev) => {
       if (!(columnId in prev)) {
         return prev;
@@ -487,6 +549,7 @@ export function useUnreadNotifications({
     delete lastNotifiedAtRef.current[accountId];
     delete seenNotifIdsByAccountRef.current[accountId];
     delete readCooldownUntilRef.current[accountId];
+    delete accountWarmupUntilRef.current[accountId];
     for (const [colId, acctId] of Object.entries(detailNotifColumnsRef.current)) {
       if (acctId === accountId) {
         delete detailNotifColumnsRef.current[colId];
@@ -496,6 +559,8 @@ export function useUnreadNotifications({
       if (entry.accountId === accountId) {
         delete rawColumnUnreadRef.current[colId];
         delete staleBaselineRef.current[colId];
+        delete zeroStreakByColRef.current[colId];
+        seenColumnIdsRef.current.delete(colId);
       }
     }
     setColumnUnreadMap((prev) => {
@@ -516,11 +581,14 @@ export function useUnreadNotifications({
     rawColumnUnreadRef.current = {};
     staleBaselineRef.current = {};
     detailNotifColumnsRef.current = {};
+    zeroStreakByColRef.current = {};
+    seenColumnIdsRef.current.clear();
     if (resetSeenIds) {
       prevUnreadByAccountRef.current = {};
       lastNotifiedAtRef.current = {};
       seenNotifIdsByAccountRef.current = {};
       readCooldownUntilRef.current = {};
+      accountWarmupUntilRef.current = {};
     }
     setColumnUnreadMap({});
   }, []);
