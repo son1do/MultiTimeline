@@ -1,7 +1,10 @@
 # TweetDeck 難民が欲しかった機能を全部詰め込んだ。複数 SNS × 複数アカウント対応ビューア「MultiTimeline」
 
-> **note.com へアップロードする画像素材（すべて 16:9・高解像度 PNG / `docs/images/`）**
-> - カバー画像＆全体画面: `docs/images/overview.png`
+![MultiTimeline note 見出し画像](../images/note-cover.png)
+
+> **note.com へアップロードする画像素材（`docs/images/`）**
+> - 見出し画像（1280×670 note 推奨サイズ）: `docs/images/note-cover.png`
+> - 全体画面: `docs/images/overview.png`
 > - 図解① 仕組み・アーキテクチャ図: `docs/images/diagram_architecture.png`
 > - 図解② 4 ステップ運用ワークフロー図: `docs/images/diagram_workflow.png`
 > - 画面ショット① 閲覧専用ロック＆クロスポスト: `docs/images/quick-post.png`
