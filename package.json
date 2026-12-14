@@ -1,6 +1,6 @@
 {
   "name": "multi-timeline",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Multi-account X (Twitter) desktop viewer with isolated WebView sessions",
   "main": "dist-electron/electron/main.js",
