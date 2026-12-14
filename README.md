@@ -1,8 +1,25 @@
-# MultiTimeline
+<p align="center">
+  <img src="build/icon.png" alt="MultiTimeline Icon" width="96" height="96" />
+</p>
 
-X（旧Twitter）・Bluesky・Threads・Mastodon・Misskey・Instagram・Reddit・Tumblr の複数アカウントを独立セッションで同時に閲覧できるデスクトップアプリ（Electron + React + TypeScript）。
+<h1 align="center">MultiTimeline</h1>
+
+<p align="center">
+  <strong>X・Bluesky・Threads・Mastodon・Misskey・Instagram・Reddit・Tumblr</strong><br />
+  8 大 SNS・複数アカウントを独立セッションで 1 画面並列閲覧できる Windows デスクトップアプリ（Electron + React + TypeScript）
+</p>
+
+<p align="center">
+  <img src="docs/images/overview.png" alt="MultiTimeline マルチカラム画面" width="100%" />
+</p>
 
 外部 API を使用せず、アカウントごとに分離された Electron WebView（`persist:account-*` パーティション）で各 SNS 公式 Web を並列表示するため、API 課金なしでホーム・通知・検索・リスト・ブックマーク／フィード・DM／チャットを利用できます。
+
+## スクリーンショット
+
+| 誤爆防止「閲覧専用ロック (RO)」＆クロスポスト | 統合通知インボックス＆おやすみモード |
+| :---: | :---: |
+| ![閲覧専用ロック＆クロスポスト](docs/images/quick-post.png) | ![統合通知インボックス＆おやすみモード](docs/images/notifications.png) |
 
 ## 主な機能
 
