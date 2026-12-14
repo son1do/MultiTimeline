@@ -3,6 +3,7 @@ import type {
   AccountProfile,
   ServiceKind,
   TimelineColumn,
+  UrlBookmark,
   WorkspacePreset,
   WorkspaceState,
 } from '../../shared/types';
@@ -154,12 +155,39 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
   const activePreset =
     presets.find((p) => p.id === state.activePresetId) ?? presets[0];
 
+  const urlBookmarks: UrlBookmark[] = Array.isArray(state.urlBookmarks)
+    ? state.urlBookmarks
+        .filter(
+          (item): item is UrlBookmark =>
+            Boolean(item) &&
+            typeof item.id === 'string' &&
+            typeof item.url === 'string' &&
+            item.url.trim().length > 0
+        )
+        .map((item) => ({
+          id: item.id,
+          label:
+            typeof item.label === 'string' && item.label.trim()
+              ? item.label.trim().slice(0, 40)
+              : item.url.trim().slice(0, 40),
+          url: item.url.trim(),
+          ...(item.service && item.service in SERVICE_META
+            ? { service: item.service }
+            : {}),
+          createdAt:
+            typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+              ? item.createdAt
+              : Date.now(),
+        }))
+    : [];
+
   return {
     ...state,
     accounts,
     presets,
     activePresetId: activePreset.id,
     columns: activePreset.columns,
+    urlBookmarks,
   };
 }
 

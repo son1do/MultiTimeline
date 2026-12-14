@@ -24,8 +24,10 @@ import type {
   ColumnViewKind,
   NotificationFeedItem,
   ResolvedTheme,
+  ServiceKind,
   TimelineColumn,
   UnreadCounts,
+  UrlBookmark,
 } from '../../shared/types';
 import {
   ACCENT_COLORS,
@@ -71,6 +73,7 @@ interface TimelineColumnViewProps {
   account: AccountProfile;
   unreadCounts: UnreadCounts;
   mutedKeywords: string[];
+  urlBookmarks: UrlBookmark[];
   resolvedTheme: ResolvedTheme;
   unifyBackgroundTheme: boolean;
   index: number;
@@ -91,6 +94,12 @@ interface TimelineColumnViewProps {
   onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
   onDuplicateColumn: (columnId: string) => void;
+  onToggleUrlBookmark: (payload: {
+    url: string;
+    label?: string;
+    service?: ServiceKind;
+  }) => void;
+  onRemoveUrlBookmark: (bookmarkId: string) => void;
   onOpenLoginWindow: (account: AccountProfile, url?: string) => void;
   onMoveColumn: (columnId: string, direction: -1 | 1) => void;
   onRemoveColumn: (columnId: string) => void;
@@ -115,6 +124,7 @@ export function TimelineColumnView({
   account,
   unreadCounts,
   mutedKeywords,
+  urlBookmarks,
   resolvedTheme,
   unifyBackgroundTheme,
   index,
@@ -135,6 +145,8 @@ export function TimelineColumnView({
   onFocusColumn,
   onUpdateColumn,
   onDuplicateColumn,
+  onToggleUrlBookmark,
+  onRemoveUrlBookmark,
   onOpenLoginWindow,
   onMoveColumn,
   onRemoveColumn,
@@ -1544,8 +1556,35 @@ export function TimelineColumnView({
         autoRefreshOptions={AUTO_REFRESH_OPTIONS}
         index={index}
         totalCount={totalCount}
+        currentService={service}
+        urlBookmarks={urlBookmarks}
+        isCurrentUrlBookmarked={urlBookmarks.some((b) =>
+          areSameNormalizedUrl(
+            b.url,
+            normalizeServiceUrl(urlDraft || column.url, service, account.instanceUrl)
+          )
+        )}
         onChangeUrlDraft={setUrlDraft}
         onSubmitUrl={() => navigateTo(urlDraft, 'custom')}
+        onToggleBookmark={() => {
+          const normalizedUrl = normalizeServiceUrl(
+            urlDraft || column.url,
+            service,
+            account.instanceUrl
+          );
+          onToggleUrlBookmark({
+            url: normalizedUrl,
+            label: column.customLabel || extractPageHintFromUrl(normalizedUrl) || undefined,
+            service,
+          });
+        }}
+        onSelectBookmark={(bookmark) => {
+          navigateTo(bookmark.url, 'custom');
+          if (!column.customLabel && bookmark.label) {
+            onUpdateColumn(column.id, { customLabel: bookmark.label });
+          }
+        }}
+        onRemoveBookmark={onRemoveUrlBookmark}
         onChangeCustomLabel={(nextLabel) => {
           const normalized = nextLabel.slice(0, 40);
           onUpdateColumn(column.id, {

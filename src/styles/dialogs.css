@@ -1055,3 +1055,18 @@
   }
 }
 
+.dialog-bookmark-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dialog-bookmarks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+

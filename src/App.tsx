@@ -35,6 +35,7 @@ import {
 import {
   createAccount,
   createColumn,
+  createId,
   createPreset,
   loadWorkspaceState,
   normalizeWorkspaceState,
@@ -57,7 +58,9 @@ import { useNotificationHistory } from './hooks/useNotificationHistory';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useUnreadNotifications } from './hooks/useUnreadNotifications';
 import {
+  areSameNormalizedUrl,
   extractDroppedUrl,
+  extractPageHintFromUrl,
   findMatchingAccountForUrl,
 } from './lib/columnUrlHelpers';
 
@@ -783,6 +786,75 @@ export function App() {
         );
       }
     }, 150);
+  };
+
+  const handleToggleUrlBookmark = (payload: {
+    url: string;
+    label?: string;
+    service?: ServiceKind;
+  }) => {
+    const trimmedUrl = payload.url.trim();
+    if (!trimmedUrl) {
+      return;
+    }
+    const existing = (workspace?.urlBookmarks ?? []).find((b) =>
+      areSameNormalizedUrl(b.url, trimmedUrl)
+    );
+    if (existing) {
+      setWorkspace((prev) =>
+        prev
+          ? {
+              ...prev,
+              urlBookmarks: (prev.urlBookmarks ?? []).filter((b) => b.id !== existing.id),
+            }
+          : prev
+      );
+      showToast(`お気に入り URL から削除しました: ${existing.label}`);
+      return;
+    }
+
+    let fallbackLabel = extractPageHintFromUrl(trimmedUrl) ?? '';
+    if (!fallbackLabel) {
+      try {
+        const parsed = new URL(trimmedUrl);
+        fallbackLabel = `${parsed.hostname.replace(/^www\./, '')}${parsed.pathname === '/' ? '' : parsed.pathname}`;
+      } catch {
+        fallbackLabel = trimmedUrl;
+      }
+    }
+    const finalLabel = (payload.label?.trim() || fallbackLabel).slice(0, 40);
+
+    const nextBookmark = {
+      id: createId('bmk'),
+      label: finalLabel,
+      url: trimmedUrl,
+      ...(payload.service ? { service: payload.service } : {}),
+      createdAt: Date.now(),
+    };
+    setWorkspace((prev) =>
+      prev
+        ? {
+            ...prev,
+            urlBookmarks: [nextBookmark, ...(prev.urlBookmarks ?? [])],
+          }
+        : prev
+    );
+    showToast(`お気に入り URL に保存しました: ${finalLabel}`);
+  };
+
+  const handleRemoveUrlBookmark = (bookmarkId: string) => {
+    const target = (workspace?.urlBookmarks ?? []).find((b) => b.id === bookmarkId);
+    setWorkspace((prev) =>
+      prev
+        ? {
+            ...prev,
+            urlBookmarks: (prev.urlBookmarks ?? []).filter((b) => b.id !== bookmarkId),
+          }
+        : prev
+    );
+    if (target) {
+      showToast(`お気に入り URL から削除しました: ${target.label}`);
+    }
   };
 
   const handleAddColumn = (payload: {
@@ -1846,6 +1918,7 @@ export function App() {
               account={account}
               unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
               mutedKeywords={workspace.mutedKeywords ?? []}
+              urlBookmarks={workspace.urlBookmarks ?? []}
               resolvedTheme={resolvedTheme}
               unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
               index={visibleIndex >= 0 ? visibleIndex : 0}
@@ -1872,6 +1945,8 @@ export function App() {
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
               onDuplicateColumn={handleDuplicateColumn}
+              onToggleUrlBookmark={handleToggleUrlBookmark}
+              onRemoveUrlBookmark={handleRemoveUrlBookmark}
               onOpenLoginWindow={(acc, url) => void handleOpenAccountLoginWindow(acc, url)}
               onMoveColumn={handleMoveColumn}
               onRemoveColumn={handleRemoveColumn}
@@ -1955,10 +2030,12 @@ export function App() {
       <AddColumnDialog
         open={addColumnOpen}
         accounts={workspace.accounts}
+        urlBookmarks={workspace.urlBookmarks ?? []}
         defaultAccountId={
           workspace.accounts.find((a) => !hiddenAccountIds.includes(a.id))?.id ?? null
         }
         onClose={() => setAddColumnOpen(false)}
+        onRemoveBookmark={handleRemoveUrlBookmark}
         onSubmit={handleAddColumn}
       />
 

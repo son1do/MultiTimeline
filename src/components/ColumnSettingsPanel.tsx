@@ -4,15 +4,22 @@ import {
   ExternalLink,
   Minus,
   Plus,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
-import type { AutoRefreshInterval, TimelineColumn } from '../../shared/types';
+import type {
+  AutoRefreshInterval,
+  ServiceKind,
+  TimelineColumn,
+  UrlBookmark,
+} from '../../shared/types';
 import {
   COLUMN_ZOOM_STEP,
   MAX_COLUMN_ZOOM,
   MIN_COLUMN_ZOOM,
 } from '../../shared/types';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface ColumnSettingsPanelProps {
   open: boolean;
@@ -24,8 +31,14 @@ interface ColumnSettingsPanelProps {
   autoRefreshOptions: Array<{ value: AutoRefreshInterval; label: string }>;
   index: number;
   totalCount: number;
+  currentService: ServiceKind;
+  urlBookmarks: UrlBookmark[];
+  isCurrentUrlBookmarked: boolean;
   onChangeUrlDraft: (next: string) => void;
   onSubmitUrl: () => void;
+  onToggleBookmark: () => void;
+  onSelectBookmark: (bookmark: UrlBookmark) => void;
+  onRemoveBookmark: (bookmarkId: string) => void;
   onChangeCustomLabel: (nextLabel: string) => void;
   onChangeAutoRefresh: (sec: AutoRefreshInterval) => void;
   onToggleCleanMode: (checked: boolean) => void;
@@ -45,8 +58,14 @@ export function ColumnSettingsPanel({
   autoRefreshOptions,
   index,
   totalCount,
+  currentService,
+  urlBookmarks,
+  isCurrentUrlBookmarked,
   onChangeUrlDraft,
   onSubmitUrl,
+  onToggleBookmark,
+  onSelectBookmark,
+  onRemoveBookmark,
   onChangeCustomLabel,
   onChangeAutoRefresh,
   onToggleCleanMode,
@@ -79,10 +98,77 @@ export function ColumnSettingsPanel({
               aria-label="カスタムURL"
               tabIndex={open ? 0 : -1}
             />
+            <button
+              type="button"
+              className="icon-btn column-bookmark-star"
+              data-bookmarked={isCurrentUrlBookmarked}
+              onClick={onToggleBookmark}
+              tabIndex={open ? 0 : -1}
+              title={
+                isCurrentUrlBookmarked
+                  ? 'このURLをお気に入りから解除'
+                  : 'このURLをお気に入りブックマークに保存'
+              }
+              aria-label={
+                isCurrentUrlBookmarked
+                  ? 'お気に入りから解除'
+                  : 'お気に入りURLに保存'
+              }
+            >
+              <Star
+                size={13}
+                strokeWidth={1.8}
+                fill={isCurrentUrlBookmarked ? 'currentColor' : 'none'}
+              />
+            </button>
             <button type="submit" className="btn" tabIndex={open ? 0 : -1}>
               移動
             </button>
           </form>
+
+          {urlBookmarks.length > 0 && (() => {
+            const ordered = [...urlBookmarks].sort((a, b) => {
+              const aMatch = a.service === currentService ? 0 : 1;
+              const bMatch = b.service === currentService ? 0 : 1;
+              if (aMatch !== bMatch) {
+                return aMatch - bMatch;
+              }
+              return b.createdAt - a.createdAt;
+            });
+            return (
+              <div className="column-bookmarks-section">
+                <span className="column-settings-label">お気に入り URL</span>
+                <div className="column-bookmarks-list">
+                  {ordered.map((bookmark) => (
+                    <div key={bookmark.id} className="column-bookmark-chip">
+                      <button
+                        type="button"
+                        className="column-bookmark-select"
+                        onClick={() => onSelectBookmark(bookmark)}
+                        tabIndex={open ? 0 : -1}
+                        title={`${bookmark.label}\n${bookmark.url}`}
+                      >
+                        {bookmark.service && (
+                          <ServiceGlyph service={bookmark.service} size={10} />
+                        )}
+                        <span className="column-bookmark-label">{bookmark.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="column-bookmark-remove"
+                        onClick={() => onRemoveBookmark(bookmark.id)}
+                        tabIndex={open ? 0 : -1}
+                        title="お気に入りから削除"
+                        aria-label={`${bookmark.label} を削除`}
+                      >
+                        <X size={10} strokeWidth={2} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="column-settings-row">
             <span className="column-settings-label">ラベル</span>

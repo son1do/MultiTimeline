@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Star, X } from 'lucide-react';
 import type {
   AccountProfile,
   ColumnViewKind,
+  UrlBookmark,
 } from '../../shared/types';
 import {
   ACCENT_COLORS,
@@ -16,8 +18,10 @@ import { ServiceGlyph } from './ServiceGlyph';
 interface AddColumnDialogProps {
   open: boolean;
   accounts: AccountProfile[];
+  urlBookmarks: UrlBookmark[];
   defaultAccountId: string | null;
   onClose: () => void;
+  onRemoveBookmark: (bookmarkId: string) => void;
   onSubmit: (payload: {
     accountId: string;
     viewKind: ColumnViewKind;
@@ -32,8 +36,10 @@ interface AddColumnDialogProps {
 export function AddColumnDialog({
   open,
   accounts,
+  urlBookmarks,
   defaultAccountId,
   onClose,
+  onRemoveBookmark,
   onSubmit,
 }: AddColumnDialogProps) {
   const prevOpenRef = useRef(false);
@@ -166,6 +172,54 @@ export function AddColumnDialog({
               })}
             </div>
           </div>
+
+          {urlBookmarks.length > 0 && (
+            <div className="field-group">
+              <span className="field-label dialog-bookmark-heading">
+                <Star size={11} strokeWidth={2} />
+                <span>お気に入り URL から選ぶ</span>
+              </span>
+              <div className="dialog-bookmarks-list">
+                {[...urlBookmarks]
+                  .sort((a, b) => {
+                    const aMatch = a.service === selectedService ? 0 : 1;
+                    const bMatch = b.service === selectedService ? 0 : 1;
+                    if (aMatch !== bMatch) {
+                      return aMatch - bMatch;
+                    }
+                    return b.createdAt - a.createdAt;
+                  })
+                  .map((bookmark) => (
+                    <div key={bookmark.id} className="column-bookmark-chip">
+                      <button
+                        type="button"
+                        className="column-bookmark-select"
+                        onClick={() => {
+                          setViewKind('custom');
+                          setCustomUrl(bookmark.url);
+                          setCustomLabel(bookmark.label);
+                        }}
+                        title={`${bookmark.label}\n${bookmark.url}`}
+                      >
+                        {bookmark.service && (
+                          <ServiceGlyph service={bookmark.service} size={10} />
+                        )}
+                        <span className="column-bookmark-label">{bookmark.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="column-bookmark-remove"
+                        onClick={() => onRemoveBookmark(bookmark.id)}
+                        title="お気に入りから削除"
+                        aria-label={`${bookmark.label} を削除`}
+                      >
+                        <X size={10} strokeWidth={2} />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           <div className="field-group">
             <label className="field-label" htmlFor="add-col-view">

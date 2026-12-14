@@ -163,6 +163,14 @@ export interface WorkspacePreset {
   hiddenAccountIds?: string[];
 }
 
+export interface UrlBookmark {
+  id: string;
+  label: string;
+  url: string;
+  service?: ServiceKind;
+  createdAt: number;
+}
+
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
@@ -178,6 +186,7 @@ export interface WorkspaceState {
   columns: TimelineColumn[];
   presets?: WorkspacePreset[];
   activePresetId?: string;
+  urlBookmarks?: UrlBookmark[];
 }
 
 export interface OpenUrlInAccountPayload {
