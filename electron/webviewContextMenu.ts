@@ -3,6 +3,7 @@ import {
   clipboard,
   dialog,
   Menu,
+  nativeImage,
   shell,
 } from 'electron';
 import * as fs from 'node:fs/promises';
@@ -111,6 +112,27 @@ export function upgradeToOriginalImageUrl(rawUrl: string): {
       );
       return { url: parsed.toString(), ext };
     }
+    if (parsed.hostname === 'preview.redd.it') {
+      const redditFile = parsed.pathname.match(/\/([^/]+\.(?:jpg|jpeg|png|webp|gif))$/i);
+      if (redditFile) {
+        const directUrl = `https://i.redd.it/${redditFile[1]}`;
+        const directExt = redditFile[1].split('.').pop()?.toLowerCase() ?? ext;
+        return { url: directUrl, ext: directExt };
+      }
+    }
+    if (parsed.hostname.endsWith('.media.tumblr.com')) {
+      if (/\/s\d+x\d+\//.test(parsed.pathname)) {
+        parsed.pathname = parsed.pathname.replace(/\/s\d+x\d+\//, '/s2048x3072/');
+        return { url: parsed.toString(), ext };
+      }
+      if (/_(?:250|400|500|540|640)\.(?:jpg|jpeg|png|webp|gif)$/i.test(parsed.pathname)) {
+        parsed.pathname = parsed.pathname.replace(
+          /_(?:250|400|500|540|640)(\.(?:jpg|jpeg|png|webp|gif))$/i,
+          '_1280$1'
+        );
+        return { url: parsed.toString(), ext };
+      }
+    }
     return { url: rawUrl, ext };
   } catch {
     return { url: rawUrl, ext: 'jpg' };
@@ -137,6 +159,35 @@ function getImageFilePrefix(service: ServiceKind | null): string {
       return 'tumblr-image';
     default:
       return 'sns-image';
+  }
+}
+
+async function copyImageToClipboard(
+  contents: Electron.WebContents,
+  rawImageUrl: string,
+  x: number,
+  y: number
+): Promise<void> {
+  const { url: origUrl } = upgradeToOriginalImageUrl(rawImageUrl);
+  const urlsToTry = origUrl !== rawImageUrl ? [origUrl, rawImageUrl] : [rawImageUrl];
+  for (const targetUrl of urlsToTry) {
+    try {
+      const response = await contents.session.fetch(targetUrl);
+      if (!response.ok) {
+        continue;
+      }
+      const arrayBuffer = await response.arrayBuffer();
+      const image = nativeImage.createFromBuffer(Buffer.from(arrayBuffer));
+      if (!image.isEmpty()) {
+        clipboard.writeImage(image);
+        return;
+      }
+    } catch {
+      // Try next fallback
+    }
+  }
+  if (!contents.isDestroyed()) {
+    contents.copyImageAt(x, y);
   }
 }
 
@@ -203,6 +254,17 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
       ? detectServiceFromUrl(params.pageURL, accounts)
       : null;
     menuItems.push(
+      {
+        label: '画像をコピー',
+        click: () => {
+          void copyImageToClipboard(
+            contents,
+            params.srcURL,
+            params.x,
+            params.y
+          ).catch(() => {});
+        },
+      },
       {
         label: '画像を原寸で保存…',
         click: () => {
