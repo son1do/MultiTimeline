@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CheckCheck, Mail, Search, Trash2, X } from 'lucide-react';
+import { Bell, CheckCheck, Eye, EyeOff, Mail, Search, Trash2, X } from 'lucide-react';
 import type {
   AccountProfile,
   NotificationCategory,
@@ -84,6 +84,7 @@ export function NotificationHistoryDrawer({
   const [filterKind, setFilterKind] = useState<HistoryFilterKind>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [hideRead, setHideRead] = useState<boolean>(false);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -159,6 +160,19 @@ export function NotificationHistoryDrawer({
       return true;
     });
   }, [entries, accountFilter, filterKind, searchQuery]);
+
+  const filteredUnreadCount = useMemo(
+    () => filteredEntries.reduce((acc, entry) => acc + (entry.read ? 0 : 1), 0),
+    [filteredEntries]
+  );
+  const filteredReadCount = filteredEntries.length - filteredUnreadCount;
+  const visibleEntries = useMemo(
+    () =>
+      hideRead && filterKind !== 'unread'
+        ? filteredEntries.filter((entry) => !entry.read)
+        : filteredEntries,
+    [filteredEntries, hideRead, filterKind]
+  );
 
   if (!open) {
     return null;
@@ -289,21 +303,59 @@ export function NotificationHistoryDrawer({
           )}
         </div>
 
+        <div className="notif-drawer-summary">
+          <span className="notif-drawer-summary-count">
+            未読 {filteredUnreadCount} 件 / 全 {filteredEntries.length} 件
+          </span>
+          {filterKind !== 'unread' && filteredReadCount > 0 && (
+            <button
+              type="button"
+              className="notif-collapse-read-btn"
+              data-active={hideRead}
+              onClick={() => setHideRead((prev) => !prev)}
+            >
+              {hideRead ? (
+                <>
+                  <Eye size={11} strokeWidth={1.85} />
+                  <span>既読を表示 ({filteredReadCount})</span>
+                </>
+              ) : (
+                <>
+                  <EyeOff size={11} strokeWidth={1.85} />
+                  <span>既読を折りたたむ ({filteredReadCount})</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+
         <div className="notif-drawer-list">
-          {filteredEntries.length === 0 ? (
+          {visibleEntries.length === 0 ? (
             <div className="notif-drawer-empty">
               <Bell size={22} strokeWidth={1.5} />
               <p>
                 {entries.length === 0
                   ? '通知履歴はまだありません'
-                  : '条件に一致する通知はありません'}
+                  : hideRead && filteredReadCount > 0
+                    ? `未読はありません（既読 ${filteredReadCount} 件を折りたたみ中）`
+                    : '条件に一致する通知はありません'}
               </p>
-              <span>
-                新着通知や DM を検知するとここに時系列で記録され、クリックで該当カラムへ移動できます。
-              </span>
+              {hideRead && filteredReadCount > 0 ? (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setHideRead(false)}
+                >
+                  既読の通知を表示
+                </button>
+              ) : (
+                <span>
+                  新着通知や DM を検知するとここに時系列で記録され、クリックで該当カラムへ移動できます。
+                </span>
+              )}
             </div>
           ) : (
-            filteredEntries.map((entry, idx) => {
+            visibleEntries.map((entry, idx) => {
               const accent = ACCENT_COLORS[entry.accountColor] ?? ACCENT_COLORS.cobalt;
               const badgeLabel =
                 entry.kind === 'dm'
@@ -314,7 +366,7 @@ export function NotificationHistoryDrawer({
               const dateLabel = formatDateGroupLabel(entry.timestamp, nowTick);
               const prevDateLabel =
                 idx > 0
-                  ? formatDateGroupLabel(filteredEntries[idx - 1].timestamp, nowTick)
+                  ? formatDateGroupLabel(visibleEntries[idx - 1].timestamp, nowTick)
                   : null;
               const showDateHeader = dateLabel !== prevDateLabel;
 
