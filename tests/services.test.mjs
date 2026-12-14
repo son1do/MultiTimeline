@@ -13,6 +13,7 @@ import {
   getServiceViewPresets,
   normalizeInstanceOrigin,
   SERVICE_ORDER,
+  stripTrackingParams,
 } from "../shared/services.ts";
 
 describe("shared/services core logic", () => {
@@ -93,5 +94,24 @@ describe("shared/services core logic", () => {
     for (const mode of ["dark", "slate", "light", "paper", "system"]) {
       assert.ok(THEME_META[mode].label.length > 0);
     }
+  });
+
+  it("strips tracking parameters while preserving meaningful query params", () => {
+    assert.equal(
+      stripTrackingParams("https://x.com/user/status/12345?s=20&t=abcdef"),
+      "https://x.com/user/status/12345",
+    );
+    assert.equal(
+      stripTrackingParams("https://x.com/search?q=electron&f=live&s=20&utm_source=web"),
+      "https://x.com/search?q=electron&f=live",
+    );
+    assert.equal(
+      stripTrackingParams("https://www.instagram.com/p/ABC123/?igsh=xyz999"),
+      "https://www.instagram.com/p/ABC123/",
+    );
+    assert.equal(
+      stripTrackingParams("https://www.reddit.com/r/typescript/comments/1/?share_id=aa&rdt=123"),
+      "https://www.reddit.com/r/typescript/comments/1/",
+    );
   });
 });

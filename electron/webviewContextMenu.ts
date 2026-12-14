@@ -7,7 +7,11 @@ import {
 } from 'electron';
 import * as fs from 'node:fs/promises';
 import type { AccountProfile, ServiceKind } from '../shared/types';
-import { getAccountService, normalizeInstanceOrigin } from '../shared/types';
+import {
+  getAccountService,
+  normalizeInstanceOrigin,
+  stripTrackingParams,
+} from '../shared/types';
 
 export function detectServiceFromUrl(
   rawUrl: string,
@@ -216,10 +220,14 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
   }
 
   if (params.linkURL && isSafeExternalUrl(params.linkURL)) {
+    const cleanLinkUrl = stripTrackingParams(params.linkURL);
     menuItems.push(
       {
-        label: 'リンクをコピー',
-        click: () => clipboard.writeText(params.linkURL),
+        label:
+          cleanLinkUrl !== params.linkURL
+            ? 'リンクをコピー（クリーン URL）'
+            : 'リンクをコピー',
+        click: () => clipboard.writeText(cleanLinkUrl),
       },
       {
         label: 'リンクを外部ブラウザで開く',
@@ -272,9 +280,13 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
   }
 
   if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
+    const cleanPageUrl = stripTrackingParams(params.pageURL);
     menuItems.push({
-      label: 'ページ URL をコピー',
-      click: () => clipboard.writeText(params.pageURL),
+      label:
+        cleanPageUrl !== params.pageURL
+          ? 'ページ URL をコピー（クリーン URL）'
+          : 'ページ URL をコピー',
+      click: () => clipboard.writeText(cleanPageUrl),
     });
   }
 

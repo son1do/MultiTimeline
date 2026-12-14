@@ -266,5 +266,6 @@ export {
   getServiceViewPresets,
   getServiceSearchUrl,
   getServiceComposeUrl,
+  stripTrackingParams,
   VIEW_PRESETS,
 } from './services';

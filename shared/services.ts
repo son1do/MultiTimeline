@@ -342,3 +342,58 @@ export function getServiceViewPresets(
 }
 
 export const VIEW_PRESETS = getServiceViewPresets('x');
+
+const GLOBAL_TRACKING_PARAM_EXACT = new Set([
+  'fbclid',
+  'gclid',
+  'dclid',
+  'msclkid',
+  'mc_cid',
+  'mc_eid',
+  'igshid',
+  'igsh',
+  'ref_src',
+  'ref_url',
+  'si',
+]);
+
+const X_TRACKING_PARAMS = new Set(['s', 't', 'cxt', 'cn', 'ref']);
+const REDDIT_TRACKING_PARAMS = new Set(['rdt', 'share_id']);
+
+export function stripTrackingParams(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return rawUrl;
+    }
+    const host = parsed.hostname.toLowerCase();
+    const isX =
+      host === 'x.com' ||
+      host === 'twitter.com' ||
+      host.endsWith('.x.com') ||
+      host.endsWith('.twitter.com');
+    const isReddit = host === 'reddit.com' || host.endsWith('.reddit.com');
+
+    const keysToDelete: string[] = [];
+    for (const key of parsed.searchParams.keys()) {
+      const lower = key.toLowerCase();
+      if (
+        lower.startsWith('utm_') ||
+        GLOBAL_TRACKING_PARAM_EXACT.has(lower) ||
+        (isX && X_TRACKING_PARAMS.has(lower)) ||
+        (isReddit && REDDIT_TRACKING_PARAMS.has(lower))
+      ) {
+        keysToDelete.push(key);
+      }
+    }
+    if (keysToDelete.length === 0) {
+      return rawUrl;
+    }
+    for (const key of keysToDelete) {
+      parsed.searchParams.delete(key);
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
