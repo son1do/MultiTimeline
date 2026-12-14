@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CheckCheck, Eye, EyeOff, Mail, Search, Trash2, X } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  Download,
+  Eye,
+  EyeOff,
+  Mail,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   AccountProfile,
   NotificationCategory,
@@ -85,8 +95,75 @@ export function NotificationHistoryDrawer({
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [hideRead, setHideRead] = useState<boolean>(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) {
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => window.removeEventListener('pointerdown', handlePointerDown);
+  }, [exportMenuOpen]);
+
+  const triggerDownload = (content: string, mime: string, ext: 'csv' | 'json') => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `multitimeline-notifications-${stamp}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleExportHistory = (format: 'csv' | 'json') => {
+    setExportMenuOpen(false);
+    if (entries.length === 0) {
+      return;
+    }
+    if (format === 'json') {
+      triggerDownload(
+        JSON.stringify(entries, null, 2),
+        'application/json;charset=utf-8',
+        'json'
+      );
+      return;
+    }
+    const escapeCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const header = ['timestamp', 'service', 'account', 'kind', 'category', 'read', 'title', 'body'];
+    const rows = entries.map((entry) =>
+      [
+        new Date(entry.timestamp).toISOString(),
+        entry.service,
+        entry.accountName,
+        entry.kind,
+        entry.category ?? '',
+        entry.read ? 'true' : 'false',
+        entry.title,
+        entry.body,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    triggerDownload(
+      `\uFEFF${[header.join(','), ...rows].join('\n')}`,
+      'text/csv;charset=utf-8',
+      'csv'
+    );
+  };
 
   useEffect(() => {
     if (
@@ -203,6 +280,41 @@ export function NotificationHistoryDrawer({
             )}
           </div>
           <div className="notif-drawer-header-actions">
+            <div className="notif-export-wrap" ref={exportMenuRef}>
+              <button
+                type="button"
+                className="icon-btn"
+                data-active={exportMenuOpen}
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+                disabled={entries.length === 0}
+                title="通知履歴をエクスポート (CSV / JSON)"
+                aria-label="通知履歴をエクスポート"
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+              >
+                <Download size={14} strokeWidth={1.8} />
+              </button>
+              {exportMenuOpen && (
+                <div className="notif-export-menu" role="menu">
+                  <button
+                    type="button"
+                    className="column-context-item"
+                    role="menuitem"
+                    onClick={() => handleExportHistory('csv')}
+                  >
+                    <span>CSV で保存</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="column-context-item"
+                    role="menuitem"
+                    onClick={() => handleExportHistory('json')}
+                  >
+                    <span>JSON で保存</span>
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               className="icon-btn"
@@ -234,6 +346,28 @@ export function NotificationHistoryDrawer({
             </button>
           </div>
         </div>
+
+        {entries.length > 0 && (() => {
+          const readCount = entries.length - unreadCount;
+          const readPct = Math.round((readCount / entries.length) * 100);
+          return (
+            <div
+              className="notif-drawer-progress"
+              role="progressbar"
+              aria-label="通知既読消化率"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={readPct}
+              title={`既読 ${readCount} / ${entries.length} 件（${readPct}%）`}
+            >
+              <div
+                className="notif-drawer-progress-fill"
+                data-complete={unreadCount === 0}
+                style={{ width: `${readPct}%` }}
+              />
+            </div>
+          );
+        })()}
 
         <div className="notif-drawer-filters">
           <div className="notif-filter-tabs" role="tablist" aria-label="通知種別フィルタ">

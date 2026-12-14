@@ -61,6 +61,8 @@ export interface UnreadCounts {
 
 export type NotificationCategory = 'reply' | 'like' | 'repost' | 'follow' | 'other';
 
+export type NotificationSoundPreset = 'default' | 'chime' | 'pop' | 'bell' | 'none';
+
 export interface NotificationPreferences {
   categories: {
     reply: boolean;
@@ -70,6 +72,7 @@ export interface NotificationPreferences {
   };
   silentNotifications: boolean;
   silentDm: boolean;
+  soundPreset?: NotificationSoundPreset;
 }
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
@@ -81,6 +84,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   },
   silentNotifications: false,
   silentDm: false,
+  soundPreset: 'default',
 };
 
 export interface NotificationFeedItem {

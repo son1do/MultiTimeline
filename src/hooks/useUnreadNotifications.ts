@@ -11,6 +11,7 @@ import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   getAccountService,
 } from '../../shared/types';
+import { playNotificationSound } from '../lib/notificationSound';
 
 const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   reply: '返信・メンション',
@@ -97,6 +98,7 @@ export function useUnreadNotifications({
       },
       silentNotifications: Boolean(raw.silentNotifications),
       silentDm: Boolean(raw.silentDm),
+      soundPreset: raw.soundPreset ?? 'default',
     };
   }, [workspace?.notificationPreferences]);
 
@@ -173,11 +175,18 @@ export function useUnreadNotifications({
       }
 
       if (window.desktop && !dndActiveRef.current) {
+        const preset = notificationPreferences.soundPreset ?? 'default';
+        const useCustomSound =
+          !silent && (preset === 'chime' || preset === 'pop' || preset === 'bell');
+        const effectiveSilent = silent || preset === 'none' || useCustomSound;
+        if (useCustomSound) {
+          playNotificationSound(preset);
+        }
         void window.desktop
           .showNotification({
             title,
             body,
-            silent,
+            silent: effectiveSilent,
             accountId: account.id,
             kind: dmIncreased && !notifIncreased ? 'dm' : 'notifications',
           })
@@ -414,6 +423,8 @@ export function useUnreadNotifications({
           currentWorkspace?.notificationPreferences?.silentNotifications
         ),
         silentDm: Boolean(currentWorkspace?.notificationPreferences?.silentDm),
+        soundPreset:
+          currentWorkspace?.notificationPreferences?.soundPreset ?? 'default',
       };
 
       const anyCategoryEnabled = Object.values(prefs.categories).some(Boolean);
@@ -443,11 +454,20 @@ export function useUnreadNotifications({
       const body = first.summary;
 
       if (window.desktop && !dndActiveRef.current) {
+        const preset = prefs.soundPreset ?? 'default';
+        const useCustomSound =
+          !prefs.silentNotifications &&
+          (preset === 'chime' || preset === 'pop' || preset === 'bell');
+        const effectiveSilent =
+          prefs.silentNotifications || preset === 'none' || useCustomSound;
+        if (useCustomSound) {
+          playNotificationSound(preset);
+        }
         void window.desktop
           .showNotification({
             title,
             body,
-            silent: prefs.silentNotifications,
+            silent: effectiveSilent,
             accountId: account.id,
             kind: 'notifications',
           })

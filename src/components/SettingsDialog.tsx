@@ -12,15 +12,18 @@ import {
   RotateCcw,
   Sliders,
   Upload,
+  Volume2,
 } from 'lucide-react';
 import type {
   AppMemoryMetrics,
   AppUpdateInfo,
   NotificationPreferences,
+  NotificationSoundPreset,
   ThemeMode,
   WorkspaceBackupInfo,
 } from '../../shared/types';
 import { THEME_META } from '../../shared/types';
+import { playNotificationSound } from '../lib/notificationSound';
 import { ModalDialog } from './ModalDialog';
 
 const THEME_OPTIONS: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
@@ -537,6 +540,54 @@ export function SettingsDialog({
               />
               <span>DM / チャット通知をサイレント（無音ポップアップ）にする</span>
             </label>
+
+            <hr className="pref-card-divider" />
+
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">通知サウンド</span>
+                <span className="field-hint">
+                  カスタム効果音を選ぶと OS 標準音をミュートし、控えめなアプリ内サウンドを再生します。
+                </span>
+              </div>
+              <div className="settings-backup-actions">
+                <select
+                  className="select-input"
+                  value={notificationPreferences.soundPreset ?? 'default'}
+                  aria-label="通知サウンド"
+                  onChange={(e) => {
+                    const nextPreset = e.target.value as NotificationSoundPreset;
+                    onUpdateNotificationPreferences({
+                      ...notificationPreferences,
+                      soundPreset: nextPreset,
+                    });
+                    playNotificationSound(nextPreset);
+                  }}
+                >
+                  <option value="default">OS 標準音</option>
+                  <option value="chime">チャイム（穏やか）</option>
+                  <option value="pop">ポップ（軽快）</option>
+                  <option value="bell">ベル（クリア）</option>
+                  <option value="none">無音</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={
+                    !notificationPreferences.soundPreset ||
+                    notificationPreferences.soundPreset === 'default' ||
+                    notificationPreferences.soundPreset === 'none'
+                  }
+                  onClick={() =>
+                    playNotificationSound(notificationPreferences.soundPreset)
+                  }
+                  title="選択中のカスタム効果音を試聴"
+                >
+                  <Volume2 size={12} strokeWidth={1.8} />
+                  <span>試聴</span>
+                </button>
+              </div>
+            </div>
           </div>
         </section>
         )}
