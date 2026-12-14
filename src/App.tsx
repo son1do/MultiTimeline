@@ -671,6 +671,13 @@ export function App() {
     if (removingColumnIds.includes(columnId)) {
       return;
     }
+    const removedIndex = workspace.columns.findIndex((col) => col.id === columnId);
+    const removedColumn = removedIndex >= 0 ? workspace.columns[removedIndex] : null;
+    const removedAccountName = removedColumn
+      ? accountMap.get(removedColumn.accountId)?.name ?? ''
+      : '';
+    const targetPresetId = workspace.activePresetId;
+
     setRemovingColumnIds((prev) => [...prev, columnId]);
     window.setTimeout(() => {
       cleanupColumnUnread(columnId);
@@ -688,6 +695,64 @@ export function App() {
         };
       });
       setRemovingColumnIds((prev) => prev.filter((id) => id !== columnId));
+
+      if (removedColumn) {
+        const label = removedAccountName
+          ? `${removedAccountName} · ${removedColumn.title}`
+          : removedColumn.title;
+        showToast(
+          `カラム（${label}）を削除しました`,
+          {
+            label: '元に戻す',
+            onClick: () => {
+              setWorkspace((prev) => {
+                if (!prev) {
+                  return prev;
+                }
+                if (!prev.accounts.some((a) => a.id === removedColumn.accountId)) {
+                  return prev;
+                }
+                const restoreInto = (cols: TimelineColumn[]): TimelineColumn[] => {
+                  if (cols.some((c) => c.id === removedColumn.id)) {
+                    return cols;
+                  }
+                  const next = [...cols];
+                  const insertAt = Math.min(Math.max(0, removedIndex), next.length);
+                  next.splice(insertAt, 0, removedColumn);
+                  return next;
+                };
+                const nextPresets = (prev.presets ?? []).map((preset) =>
+                  preset.id === (targetPresetId ?? prev.activePresetId)
+                    ? { ...preset, columns: restoreInto(preset.columns) }
+                    : preset
+                );
+                const isSameActivePreset =
+                  !targetPresetId || prev.activePresetId === targetPresetId;
+                return {
+                  ...prev,
+                  columns: isSameActivePreset
+                    ? restoreInto(prev.columns)
+                    : prev.columns,
+                  presets: nextPresets,
+                };
+              });
+              setActiveColumnId(removedColumn.id);
+              showToast('カラムを元に戻しました');
+              window.requestAnimationFrame(() => {
+                const el = document.querySelector(
+                  `[data-column-id="${removedColumn.id}"]`
+                );
+                el?.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'center',
+                  block: 'nearest',
+                });
+              });
+            },
+          },
+          'info'
+        );
+      }
     }, 150);
   };
 
