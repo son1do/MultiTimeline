@@ -136,7 +136,8 @@
 .color-swatch-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .color-swatch-btn {

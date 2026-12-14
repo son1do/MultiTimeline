@@ -1,4 +1,18 @@
-﻿export type AccentColorId = 'cobalt' | 'amber' | 'sage' | 'coral' | 'slate' | 'plum';
+﻿export type AccentColorId =
+  | 'cobalt'
+  | 'sky'
+  | 'teal'
+  | 'sage'
+  | 'lime'
+  | 'amber'
+  | 'tangerine'
+  | 'coral'
+  | 'crimson'
+  | 'rose'
+  | 'plum'
+  | 'indigo'
+  | 'bronze'
+  | 'slate';
 
 export type ServiceKind = 'x' | 'bluesky' | 'threads' | 'mastodon' | 'misskey';
 
@@ -220,7 +234,7 @@ export interface WebViewZoomChangedPayload {
 }
 
 
-export { THEME_META, ACCENT_COLORS } from './themes';
+export { THEME_META, ACCENT_COLORS, ACCENT_COLOR_ORDER } from './themes';
 export {
   SERVICE_ORDER,
   SERVICE_META,

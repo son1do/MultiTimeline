@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { AccentColorId, AccountProfile, ServiceKind } from '../../shared/types';
 import {
+  ACCENT_COLOR_ORDER,
   ACCENT_COLORS,
   getAccountService,
   SERVICE_META,
@@ -57,8 +58,6 @@ interface AccountManagerDialogProps {
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
 }
-
-const COLOR_KEYS: AccentColorId[] = ['cobalt', 'amber', 'sage', 'coral', 'slate', 'plum'];
 
 export function AccountManagerDialog({
   open,
@@ -289,7 +288,7 @@ export function AccountManagerDialog({
 
                       <div className="account-edit-footer">
                         <div className="color-swatch-row">
-                          {COLOR_KEYS.map((key) => (
+                          {ACCENT_COLOR_ORDER.map((key) => (
                             <button
                               key={key}
                               type="button"

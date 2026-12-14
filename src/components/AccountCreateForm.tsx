@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { AccentColorId, ServiceKind } from '../../shared/types';
-import { ACCENT_COLORS, SERVICE_META, SERVICE_ORDER } from '../../shared/types';
-
-const COLOR_KEYS: AccentColorId[] = [
-  'cobalt',
-  'amber',
-  'sage',
-  'coral',
-  'slate',
-  'plum',
-];
+import {
+  ACCENT_COLOR_ORDER,
+  ACCENT_COLORS,
+  SERVICE_META,
+  SERVICE_ORDER,
+} from '../../shared/types';
 
 interface AccountCreateFormProps {
   resetKey: string;
@@ -44,7 +40,7 @@ export function AccountCreateForm({
   const [openHomeColumn, setOpenHomeColumn] = useState(true);
 
   useEffect(() => {
-    setColor(COLOR_KEYS[defaultColorIndex % COLOR_KEYS.length]);
+    setColor(ACCENT_COLOR_ORDER[defaultColorIndex % ACCENT_COLOR_ORDER.length]);
     setName('');
     setHandle('');
     setService('x');
@@ -160,7 +156,7 @@ export function AccountCreateForm({
         <div className="field-group">
           <span className="field-label">識別カラー</span>
           <div className="color-swatch-row">
-            {COLOR_KEYS.map((key) => (
+            {ACCENT_COLOR_ORDER.map((key) => (
               <button
                 key={key}
                 type="button"
