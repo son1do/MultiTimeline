@@ -1,4 +1,4 @@
-﻿import type { ServiceKind } from '../../../shared/types';
+import type { ServiceKind } from '../../../shared/types';
 
 export const COMPACT_MODE_CSS = `
   /* Hide right trend/recommendation sidebar */

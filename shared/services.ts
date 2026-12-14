@@ -1,4 +1,4 @@
-﻿import type { AccountProfile, ColumnViewKind, ServiceKind } from './types';
+import type { AccountProfile, ColumnViewKind, ServiceKind } from './types';
 
 export const SERVICE_ORDER: ServiceKind[] = [
   'x',
