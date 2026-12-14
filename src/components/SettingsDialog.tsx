@@ -20,6 +20,7 @@ import type {
   NotificationPreferences,
   NotificationSoundPreset,
   ThemeMode,
+  UpdateDownloadProgress,
   WebViewFontPreset,
   WorkspaceBackupInfo,
 } from '../../shared/types';
@@ -103,7 +104,39 @@ export function SettingsDialog({
   const [restoringBackupId, setRestoringBackupId] = useState<string | null>(null);
   const [memoryMetrics, setMemoryMetrics] = useState<AppMemoryMetrics | null>(null);
   const [loadingMemory, setLoadingMemory] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !window.desktop) {
+      return;
+    }
+    return window.desktop.onUpdateDownloadProgress((progress) => {
+      setUpdateProgress(progress);
+    });
+  }, [open]);
+
+  const handleDownloadAndInstall = async () => {
+    if (!window.desktop || !updateInfo?.downloadUrl) {
+      return;
+    }
+    setUpdateProgress({
+      status: 'downloading',
+      receivedBytes: 0,
+      totalBytes: 0,
+      percent: 0,
+    });
+    const result = await window.desktop.downloadAndInstallUpdate(
+      updateInfo.downloadUrl,
+      updateInfo.assetName
+    );
+    setUpdateProgress(result);
+    if (result.status === 'ready') {
+      setStatusMessage('アップデーターのダウンロードが完了し、起動しました');
+    } else if (result.error) {
+      setStatusMessage(result.error);
+    }
+  };
 
   const loadMemoryMetrics = () => {
     if (!window.desktop) {
@@ -796,18 +829,52 @@ export function SettingsDialog({
                   <RefreshCw size={12} strokeWidth={1.8} />
                   <span>{checkingUpdate ? '確認中…' : '更新を確認'}</span>
                 </button>
-                {updateInfo?.hasUpdate && (
+                {updateInfo?.hasUpdate && updateInfo.downloadUrl && window.desktop && (
                   <button
                     type="button"
                     className="btn btn-primary"
+                    disabled={updateProgress?.status === 'downloading'}
+                    onClick={() => void handleDownloadAndInstall()}
+                  >
+                    <Download size={12} strokeWidth={1.8} />
+                    <span>
+                      {updateProgress?.status === 'downloading'
+                        ? `DL中 ${updateProgress.percent}%`
+                        : 'ダウンロードして更新'}
+                    </span>
+                  </button>
+                )}
+                {updateInfo?.hasUpdate && (
+                  <button
+                    type="button"
+                    className={updateInfo.downloadUrl ? 'btn' : 'btn btn-primary'}
                     onClick={() => onOpenUpdateRelease(updateInfo.releaseUrl)}
                   >
                     <ExternalLink size={12} strokeWidth={1.8} />
-                    <span>取得ページ</span>
+                    <span>リリースページ</span>
                   </button>
                 )}
               </div>
             </div>
+
+            {updateProgress && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px' }}>
+                <div className="notif-drawer-progress">
+                  <div
+                    className="notif-drawer-progress-fill"
+                    data-complete={updateProgress.status === 'ready'}
+                    style={{ width: `${updateProgress.percent}%` }}
+                  />
+                </div>
+                <span className="field-hint">
+                  {updateProgress.status === 'downloading'
+                    ? `ダウンロード中… ${Math.round(updateProgress.receivedBytes / (1024 * 1024))} MB${updateProgress.totalBytes > 0 ? ` / ${Math.round(updateProgress.totalBytes / (1024 * 1024))} MB` : ''} (${updateProgress.percent}%)`
+                    : updateProgress.status === 'ready'
+                      ? `ダウンロード完了: ${updateProgress.filePath ?? ''}`
+                      : updateProgress.error ?? 'ダウンロードに失敗しました'}
+                </span>
+              </div>
+            )}
           </div>
         </section>
         )}

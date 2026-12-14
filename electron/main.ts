@@ -36,7 +36,7 @@ import {
   loadInitialThemeSync,
   syncNativeThemeAndXCookies,
 } from './themeSync';
-import { checkForAppUpdate } from './updateChecker';
+import { checkForAppUpdate, downloadAndLaunchUpdate } from './updateChecker';
 import { popupWebviewContextMenu } from './webviewContextMenu';
 import {
   openAccountLoginWindow,
@@ -673,6 +673,16 @@ ipcMain.handle('startup:set', async (_event, enabled: boolean): Promise<boolean>
 });
 
 ipcMain.handle('app:checkUpdate', () => checkForAppUpdate());
+
+ipcMain.handle(
+  'app:downloadAndInstallUpdate',
+  (_event, downloadUrl: string, assetName?: string) =>
+    downloadAndLaunchUpdate(downloadUrl, assetName, (progress) => {
+      if (primaryWindow && !primaryWindow.isDestroyed()) {
+        primaryWindow.webContents.send('update:downloadProgress', progress);
+      }
+    })
+);
 
 ipcMain.handle('app:getMemoryMetrics', (): AppMemoryMetrics => {
   const metrics = app.getAppMetrics();

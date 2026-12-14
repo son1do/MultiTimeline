@@ -1,5 +1,7 @@
-import { app } from 'electron';
-import type { AppUpdateInfo } from '../shared/types';
+import { app, shell } from 'electron';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type { AppUpdateInfo, UpdateDownloadProgress } from '../shared/types';
 
 const GITHUB_RELEASES_API_URL =
   'https://api.github.com/repos/son1do/MultiTimeline/releases/latest';
@@ -55,17 +57,41 @@ export async function checkForAppUpdate(): Promise<AppUpdateInfo> {
     const data = (await response.json()) as {
       tag_name?: string;
       html_url?: string;
+      assets?: Array<{ name?: string; browser_download_url?: string }>;
     };
     const latestVersion = (data.tag_name ?? currentVersion).replace(/^v/i, '');
     const releaseUrl =
       typeof data.html_url === 'string' && data.html_url.startsWith('https://')
         ? data.html_url
         : GITHUB_RELEASES_FALLBACK_URL;
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const preferPortable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+    const preferredAsset =
+      assets.find(
+        (asset) =>
+          typeof asset.name === 'string' &&
+          typeof asset.browser_download_url === 'string' &&
+          (preferPortable
+            ? /portable.*\.exe$/i.test(asset.name)
+            : /setup.*\.exe$/i.test(asset.name))
+      ) ??
+      assets.find(
+        (asset) =>
+          typeof asset.name === 'string' &&
+          typeof asset.browser_download_url === 'string' &&
+          /\.exe$/i.test(asset.name)
+      );
     return {
       currentVersion,
       latestVersion,
       hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
       releaseUrl,
+      ...(preferredAsset?.browser_download_url
+        ? {
+            downloadUrl: preferredAsset.browser_download_url,
+            assetName: preferredAsset.name,
+          }
+        : {}),
       checkedAt,
     };
   } catch (err) {
@@ -93,5 +119,127 @@ export async function checkForAppUpdate(): Promise<AppUpdateInfo> {
     };
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+function isAllowedReleaseAssetUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    return (
+      parsed.hostname === 'github.com' ||
+      parsed.hostname === 'objects.githubusercontent.com' ||
+      parsed.hostname === 'release-assets.githubusercontent.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function downloadAndLaunchUpdate(
+  downloadUrl: string,
+  assetName: string | undefined,
+  onProgress: (progress: UpdateDownloadProgress) => void
+): Promise<UpdateDownloadProgress> {
+  if (!isAllowedReleaseAssetUrl(downloadUrl)) {
+    const errProgress: UpdateDownloadProgress = {
+      status: 'error',
+      receivedBytes: 0,
+      totalBytes: 0,
+      percent: 0,
+      error: '許可されていないダウンロード URL です',
+    };
+    onProgress(errProgress);
+    return errProgress;
+  }
+
+  const safeName = (assetName || 'MultiTimeline-Update.exe').replace(
+    /[^a-zA-Z0-9._-]/g,
+    '_'
+  );
+  const destPath = path.join(app.getPath('downloads'), safeName);
+
+  try {
+    const response = await fetch(downloadUrl, {
+      headers: {
+        'User-Agent': `MultiTimeline/${app.getVersion()}`,
+      },
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const totalBytes = Number.parseInt(
+      response.headers.get('content-length') ?? '0',
+      10
+    ) || 0;
+
+    const reader = response.body.getReader();
+    const writer = fs.createWriteStream(destPath);
+    let receivedBytes = 0;
+    let lastEmitAt = 0;
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        if (value) {
+          writer.write(Buffer.from(value));
+          receivedBytes += value.byteLength;
+          const now = Date.now();
+          if (now - lastEmitAt >= 120) {
+            lastEmitAt = now;
+            onProgress({
+              status: 'downloading',
+              receivedBytes,
+              totalBytes,
+              percent:
+                totalBytes > 0
+                  ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100))
+                  : 0,
+            });
+          }
+        }
+      }
+      await new Promise<void>((resolve, reject) => {
+        writer.end(() => resolve());
+        writer.on('error', reject);
+      });
+    } catch (err) {
+      writer.destroy();
+      throw err;
+    }
+
+    const readyProgress: UpdateDownloadProgress = {
+      status: 'ready',
+      receivedBytes,
+      totalBytes: totalBytes || receivedBytes,
+      percent: 100,
+      filePath: destPath,
+    };
+    onProgress(readyProgress);
+
+    if (/portable/i.test(safeName)) {
+      shell.showItemInFolder(destPath);
+    } else {
+      await shell.openPath(destPath);
+    }
+    return readyProgress;
+  } catch (err) {
+    const errProgress: UpdateDownloadProgress = {
+      status: 'error',
+      receivedBytes: 0,
+      totalBytes: 0,
+      percent: 0,
+      error:
+        err instanceof Error
+          ? `ダウンロードに失敗しました (${err.message})`
+          : 'ダウンロードに失敗しました',
+    };
+    onProgress(errProgress);
+    return errProgress;
   }
 }

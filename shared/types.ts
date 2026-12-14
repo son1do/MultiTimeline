@@ -258,6 +258,13 @@ export interface DesktopBridge {
     listener: (payload: NotificationClickPayload) => void
   ) => () => void;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
+  downloadAndInstallUpdate: (
+    downloadUrl: string,
+    assetName?: string
+  ) => Promise<UpdateDownloadProgress>;
+  onUpdateDownloadProgress: (
+    listener: (progress: UpdateDownloadProgress) => void
+  ) => () => void;
   getMemoryMetrics: () => Promise<AppMemoryMetrics>;
   reloadWebContents: (webContentsId: number) => Promise<boolean>;
   getPlatform: () => string;
@@ -291,7 +298,18 @@ export interface AppUpdateInfo {
   latestVersion: string;
   hasUpdate: boolean;
   releaseUrl: string;
+  downloadUrl?: string;
+  assetName?: string;
   checkedAt: number;
+  error?: string;
+}
+
+export interface UpdateDownloadProgress {
+  status: 'downloading' | 'ready' | 'error';
+  receivedBytes: number;
+  totalBytes: number;
+  percent: number;
+  filePath?: string;
   error?: string;
 }
 

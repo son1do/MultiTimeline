@@ -9,6 +9,7 @@ import type {
   ServiceKind,
   ThemeMode,
   TrayActionPayload,
+  UpdateDownloadProgress,
   WebViewZoomChangedPayload,
   WorkspaceState,
 } from '../shared/types';
@@ -137,6 +138,22 @@ const desktopBridge: DesktopBridge = {
     };
   },
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  downloadAndInstallUpdate: (downloadUrl: string, assetName?: string) =>
+    ipcRenderer.invoke('app:downloadAndInstallUpdate', downloadUrl, assetName),
+  onUpdateDownloadProgress: (
+    listener: (progress: UpdateDownloadProgress) => void
+  ) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      progress: UpdateDownloadProgress
+    ) => {
+      listener(progress);
+    };
+    ipcRenderer.on('update:downloadProgress', wrapped);
+    return () => {
+      ipcRenderer.removeListener('update:downloadProgress', wrapped);
+    };
+  },
   getMemoryMetrics: () => ipcRenderer.invoke('app:getMemoryMetrics'),
   reloadWebContents: (webContentsId: number) =>
     ipcRenderer.invoke('app:reloadWebContents', webContentsId),
