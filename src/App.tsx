@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PenSquare, Plus, Search, Users, WifiOff } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  PenSquare,
+  Plus,
+  Search,
+  Users,
+  WifiOff,
+} from 'lucide-react';
 import type {
   AccentColorId,
   AccountProfile,
@@ -14,6 +23,7 @@ import type {
   WorkspaceState,
 } from '../shared/types';
 import {
+  ACCENT_COLORS,
   getAccountService,
   getServiceComposeUrl,
   getServiceSearchUrl,
@@ -119,6 +129,11 @@ export function App() {
   const [highlightedColumnId, setHighlightedColumnId] = useState<string | null>(null);
   const [removingColumnIds, setRemovingColumnIds] = useState<string[]>([]);
   const [scrollFade, setScrollFade] = useState({ left: false, right: false });
+  const [deckMinimap, setDeckMinimap] = useState({
+    overflowing: false,
+    viewportLeftPct: 0,
+    viewportWidthPct: 100,
+  });
   const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     columnId: string;
@@ -517,6 +532,20 @@ export function App() {
     const right = stage.scrollLeft + stage.clientWidth < stage.scrollWidth - 4;
     setScrollFade((prev) =>
       prev.left === left && prev.right === right ? prev : { left, right }
+    );
+    const overflowing = stage.scrollWidth > stage.clientWidth + 8;
+    const viewportLeftPct =
+      stage.scrollWidth > 0 ? (stage.scrollLeft / stage.scrollWidth) * 100 : 0;
+    const viewportWidthPct =
+      stage.scrollWidth > 0
+        ? Math.min(100, (stage.clientWidth / stage.scrollWidth) * 100)
+        : 100;
+    setDeckMinimap((prev) =>
+      prev.overflowing === overflowing &&
+      Math.abs(prev.viewportLeftPct - viewportLeftPct) < 0.4 &&
+      Math.abs(prev.viewportWidthPct - viewportWidthPct) < 0.4
+        ? prev
+        : { overflowing, viewportLeftPct, viewportWidthPct }
     );
   }, []);
 
@@ -1647,6 +1676,51 @@ export function App() {
         </main>
       </div>
 
+      {deckMinimap.overflowing && visibleColumns.length > 1 && (
+        <div className="deck-minimap" role="navigation" aria-label="カラム位置ミニマップ">
+          <div className="deck-minimap-track">
+            {visibleColumns.map((col) => {
+              const acct = accountMap.get(col.accountId);
+              const accent = acct
+                ? (ACCENT_COLORS[acct.color] ?? ACCENT_COLORS.cobalt)
+                : ACCENT_COLORS.cobalt;
+              const isSelected = activeColumnId === col.id;
+              return (
+                <button
+                  key={col.id}
+                  type="button"
+                  className="deck-minimap-seg"
+                  data-active={isSelected}
+                  style={{
+                    flexGrow: col.width,
+                    '--minimap-accent': accent.hex,
+                  } as React.CSSProperties}
+                  onClick={() => {
+                    setActiveColumnId(col.id);
+                    const el = document.querySelector(`[data-column-id="${col.id}"]`);
+                    el?.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest',
+                    });
+                  }}
+                  title={`${acct?.name ?? ''} · ${col.title}`}
+                  aria-label={`${acct?.name ?? ''} ${col.title} へ移動`}
+                />
+              );
+            })}
+            <span
+              className="deck-minimap-viewport"
+              style={{
+                left: `${deckMinimap.viewportLeftPct}%`,
+                width: `${deckMinimap.viewportWidthPct}%`,
+              }}
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+      )}
+
       {isAnyResizing && <div className="resize-overlay-shield" />}
 
       <AddColumnDialog
@@ -1758,9 +1832,21 @@ export function App() {
         className="status-toast"
         data-visible={Boolean(toastState)}
         data-interactive={Boolean(toastState?.actionLabel)}
+        data-tone={toastState?.tone ?? 'info'}
         role="status"
         aria-live="polite"
       >
+        {toastState && (
+          <span className="status-toast-icon" aria-hidden="true">
+            {toastState.tone === 'warning' ? (
+              <AlertTriangle size={13} strokeWidth={2} />
+            ) : toastState.tone === 'success' ? (
+              <CheckCircle2 size={13} strokeWidth={2} />
+            ) : (
+              <Info size={13} strokeWidth={2} />
+            )}
+          </span>
+        )}
         <span>{toastState?.message ?? ''}</span>
         {toastState?.actionLabel && toastState.onAction && (
           <button

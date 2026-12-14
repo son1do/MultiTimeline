@@ -186,6 +186,56 @@ export function getUnifiedSurfaceCss(
     return `${baseCss}\n${overrides}`;
   }
 
+  if (service === 'instagram') {
+    const overrides = `
+      html,
+      body,
+      [id^="mount_0_0"],
+      section,
+      main[role="main"] {
+        background-color: ${bg} !important;
+      }
+
+      header,
+      article {
+        border-color: ${border} !important;
+      }
+    `;
+    return `${baseCss}\n${overrides}`;
+  }
+
+  if (service === 'reddit') {
+    const overrides = `
+      html,
+      body,
+      shreddit-app,
+      main,
+      .main-container,
+      shreddit-feed {
+        background-color: ${bg} !important;
+      }
+
+      shreddit-post,
+      hr {
+        border-color: ${border} !important;
+      }
+    `;
+    return `${baseCss}\n${overrides}`;
+  }
+
+  if (service === 'tumblr') {
+    const overrides = `
+      html,
+      body,
+      #root,
+      #base-container,
+      main {
+        background-color: ${bg} !important;
+      }
+    `;
+    return `${baseCss}\n${overrides}`;
+  }
+
   return baseCss;
 }
 

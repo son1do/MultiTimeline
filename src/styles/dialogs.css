@@ -523,24 +523,50 @@
 .status-toast {
   position: fixed;
   right: 14px;
-  bottom: 18px;
+  bottom: 22px;
   z-index: 60;
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 11px;
+  gap: 8px;
+  padding: 6px 11px 6px 9px;
   border-radius: 5px;
   border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--focus-ring);
   background: var(--bg-surface);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.status-toast[data-tone='success'] {
+  border-left-color: #4e9f72;
+}
+
+.status-toast[data-tone='warning'] {
+  border-left-color: var(--accent-readonly-text);
+}
+
+.status-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--focus-ring);
+  flex-shrink: 0;
+}
+
+.status-toast[data-tone='success'] .status-toast-icon {
+  color: #4e9f72;
+}
+
+.status-toast[data-tone='warning'] .status-toast-icon {
+  color: var(--accent-readonly-text);
 }
 
 .status-toast[data-visible='true'] {

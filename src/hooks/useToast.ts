@@ -1,9 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+export type ToastTone = 'success' | 'info' | 'warning';
+
 export interface ToastState {
   message: string;
+  tone: ToastTone;
   actionLabel?: string;
   onAction?: () => void;
+}
+
+function inferToastTone(message: string): ToastTone {
+  if (/失敗|オフライン|エラー|警告|できませ|無効/.test(message)) {
+    return 'warning';
+  }
+  if (/保存|復元|既読|追加|作成|複製|統一|揃え|完了|再読み込み|戻しました|オン|オフ|切り替え/.test(message)) {
+    return 'success';
+  }
+  return 'info';
 }
 
 export function useToast() {
@@ -19,9 +32,14 @@ export function useToast() {
   }, []);
 
   const showToast = useCallback(
-    (message: string, action?: { label: string; onClick: () => void }) => {
+    (
+      message: string,
+      action?: { label: string; onClick: () => void },
+      tone?: ToastTone
+    ) => {
       setToastState({
         message,
+        tone: tone ?? inferToastTone(message),
         actionLabel: action?.label,
         onAction: action?.onClick,
       });
