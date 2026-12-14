@@ -399,12 +399,13 @@ export function TopBar({
             className="account-pill"
             data-active={hiddenAccountIds.length === 0}
             onClick={onShowAllAccounts}
-            title="全アカウントを表示"
+            title={
+              hiddenAccountIds.length > 0
+                ? `全アカウントを表示（${hiddenAccountIds.length} 件非表示中）`
+                : '全アカウントを表示'
+            }
           >
             <span>すべて</span>
-            {hiddenAccountIds.length > 0 && (
-              <span className="all-hidden-count">({hiddenAccountIds.length}非表示)</span>
-            )}
           </button>
           {accounts.map((account) => {
             const isVisible = !hiddenAccountIds.includes(account.id);
