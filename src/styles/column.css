@@ -329,7 +329,26 @@
   height: 2px;
   width: 100%;
   flex-shrink: 0;
-  transition: height 0.14s ease;
+  transition: height 0.14s ease, filter 0.18s ease;
+}
+
+.timeline-column[data-load-flash='true'] .column-accent-bar {
+  animation: column-load-complete-flash 0.42s ease-out 1;
+}
+
+@keyframes column-load-complete-flash {
+  0% {
+    filter: brightness(1);
+    box-shadow: none;
+  }
+  35% {
+    filter: brightness(1.45);
+    box-shadow: 0 1px 10px var(--column-accent, var(--focus-ring));
+  }
+  100% {
+    filter: brightness(1);
+    box-shadow: none;
+  }
 }
 
 .timeline-column[data-has-unread='true'] .column-accent-bar {
@@ -473,6 +492,33 @@
   flex-shrink: 0;
 }
 
+.icon-btn-autorefresh {
+  position: relative;
+}
+
+.autorefresh-ring {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.autorefresh-ring-track {
+  fill: none;
+  stroke: var(--border-subtle);
+  stroke-width: 1.5;
+}
+
+.autorefresh-ring-progress {
+  fill: none;
+  stroke: var(--column-accent, var(--focus-ring));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.9s linear;
+}
+
 .column-secondary-actions {
   display: inline-flex;
   align-items: center;
@@ -529,6 +575,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .timeline-column,
+  .timeline-column[data-load-flash='true'] .column-accent-bar,
   .column-loading-bar[data-loading='true']::after {
     animation: none;
   }

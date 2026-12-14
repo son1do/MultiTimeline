@@ -181,6 +181,10 @@ export function TimelineColumnView({
   onUpdateColumnRef.current = onUpdateColumn;
 
   const [isLoading, setIsLoading] = useState(false);
+  const [loadDoneFlash, setLoadDoneFlash] = useState(false);
+  const loadFlashTimerRef = useRef<number | null>(null);
+  const wasLoadingRef = useRef(false);
+  const [staggerReady, setStaggerReady] = useState(() => index < 2);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
   const [zoomHudVisible, setZoomHudVisible] = useState(false);
   const [roFlash, setRoFlash] = useState(false);
@@ -239,7 +243,7 @@ export function TimelineColumnView({
   prevDmRef.current = unreadCounts.dm;
 
   const isElectronRuntime = Boolean(window.desktop);
-  const shouldSuspendWebview = isHidden && sleepWhenHidden;
+  const shouldSuspendWebview = (isHidden && sleepWhenHidden) || !staggerReady;
   const prevSuspendedRef = useRef(shouldSuspendWebview);
   if (prevSuspendedRef.current && !shouldSuspendWebview) {
     initialUrlRef.current = urlDraft || column.url;
@@ -371,6 +375,42 @@ export function TimelineColumnView({
   extendWarmupRef.current = onExtendNotifyWarmup;
 
   useEffect(() => {
+    if (staggerReady) {
+      return;
+    }
+    const delayMs = Math.min(1200, Math.max(120, (index - 1) * 150));
+    const timer = window.setTimeout(() => {
+      setStaggerReady(true);
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [staggerReady, index]);
+
+  useEffect(() => {
+    if (!settingsOpen) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSettingsOpen(false);
+      }
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      const section = sectionRef.current;
+      if (section && !section.contains(event.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [settingsOpen]);
+
+  useEffect(() => {
     if (shouldSuspendWebview) {
       isDomReadyRef.current = false;
       setIsSurfaceReady(false);
@@ -449,12 +489,24 @@ export function TimelineColumnView({
     };
 
     const handleStartLoading = () => {
+      wasLoadingRef.current = true;
       setIsLoading(true);
       setLoadError(null);
       extendWarmupRef.current?.();
     };
     const handleStopLoading = () => {
       setIsLoading(false);
+      if (wasLoadingRef.current) {
+        wasLoadingRef.current = false;
+        setLoadDoneFlash(true);
+        if (loadFlashTimerRef.current !== null) {
+          window.clearTimeout(loadFlashTimerRef.current);
+        }
+        loadFlashTimerRef.current = window.setTimeout(() => {
+          loadFlashTimerRef.current = null;
+          setLoadDoneFlash(false);
+        }, 420);
+      }
       if (isDomReadyRef.current) {
         try {
           webview.setZoomFactor(zoomFactorRef.current);
@@ -747,6 +799,9 @@ export function TimelineColumnView({
       }
       if (dotPopoverTimerRef.current !== null) {
         window.clearTimeout(dotPopoverTimerRef.current);
+      }
+      if (loadFlashTimerRef.current !== null) {
+        window.clearTimeout(loadFlashTimerRef.current);
       }
     };
   }, []);
@@ -1149,6 +1204,7 @@ export function TimelineColumnView({
       data-active={isActive}
       data-readonly={column.readOnly}
       data-ro-flash={roFlash}
+      data-load-flash={loadDoneFlash}
       data-has-unread={hasUnread}
       data-expanded={isExpanded}
       data-settings-open={settingsOpen}
@@ -1318,7 +1374,11 @@ export function TimelineColumnView({
 
             <button
               type="button"
-              className="icon-btn"
+              className={
+                autoRefreshRemainingSec !== null
+                  ? 'icon-btn icon-btn-autorefresh'
+                  : 'icon-btn'
+              }
               onClick={handleReload}
               title={
                 autoRefreshRemainingSec !== null
@@ -1327,6 +1387,29 @@ export function TimelineColumnView({
               }
               aria-label="再読み込み"
             >
+              {autoRefreshRemainingSec !== null && column.autoRefreshSec > 0 && (
+                <svg
+                  className="autorefresh-ring"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <circle className="autorefresh-ring-track" cx="12" cy="12" r="10.5" />
+                  <circle
+                    className="autorefresh-ring-progress"
+                    cx="12"
+                    cy="12"
+                    r="10.5"
+                    strokeDasharray={65.97}
+                    strokeDashoffset={
+                      65.97 *
+                      Math.min(
+                        1,
+                        Math.max(0, autoRefreshRemainingSec / column.autoRefreshSec)
+                      )
+                    }
+                  />
+                </svg>
+              )}
               <RefreshCw size={13} strokeWidth={1.75} />
             </button>
 
