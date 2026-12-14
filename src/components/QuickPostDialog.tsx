@@ -35,16 +35,19 @@ export function QuickPostDialog({
     if (!open) {
       return;
     }
+    const validIds = new Set(accounts.map((a) => a.id));
+    setSelectedIds((prev) => {
+      const filtered = prev.filter((id) => validIds.has(id));
+      if (filtered.length > 0) {
+        return filtered;
+      }
+      return accounts.length > 0 ? [accounts[0].id] : [];
+    });
     if (justOpened) {
-      setDraftText('');
-      setSelectedIds(accounts.length > 0 ? [accounts[0].id] : []);
       window.requestAnimationFrame(() => {
         textareaRef.current?.focus();
       });
-      return;
     }
-    const validIds = new Set(accounts.map((a) => a.id));
-    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
   }, [open, accounts]);
 
   const toggleAccount = (accountId: string) => {
@@ -67,6 +70,7 @@ export function QuickPostDialog({
       return;
     }
     onLaunchCompose({ accounts: selectedAccounts, text: draftText });
+    setDraftText('');
     onClose();
   };
 
@@ -97,6 +101,7 @@ export function QuickPostDialog({
                   e.preventDefault();
                   if (selectedAccounts.length > 0) {
                     onLaunchCompose({ accounts: selectedAccounts, text: draftText });
+                    setDraftText('');
                     onClose();
                   }
                 }
@@ -183,6 +188,7 @@ export function QuickPostDialog({
                       className="icon-btn"
                       onClick={() => {
                         onLaunchCompose({ accounts: [account], text: draftText });
+                        setDraftText('');
                         onClose();
                       }}
                       title={`${account.name} だけで投稿画面を開く`}

@@ -1593,6 +1593,7 @@ export function App() {
               index={visibleIndex >= 0 ? visibleIndex : 0}
               totalCount={visibleColumns.length}
               isHidden={isHidden}
+              sleepWhenHidden={Boolean(workspace.sleepHiddenColumns)}
               isActive={activeColumnId === column.id}
               isHighlighted={highlightedColumnId === column.id}
               isRemoving={removingColumnIds.includes(column.id)}
@@ -1705,6 +1706,7 @@ export function App() {
         minimizeToTray={Boolean(workspace.minimizeToTray)}
         unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
         quietColumnHeaders={Boolean(workspace.quietColumnHeaders)}
+        sleepHiddenColumns={Boolean(workspace.sleepHiddenColumns)}
         mutedKeywords={workspace.mutedKeywords ?? []}
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
@@ -1712,6 +1714,20 @@ export function App() {
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
         onToggleQuietColumnHeaders={handleToggleQuietColumnHeaders}
+        onToggleSleepHiddenColumns={() => {
+          setWorkspace((prev) => {
+            if (!prev) {
+              return prev;
+            }
+            const next = !prev.sleepHiddenColumns;
+            showToast(
+              next
+                ? '非表示カラムの省メモリ休止をオンにしました'
+                : '非表示カラムの省メモリ休止をオフにしました'
+            );
+            return { ...prev, sleepHiddenColumns: next };
+          });
+        }}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}

@@ -17,6 +17,7 @@ interface SettingsDialogProps {
   minimizeToTray: boolean;
   unifyBackgroundTheme: boolean;
   quietColumnHeaders: boolean;
+  sleepHiddenColumns: boolean;
   mutedKeywords: string[];
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
@@ -24,6 +25,7 @@ interface SettingsDialogProps {
   onToggleMinimizeToTray: () => void;
   onToggleUnifyBackgroundTheme: () => void;
   onToggleQuietColumnHeaders: () => void;
+  onToggleSleepHiddenColumns: () => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
@@ -41,6 +43,7 @@ export function SettingsDialog({
   minimizeToTray,
   unifyBackgroundTheme,
   quietColumnHeaders,
+  sleepHiddenColumns,
   mutedKeywords,
   notificationPreferences,
   onClose,
@@ -48,6 +51,7 @@ export function SettingsDialog({
   onToggleMinimizeToTray,
   onToggleUnifyBackgroundTheme,
   onToggleQuietColumnHeaders,
+  onToggleSleepHiddenColumns,
   onUpdateMutedKeywords,
   onUpdateNotificationPreferences,
   onExportWorkspace,
@@ -238,6 +242,15 @@ export function SettingsDialog({
                 onChange={onToggleQuietColumnHeaders}
               />
               <span>静音ヘッダー（ホバー時のみカラム操作ボタンを表示）</span>
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={sleepHiddenColumns}
+                onChange={onToggleSleepHiddenColumns}
+              />
+              <span>非表示アカウントのカラムを休止してメモリを節約する（再表示時に再読み込み）</span>
             </label>
           </div>
         </section>

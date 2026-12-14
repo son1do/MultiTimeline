@@ -4,12 +4,14 @@ import type {
   ColumnViewKind,
 } from '../../shared/types';
 import {
+  ACCENT_COLORS,
   getAccountService,
   getServiceViewPresets,
   normalizeInstanceOrigin,
   SERVICE_META,
 } from '../../shared/types';
 import { ModalDialog } from './ModalDialog';
+import { ServiceGlyph } from './ServiceGlyph';
 
 interface AddColumnDialogProps {
   open: boolean;
@@ -119,25 +121,46 @@ export function AddColumnDialog({
       <form onSubmit={handleFormSubmit}>
         <div className="modal-body">
           <div className="field-group">
-            <label className="field-label" htmlFor="add-col-account">
-              アカウント
-            </label>
-            <select
-              id="add-col-account"
-              className="select-input"
-              value={accountId}
-              onChange={(e) => handleAccountChange(e.target.value)}
+            <span className="field-label">アカウント</span>
+            <div
+              className="account-picker-list"
+              role="radiogroup"
+              aria-label="追加先アカウント"
             >
               {accounts.map((account) => {
                 const svc = getAccountService(account);
+                const selected = account.id === accountId;
+                const accent = ACCENT_COLORS[account.color] ?? ACCENT_COLORS.cobalt;
                 return (
-                  <option key={account.id} value={account.id}>
-                    [{SERVICE_META[svc].label}] {account.name}
-                    {account.handle ? ` (@${account.handle})` : ''}
-                  </option>
+                  <button
+                    key={account.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className="account-picker-option"
+                    data-selected={selected}
+                    onClick={() => handleAccountChange(account.id)}
+                  >
+                    <span
+                      className="color-dot"
+                      style={{ backgroundColor: accent.hex }}
+                    />
+                    <span
+                      className="service-badge"
+                      data-service={svc}
+                      title={SERVICE_META[svc].label}
+                      aria-label={SERVICE_META[svc].label}
+                    >
+                      <ServiceGlyph service={svc} size={11} />
+                    </span>
+                    <span className="account-picker-name">{account.name}</span>
+                    {account.handle && (
+                      <span className="account-picker-handle">@{account.handle}</span>
+                    )}
+                  </button>
                 );
               })}
-            </select>
+            </div>
           </div>
 
           <div className="field-group">

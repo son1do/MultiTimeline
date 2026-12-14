@@ -76,6 +76,7 @@ interface TimelineColumnViewProps {
   index: number;
   totalCount: number;
   isHidden: boolean;
+  sleepWhenHidden: boolean;
   isActive: boolean;
   isHighlighted: boolean;
   isRemoving: boolean;
@@ -119,6 +120,7 @@ export function TimelineColumnView({
   index,
   totalCount,
   isHidden,
+  sleepWhenHidden,
   isActive,
   isHighlighted,
   isRemoving,
@@ -237,6 +239,13 @@ export function TimelineColumnView({
   prevDmRef.current = unreadCounts.dm;
 
   const isElectronRuntime = Boolean(window.desktop);
+  const shouldSuspendWebview = isHidden && sleepWhenHidden;
+  const prevSuspendedRef = useRef(shouldSuspendWebview);
+  if (prevSuspendedRef.current && !shouldSuspendWebview) {
+    initialUrlRef.current = urlDraft || column.url;
+    isDomReadyRef.current = false;
+  }
+  prevSuspendedRef.current = shouldSuspendWebview;
   const accent = ACCENT_COLORS[account.color];
   const service = getAccountService(account);
   const servicePresets = getServiceViewPresets(service, account.instanceUrl);
@@ -362,7 +371,14 @@ export function TimelineColumnView({
   extendWarmupRef.current = onExtendNotifyWarmup;
 
   useEffect(() => {
-    if (isSurfaceReady || !isElectronRuntime) {
+    if (shouldSuspendWebview) {
+      isDomReadyRef.current = false;
+      setIsSurfaceReady(false);
+    }
+  }, [shouldSuspendWebview]);
+
+  useEffect(() => {
+    if (isSurfaceReady || !isElectronRuntime || shouldSuspendWebview) {
       return;
     }
     const timer = window.setTimeout(() => {
@@ -371,7 +387,7 @@ export function TimelineColumnView({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [isSurfaceReady, isElectronRuntime]);
+  }, [isSurfaceReady, isElectronRuntime, shouldSuspendWebview]);
 
   useEffect(() => {
     const webview = webviewRef.current;
@@ -649,7 +665,7 @@ export function TimelineColumnView({
       webview.removeEventListener('leave-html-full-screen', handleLeaveHtmlFullscreen);
       webview.removeEventListener('render-process-gone', handleRenderProcessGone);
     };
-  }, [isElectronRuntime, column.id, account.id]);
+  }, [isElectronRuntime, shouldSuspendWebview, column.id, account.id]);
 
   useEffect(() => {
     const webview = webviewRef.current;
@@ -1087,6 +1103,25 @@ export function TimelineColumnView({
     };
   }, [isExpanded]);
 
+  useEffect(() => {
+    if (!isExpanded) {
+      return;
+    }
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      setManualExpanded(false);
+      if (autoExpanded) {
+        setDismissedAutoExpand(true);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isExpanded, autoExpanded]);
+
   const handleToggleExpand = () => {
     if (isExpanded) {
       setManualExpanded(false);
@@ -1420,6 +1455,7 @@ export function TimelineColumnView({
 
       <div className="webview-frame">
         {isElectronRuntime ? (
+          shouldSuspendWebview ? null : (
           <>
             <webview
               ref={webviewRef}
@@ -1498,6 +1534,7 @@ export function TimelineColumnView({
               {Math.round(zoomFactor * 100)}%
             </div>
           </>
+          )
         ) : (
           <div className="webview-fallback">
             <strong>Electron WebView プレビュー枠</strong>

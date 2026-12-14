@@ -242,14 +242,45 @@ export function TopBar({
       updateAccountStripFade();
       clearAccountPopover();
     };
+    const handleStripWheel = (event: WheelEvent) => {
+      if (
+        Math.abs(event.deltaY) > Math.abs(event.deltaX) &&
+        strip.scrollWidth > strip.clientWidth
+      ) {
+        event.preventDefault();
+        strip.scrollLeft += event.deltaY;
+      }
+    };
     const observer = new ResizeObserver(() => updateAccountStripFade());
     observer.observe(strip);
     strip.addEventListener('scroll', handleStripScroll, { passive: true });
+    strip.addEventListener('wheel', handleStripWheel, { passive: false });
     return () => {
       observer.disconnect();
       strip.removeEventListener('scroll', handleStripScroll);
+      strip.removeEventListener('wheel', handleStripWheel);
     };
   }, [updateAccountStripFade, accounts, unreadByAccount, hiddenAccountIds]);
+
+  useEffect(() => {
+    const strip = presetStripRef.current;
+    if (!strip) {
+      return;
+    }
+    const handlePresetWheel = (event: WheelEvent) => {
+      if (
+        Math.abs(event.deltaY) > Math.abs(event.deltaX) &&
+        strip.scrollWidth > strip.clientWidth
+      ) {
+        event.preventDefault();
+        strip.scrollLeft += event.deltaY;
+      }
+    };
+    strip.addEventListener('wheel', handlePresetWheel, { passive: false });
+    return () => {
+      strip.removeEventListener('wheel', handlePresetWheel);
+    };
+  }, []);
 
   return (
     <header className="topbar">
