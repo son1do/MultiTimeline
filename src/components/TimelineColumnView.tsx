@@ -154,6 +154,7 @@ export function TimelineColumnView({
   const surfaceCssKeyRef = useRef<string | null>(null);
   const appliedSurfaceSigRef = useRef<string | null>(null);
   const isDomReadyRef = useRef(false);
+  const lastCrashAutoReloadAtRef = useRef<number>(0);
   const compactModeRef = useRef(column.compactMode);
   const readOnlyRef = useRef(column.readOnly);
   const mutedRef = useRef(Boolean(column.muted));
@@ -570,6 +571,46 @@ export function TimelineColumnView({
       setHtmlFullscreenExpanded(false);
     };
 
+    let crashReloadTimer: number | null = null;
+    const handleRenderProcessGone = (event: Event) => {
+      const goneEvent = event as Event & {
+        details?: { reason?: string; exitCode?: number };
+      };
+      const reason = goneEvent.details?.reason ?? 'crashed';
+      if (reason === 'clean-exit') {
+        return;
+      }
+      isDomReadyRef.current = false;
+      setIsLoading(false);
+      setIsSurfaceReady(true);
+
+      const now = Date.now();
+      if (now - lastCrashAutoReloadAtRef.current > 60_000) {
+        lastCrashAutoReloadAtRef.current = now;
+        setLoadError(null);
+        setIsLoading(true);
+        crashReloadTimer = window.setTimeout(() => {
+          crashReloadTimer = null;
+          try {
+            webview.reload();
+          } catch {
+            setIsLoading(false);
+            setLoadError({
+              code: -999,
+              description: `表示プロセスが終了しました (${reason})`,
+            });
+          }
+        }, 400);
+        return;
+      }
+
+      const reasonLabel =
+        reason === 'oom'
+          ? 'メモリ不足により表示プロセスが停止しました'
+          : `表示プロセスが予期せず終了しました (${reason})`;
+      setLoadError({ code: -999, description: reasonLabel });
+    };
+
     webview.addEventListener('did-start-loading', handleStartLoading);
     webview.addEventListener('did-stop-loading', handleStopLoading);
     webview.addEventListener('did-fail-load', handleDidFailLoad);
@@ -581,6 +622,7 @@ export function TimelineColumnView({
     webview.addEventListener('console-message', handleConsoleMessage);
     webview.addEventListener('enter-html-full-screen', handleEnterHtmlFullscreen);
     webview.addEventListener('leave-html-full-screen', handleLeaveHtmlFullscreen);
+    webview.addEventListener('render-process-gone', handleRenderProcessGone);
 
     const pollTimer = window.setInterval(() => {
       void pollUnreadCounts();
@@ -590,6 +632,9 @@ export function TimelineColumnView({
       window.clearInterval(pollTimer);
       if (revealTimer !== null) {
         window.clearTimeout(revealTimer);
+      }
+      if (crashReloadTimer !== null) {
+        window.clearTimeout(crashReloadTimer);
       }
       webview.removeEventListener('did-start-loading', handleStartLoading);
       webview.removeEventListener('did-stop-loading', handleStopLoading);
@@ -602,6 +647,7 @@ export function TimelineColumnView({
       webview.removeEventListener('console-message', handleConsoleMessage);
       webview.removeEventListener('enter-html-full-screen', handleEnterHtmlFullscreen);
       webview.removeEventListener('leave-html-full-screen', handleLeaveHtmlFullscreen);
+      webview.removeEventListener('render-process-gone', handleRenderProcessGone);
     };
   }, [isElectronRuntime, column.id, account.id]);
 
@@ -1421,12 +1467,16 @@ export function TimelineColumnView({
                     <div className="webview-error-title">
                       {offlineError
                         ? 'オフラインのため読み込めません'
-                        : 'ページを読み込めませんでした'}
+                        : loadError.code === -999
+                          ? '表示プロセスが停止しました'
+                          : 'ページを読み込めませんでした'}
                     </div>
                     <div className="webview-error-detail">
                       {offlineError
                         ? 'ネットワーク復帰時に自動で再読み込みします'
-                        : `${loadError.description} (code ${loadError.code})`}
+                        : loadError.code === -999
+                          ? loadError.description
+                          : `${loadError.description} (code ${loadError.code})`}
                     </div>
                     <button
                       type="button"
