@@ -453,10 +453,9 @@ export function TopBar({
                   />
                   <ServiceGlyph
                     service={svc}
-                    size={11}
+                    size={12}
                     className="account-pill-glyph"
                   />
-                  <span>{account.name}</span>
                 </button>
                 {totalUnread > 0 && (
                   <button

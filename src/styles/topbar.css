@@ -260,7 +260,7 @@
 
 .account-pill:hover .account-pill-glyph,
 .account-pill[data-active='true'] .account-pill-glyph {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   opacity: 1;
 }
 
