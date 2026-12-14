@@ -722,7 +722,6 @@ export function SettingsDialog({
                       ...notificationPreferences,
                       soundPreset: nextPreset,
                     });
-                    playNotificationSound(nextPreset);
                   }}
                 >
                   <option value="default">OS 標準音</option>
@@ -734,15 +733,22 @@ export function SettingsDialog({
                 <button
                   type="button"
                   className="btn"
-                  disabled={
-                    !notificationPreferences.soundPreset ||
-                    notificationPreferences.soundPreset === 'default' ||
-                    notificationPreferences.soundPreset === 'none'
-                  }
-                  onClick={() =>
-                    playNotificationSound(notificationPreferences.soundPreset)
-                  }
-                  title="選択中のカスタム効果音を試聴"
+                  disabled={notificationPreferences.soundPreset === 'none'}
+                  onClick={() => {
+                    const preset = notificationPreferences.soundPreset ?? 'default';
+                    if (preset === 'default') {
+                      void window.desktop
+                        ?.showNotification({
+                          title: 'MultiTimeline 通知テスト',
+                          body: 'OS 標準の通知サウンドを確認しています',
+                          silent: false,
+                        })
+                        .catch(() => {});
+                      return;
+                    }
+                    playNotificationSound(preset);
+                  }}
+                  title="選択中の通知サウンドを試聴"
                 >
                   <Volume2 size={12} strokeWidth={1.8} />
                   <span>試聴</span>
