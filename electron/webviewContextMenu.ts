@@ -179,8 +179,13 @@ async function copyImageToClipboard(
       const arrayBuffer = await response.arrayBuffer();
       const image = nativeImage.createFromBuffer(Buffer.from(arrayBuffer));
       if (!image.isEmpty()) {
-        clipboard.writeImage(image);
-        return;
+        const electronClipboard = clipboard as unknown as {
+          writeImage?: (img: typeof image) => void;
+        };
+        if (typeof electronClipboard.writeImage === 'function') {
+          electronClipboard.writeImage(image);
+          return;
+        }
       }
     } catch {
       // Try next fallback
