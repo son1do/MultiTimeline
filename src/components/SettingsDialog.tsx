@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, RefreshCw, Upload } from 'lucide-react';
+import { Download, ExternalLink, History, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import type {
   AppUpdateInfo,
   NotificationPreferences,
   ThemeMode,
+  WorkspaceBackupInfo,
 } from '../../shared/types';
 import { THEME_META } from '../../shared/types';
 import { ModalDialog } from './ModalDialog';
@@ -27,6 +28,7 @@ interface SettingsDialogProps {
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
   onImportWorkspace: () => Promise<boolean>;
+  onRestoreBackup: (backupId: string) => Promise<boolean>;
   updateInfo: AppUpdateInfo | null;
   checkingUpdate: boolean;
   onCheckUpdate: () => Promise<void>;
@@ -50,6 +52,7 @@ export function SettingsDialog({
   onUpdateNotificationPreferences,
   onExportWorkspace,
   onImportWorkspace,
+  onRestoreBackup,
   updateInfo,
   checkingUpdate,
   onCheckUpdate,
@@ -59,7 +62,20 @@ export function SettingsDialog({
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoaded, setAutoStartLoaded] = useState(false);
   const [confirmingImport, setConfirmingImport] = useState(false);
+  const [backups, setBackups] = useState<WorkspaceBackupInfo[]>([]);
+  const [confirmingRestoreId, setConfirmingRestoreId] = useState<string | null>(null);
+  const [restoringBackupId, setRestoringBackupId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const loadBackupList = () => {
+    if (!window.desktop) {
+      return;
+    }
+    void window.desktop
+      .listWorkspaceBackups()
+      .then((list) => setBackups(list))
+      .catch(() => setBackups([]));
+  };
 
   useEffect(() => {
     if (!open) {
@@ -67,6 +83,7 @@ export function SettingsDialog({
     }
     setKeywordsText(mutedKeywords.join('\n'));
     setConfirmingImport(false);
+    setConfirmingRestoreId(null);
     setStatusMessage(null);
     if (window.desktop) {
       void window.desktop
@@ -78,8 +95,37 @@ export function SettingsDialog({
         .catch(() => {
           setAutoStartLoaded(true);
         });
+      loadBackupList();
     }
   }, [open, mutedKeywords]);
+
+  const formatBackupTimestamp = (ts: number): string => {
+    const d = new Date(ts);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+  };
+
+  const handleConfirmRestoreBackup = async (backupId: string) => {
+    setRestoringBackupId(backupId);
+    try {
+      const ok = await onRestoreBackup(backupId);
+      setConfirmingRestoreId(null);
+      if (ok) {
+        setStatusMessage('自動バックアップからワークスペース設定を復元しました');
+        loadBackupList();
+      }
+    } catch (error) {
+      setStatusMessage(
+        error instanceof Error ? error.message : 'バックアップの復元に失敗しました'
+      );
+    } finally {
+      setRestoringBackupId(null);
+    }
+  };
 
   const parseKeywords = (raw: string): string[] =>
     Array.from(
@@ -375,6 +421,64 @@ export function SettingsDialog({
                     キャンセル
                   </button>
                 </div>
+              </div>
+            )}
+
+            <hr className="pref-card-divider" />
+
+            <div className="backup-history-header">
+              <span className="backup-history-title">
+                <History size={12} strokeWidth={1.8} />
+                <span>自動世代バックアップ（直近最大 5 世代）</span>
+              </span>
+            </div>
+            {backups.length === 0 ? (
+              <span className="field-hint">
+                アカウントやカラム構成を変更すると自動で履歴が保存されます。
+              </span>
+            ) : (
+              <div className="backup-history-list">
+                {backups.map((item) => (
+                  <div key={item.id} className="backup-history-row">
+                    <div className="backup-history-meta">
+                      <span className="backup-history-time">
+                        {formatBackupTimestamp(item.timestamp)}
+                      </span>
+                      <span className="backup-history-counts">
+                        {item.accountCount} アカウント · {item.columnCount} カラム ·{' '}
+                        {item.presetCount} プリセット
+                      </span>
+                    </div>
+                    {confirmingRestoreId === item.id ? (
+                      <div className="backup-history-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary backup-restore-btn"
+                          disabled={restoringBackupId === item.id}
+                          onClick={() => void handleConfirmRestoreBackup(item.id)}
+                        >
+                          {restoringBackupId === item.id ? '復元中…' : '復元実行'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost backup-restore-btn"
+                          onClick={() => setConfirmingRestoreId(null)}
+                        >
+                          中止
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn backup-restore-btn"
+                        onClick={() => setConfirmingRestoreId(item.id)}
+                      >
+                        <RotateCcw size={11} strokeWidth={1.8} />
+                        <span>復元</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

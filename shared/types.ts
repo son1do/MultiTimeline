@@ -157,6 +157,8 @@ export interface DesktopBridge {
   saveWorkspace: (state: WorkspaceState) => Promise<void>;
   exportWorkspace: (state: WorkspaceState) => Promise<boolean>;
   importWorkspace: () => Promise<WorkspaceState | null>;
+  listWorkspaceBackups: () => Promise<WorkspaceBackupInfo[]>;
+  restoreWorkspaceBackup: (backupId: string) => Promise<WorkspaceState | null>;
   clearAccountSession: (partition: string) => Promise<void>;
   getSessionCacheSize: (partition: string) => Promise<number>;
   clearSessionCache: (partition: string) => Promise<void>;
@@ -193,6 +195,14 @@ export interface DesktopBridge {
   ) => () => void;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
   getPlatform: () => string;
+}
+
+export interface WorkspaceBackupInfo {
+  id: string;
+  timestamp: number;
+  accountCount: number;
+  columnCount: number;
+  presetCount: number;
 }
 
 export interface AppUpdateInfo {

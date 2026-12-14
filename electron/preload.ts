@@ -16,6 +16,9 @@ const desktopBridge: DesktopBridge = {
   saveWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:save', state),
   exportWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:export', state),
   importWorkspace: () => ipcRenderer.invoke('workspace:import'),
+  listWorkspaceBackups: () => ipcRenderer.invoke('workspace:listBackups'),
+  restoreWorkspaceBackup: (backupId: string) =>
+    ipcRenderer.invoke('workspace:restoreBackup', backupId),
   clearAccountSession: (partition: string) => ipcRenderer.invoke('session:clear', partition),
   getSessionCacheSize: (partition: string) =>
     ipcRenderer.invoke('session:getCacheSize', partition),

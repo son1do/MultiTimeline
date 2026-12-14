@@ -1,8 +1,29 @@
 import { app, dialog, ipcMain } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { AccountProfile, ThemeMode, WorkspaceState } from '../shared/types';
+import type {
+  AccountProfile,
+  ThemeMode,
+  WorkspaceBackupInfo,
+  WorkspaceState,
+} from '../shared/types';
 import { getAccountService } from '../shared/types';
+
+const MAX_AUTO_BACKUPS = 5;
+const BACKUP_FILE_PATTERN = /^workspace-(\d+)\.json$/;
+
+function getBackupsDir(): string {
+  return path.join(app.getPath('userData'), 'workspace-backups');
+}
+
+function buildStructureSignature(state: WorkspaceState): string {
+  const accounts = (state.accounts ?? []).map((a) => `${a.id}:${a.name}:${a.service ?? 'x'}`).join(',');
+  const columns = (state.columns ?? []).map((c) => `${c.id}:${c.accountId}:${c.viewKind}:${c.url}`).join(',');
+  const presets = (state.presets ?? [])
+    .map((p) => `${p.id}:${p.name}:${(p.columns ?? []).length}`)
+    .join(',');
+  return `${accounts}|${columns}|${presets}`;
+}
 
 export interface WorkspaceIpcContext {
   getWorkspacePath: () => string;
@@ -16,6 +37,52 @@ export interface WorkspaceIpcContext {
 export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
   let workspaceSaveQueue: Promise<void> = Promise.resolve();
   let workspaceSaveSeq = 0;
+  let lastBackupSignature: string | null = null;
+  let lastBackupAt = 0;
+
+  const maybeCreateAutoBackup = async (
+    currentWorkspacePath: string,
+    nextState: WorkspaceState
+  ) => {
+    try {
+      const prevRaw = await fs.readFile(currentWorkspacePath, 'utf-8');
+      const prevParsed = JSON.parse(prevRaw) as WorkspaceState;
+      if (
+        !prevParsed ||
+        prevParsed.version !== 1 ||
+        !Array.isArray(prevParsed.accounts) ||
+        !Array.isArray(prevParsed.columns)
+      ) {
+        return;
+      }
+      const prevSig = buildStructureSignature(prevParsed);
+      const nextSig = buildStructureSignature(nextState);
+      const now = Date.now();
+      const structureChanged = prevSig !== nextSig && prevSig !== lastBackupSignature;
+      const intervalElapsed = now - lastBackupAt >= 5 * 60 * 1000 && prevRaw !== JSON.stringify(nextState, null, 2);
+      if (!structureChanged && !intervalElapsed) {
+        return;
+      }
+
+      const dir = getBackupsDir();
+      await fs.mkdir(dir, { recursive: true });
+      const backupFileName = `workspace-${now}.json`;
+      await fs.writeFile(path.join(dir, backupFileName), prevRaw, 'utf-8');
+      lastBackupSignature = prevSig;
+      lastBackupAt = now;
+
+      const entries = (await fs.readdir(dir))
+        .filter((name) => BACKUP_FILE_PATTERN.test(name))
+        .sort()
+        .reverse();
+      const stale = entries.slice(MAX_AUTO_BACKUPS);
+      await Promise.all(
+        stale.map((name) => fs.unlink(path.join(dir, name)).catch(() => {}))
+      );
+    } catch {
+      // Ignore if workspace.json does not exist yet or backup write fails
+    }
+  };
 
   ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
     try {
@@ -58,6 +125,7 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
     const payload = JSON.stringify(state, null, 2);
 
     const runSave = async () => {
+      await maybeCreateAutoBackup(targetPath, state);
       const tempPath = `${targetPath}.${process.pid}.${++workspaceSaveSeq}.tmp`;
       await fs.mkdir(path.dirname(targetPath), { recursive: true });
       await fs.writeFile(tempPath, payload, 'utf-8');
@@ -116,4 +184,80 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
     }
     throw new Error('無効なワークスペースJSON形式です');
   });
+
+  ipcMain.handle(
+    'workspace:listBackups',
+    async (): Promise<WorkspaceBackupInfo[]> => {
+      const dir = getBackupsDir();
+      try {
+        const files = (await fs.readdir(dir))
+          .filter((name) => BACKUP_FILE_PATTERN.test(name))
+          .sort()
+          .reverse()
+          .slice(0, MAX_AUTO_BACKUPS);
+        const results: WorkspaceBackupInfo[] = [];
+        for (const file of files) {
+          try {
+            const raw = await fs.readFile(path.join(dir, file), 'utf-8');
+            const parsed = JSON.parse(raw) as WorkspaceState;
+            if (
+              parsed &&
+              parsed.version === 1 &&
+              Array.isArray(parsed.accounts) &&
+              Array.isArray(parsed.columns)
+            ) {
+              const match = file.match(BACKUP_FILE_PATTERN);
+              const timestamp = match ? Number.parseInt(match[1], 10) : Date.now();
+              results.push({
+                id: file,
+                timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
+                accountCount: parsed.accounts.length,
+                columnCount: parsed.columns.length,
+                presetCount: Array.isArray(parsed.presets) ? parsed.presets.length : 1,
+              });
+            }
+          } catch {
+            // Skip unreadable backup entry
+          }
+        }
+        return results;
+      } catch {
+        return [];
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'workspace:restoreBackup',
+    async (_event, backupId: string): Promise<WorkspaceState | null> => {
+      if (typeof backupId !== 'string' || !BACKUP_FILE_PATTERN.test(backupId)) {
+        throw new Error('無効なバックアップ識別子です');
+      }
+      const targetBackupPath = path.join(getBackupsDir(), backupId);
+      const raw = await fs.readFile(targetBackupPath, 'utf-8');
+      const parsed = JSON.parse(raw) as WorkspaceState;
+      if (
+        parsed &&
+        parsed.version === 1 &&
+        Array.isArray(parsed.accounts) &&
+        Array.isArray(parsed.columns)
+      ) {
+        const currentPath = ctx.getWorkspacePath();
+        const safetyBackupPath = path.join(
+          app.getPath('userData'),
+          'workspace.backup.json'
+        );
+        try {
+          await fs.copyFile(currentPath, safetyBackupPath);
+        } catch {
+          // Ignore if current workspace file does not exist yet
+        }
+        ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
+        ctx.setCachedAccounts(parsed.accounts);
+        ctx.refreshTrayMenu();
+        return parsed;
+      }
+      throw new Error('無効なバックアップJSON形式です');
+    }
+  );
 }

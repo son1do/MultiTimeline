@@ -1194,6 +1194,25 @@ export function App() {
     return true;
   };
 
+  const handleRestoreWorkspaceBackup = async (backupId: string): Promise<boolean> => {
+    if (!window.desktop) {
+      return false;
+    }
+    const restored = await window.desktop.restoreWorkspaceBackup(backupId);
+    if (!restored) {
+      return false;
+    }
+    const normalized = normalizeWorkspaceState(restored);
+    resetAllUnread(true);
+    setActiveColumnId(null);
+    setWorkspace(normalized);
+    void window.desktop
+      .setMinimizeToTray(Boolean(normalized.minimizeToTray))
+      .catch(() => {});
+    showToast('自動バックアップから設定を復元しました');
+    return true;
+  };
+
   const handleLaunchCompose = (payload: {
     accounts: AccountProfile[];
     text: string;
@@ -1633,6 +1652,7 @@ export function App() {
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}
         onImportWorkspace={handleImportWorkspace}
+        onRestoreBackup={handleRestoreWorkspaceBackup}
         updateInfo={updateInfo}
         checkingUpdate={checkingUpdate}
         onCheckUpdate={() => handleCheckUpdate(true)}
