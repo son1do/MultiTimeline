@@ -95,10 +95,12 @@ export function buildCleanFilterScript(
         ? '[data-testid^="feedItem-"], [data-testid^="postThreadItem-"]'
         : service === 'mastodon'
           ? 'article, .status__wrapper'
-          : 'article';
+          : service === 'reddit'
+            ? 'shreddit-post, shreddit-ad-post, article'
+            : 'article';
   const textSelector =
     service === 'x'
-      ? '[data-testid="tweetText"]'
+      ? '[data-testid="tweetText"], [data-testid="User-Name"]'
       : service === 'bluesky'
         ? '[data-testid="postText"]'
         : service === 'mastodon'
@@ -112,6 +114,7 @@ export function buildCleanFilterScript(
     keywords: ${JSON.stringify(normalizedKeywords)},
     sig: ${JSON.stringify(sig)},
     isX: ${service === 'x' ? 'true' : 'false'},
+    isReddit: ${service === 'reddit' ? 'true' : 'false'},
     cellSelector: ${JSON.stringify(cellSelector)},
     textSelector: ${JSON.stringify(textSelector)},
   };
@@ -141,17 +144,32 @@ export function buildCleanFilterScript(
           const spans = cell.querySelectorAll('span');
           for (const span of spans) {
             const text = (span.textContent || '').trim();
-            if (text === 'プロモーション' || text === 'Promoted' || text === 'Ad') {
+            if (
+              text === '広告' ||
+              text === 'プロモーション' ||
+              text === 'Promoted' ||
+              text === 'Ad'
+            ) {
               shouldHide = true;
               break;
             }
           }
         }
+      } else if (cfg.isReddit) {
+        shouldHide =
+          cell.tagName === 'SHREDDIT-AD-POST' ||
+          Boolean(cell.querySelector('shreddit-ad-post'));
       }
 
       if (!shouldHide && cfg.keywords.length > 0) {
-        const textEl = cell.querySelector(cfg.textSelector) || cell;
-        const lower = (textEl.textContent || '').toLowerCase();
+        const textNodes = cell.querySelectorAll(cfg.textSelector);
+        const combinedText =
+          textNodes.length > 0
+            ? Array.from(textNodes)
+                .map((n) => n.textContent || '')
+                .join(' ')
+            : cell.textContent || '';
+        const lower = combinedText.toLowerCase();
         for (const kw of cfg.keywords) {
           if (lower.includes(kw)) {
             shouldHide = true;

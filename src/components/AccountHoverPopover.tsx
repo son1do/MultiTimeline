@@ -20,11 +20,12 @@ export function AccountHoverPopover({
   const service = getAccountService(account);
   const accent = ACCENT_COLORS[account.color] ?? ACCENT_COLORS.cobalt;
   const totalUnread = unread.notifications + unread.dm;
+  const clampedTop = Math.min(Math.max(8, y), Math.max(8, window.innerHeight - 108));
 
   return (
     <div
       className="account-hover-popover"
-      style={{ left: `${x}px`, top: `${y}px` }}
+      style={{ left: `${x}px`, top: `${clampedTop}px` }}
       role="tooltip"
     >
       <div className="account-hover-popover-top">

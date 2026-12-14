@@ -198,7 +198,13 @@ export async function openQuickPostWindow(
 
             window.setTimeout(tryOpenComposer, 1200);
 
+            const startedAt = Date.now();
+            const MAX_WATCH_MS = 15 * 60 * 1000;
             const poll = window.setInterval(() => {
+              if (Date.now() - startedAt > MAX_WATCH_MS) {
+                window.clearInterval(poll);
+                return;
+              }
               const openNow = Boolean(findComposer());
               if (openNow) {
                 composerSeen = true;
@@ -209,6 +215,9 @@ export async function openQuickPostWindow(
                 window.close();
               }
             }, 500);
+            window.addEventListener('beforeunload', () => {
+              window.clearInterval(poll);
+            });
           })();
         `)
         .catch(() => {});

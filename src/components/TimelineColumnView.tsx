@@ -593,6 +593,7 @@ export function TimelineColumnView({
     };
 
     const handleDidNavigate = () => {
+      setFindResult({ active: 0, total: 0 });
       try {
         const currentUrl = webview.getURL();
         if (currentUrl) {
@@ -954,6 +955,7 @@ export function TimelineColumnView({
       ...(viewKind ? { viewKind, title: servicePresets[viewKind].label } : {}),
     });
     setUrlDraft(normalized);
+    setFindResult({ active: 0, total: 0 });
     if (webviewRef.current && isElectronRuntime) {
       setLoadError(null);
       setIsSurfaceReady(false);
@@ -992,6 +994,7 @@ export function TimelineColumnView({
   const handleReload = () => {
     setLoadError(null);
     setIsSurfaceReady(false);
+    setFindResult({ active: 0, total: 0 });
     if (column.autoRefreshSec > 0) {
       nextAutoRefreshAtRef.current = Date.now() + column.autoRefreshSec * 1000;
       setAutoRefreshRemainingSec(column.autoRefreshSec);

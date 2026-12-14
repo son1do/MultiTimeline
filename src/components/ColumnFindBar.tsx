@@ -33,6 +33,9 @@ export function ColumnFindBar({
         placeholder="カラム内を検索…"
         onChange={(e) => onChangeQuery(e.target.value)}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) {
+            return;
+          }
           if (e.key === 'Escape') {
             e.preventDefault();
             onClose();
