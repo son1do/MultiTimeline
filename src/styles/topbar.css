@@ -411,6 +411,11 @@
   color: var(--text-primary);
 }
 
+.icon-btn:active:not(:disabled),
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .icon-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;

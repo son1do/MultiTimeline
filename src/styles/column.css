@@ -126,6 +126,11 @@
   align-items: center;
   justify-content: center;
   padding: 32px;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--border-strong) 48%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
 }
 
 .empty-quickstart-card {
@@ -788,7 +793,12 @@
   gap: 8px;
   padding: 24px;
   text-align: center;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--border-strong) 42%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
   color: var(--text-secondary);
 }
 

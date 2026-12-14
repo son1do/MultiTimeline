@@ -332,21 +332,47 @@ export function SettingsDialog({
                     onClick={() => onSelectTheme(mode)}
                   >
                     <span
-                      className="theme-swatch-preview"
-                      style={{ borderColor: meta.previewBorder }}
+                      className="theme-mini-window"
+                      style={{
+                        backgroundColor: meta.previewBg,
+                        borderColor: meta.previewBorder,
+                      }}
+                      aria-hidden="true"
                     >
                       <span
-                        className="theme-swatch-band"
-                        style={{ backgroundColor: meta.previewBg }}
-                      />
-                      <span
-                        className="theme-swatch-band"
-                        style={{ backgroundColor: meta.previewSurface }}
-                      />
-                      <span
-                        className="theme-swatch-accent"
-                        style={{ backgroundColor: meta.previewAccent }}
-                      />
+                        className="theme-mini-topbar"
+                        style={{
+                          backgroundColor: meta.previewSurface,
+                          borderBottomColor: meta.previewBorder,
+                        }}
+                      >
+                        <span
+                          className="theme-mini-dot"
+                          style={{ backgroundColor: meta.previewAccent }}
+                        />
+                        <span
+                          className="theme-mini-pill"
+                          style={{ backgroundColor: meta.previewBorder }}
+                        />
+                      </span>
+                      <span className="theme-mini-columns">
+                        <span
+                          className="theme-mini-col"
+                          style={{
+                            backgroundColor: meta.previewSurface,
+                            borderRightColor: meta.previewBorder,
+                          }}
+                        >
+                          <span
+                            className="theme-mini-accent-bar"
+                            style={{ backgroundColor: meta.previewAccent }}
+                          />
+                        </span>
+                        <span
+                          className="theme-mini-col"
+                          style={{ backgroundColor: meta.previewBg }}
+                        />
+                      </span>
                     </span>
                     <span>{meta.label}</span>
                   </button>
