@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "private": true,
   "author": "son1do",
-  "description": "Multi-account X (Twitter) desktop viewer with isolated WebView sessions",
+  "description": "Multi-account desktop timeline viewer for X, Bluesky, Threads, Mastodon, Misskey, Instagram, Reddit, and Tumblr with isolated WebView sessions",
   "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
@@ -11,7 +11,7 @@
     "dev:electron": "npm run build:electron && wait-on http://localhost:5173 && electron . --dev",
     "build": "npm run build:electron && vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
-    "dist": "npm run build && electron-builder --win --publish never",
+    "dist": "node scripts/clean-release-artifacts.mjs && npm run build && electron-builder --win --publish never",
     "test": "node --test",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "start": "npm run build && electron ."
