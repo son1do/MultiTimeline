@@ -37,6 +37,24 @@ export function detectServiceFromUrl(
     ) {
       return 'threads';
     }
+    if (
+      parsed.hostname === 'instagram.com' ||
+      parsed.hostname.endsWith('.instagram.com')
+    ) {
+      return 'instagram';
+    }
+    if (
+      parsed.hostname === 'reddit.com' ||
+      parsed.hostname.endsWith('.reddit.com')
+    ) {
+      return 'reddit';
+    }
+    if (
+      parsed.hostname === 'tumblr.com' ||
+      parsed.hostname.endsWith('.tumblr.com')
+    ) {
+      return 'tumblr';
+    }
     for (const account of accounts) {
       const svc = getAccountService(account);
       if (svc === 'mastodon' || svc === 'misskey') {
@@ -107,6 +125,12 @@ function getImageFilePrefix(service: ServiceKind | null): string {
       return 'mastodon-image';
     case 'misskey':
       return 'misskey-image';
+    case 'instagram':
+      return 'instagram-image';
+    case 'reddit':
+      return 'reddit-image';
+    case 'tumblr':
+      return 'tumblr-image';
     default:
       return 'sns-image';
   }

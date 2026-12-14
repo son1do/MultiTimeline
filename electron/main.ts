@@ -178,6 +178,12 @@ const ALLOWED_POPUP_HOSTS = new Set([
   'www.facebook.com',
   'mastodon.social',
   'misskey.io',
+  'reddit.com',
+  'www.reddit.com',
+  'old.reddit.com',
+  'chat.reddit.com',
+  'tumblr.com',
+  'www.tumblr.com',
   'accounts.google.com',
   'appleid.apple.com',
 ]);
@@ -219,7 +225,9 @@ function isAllowedPopupUrl(rawUrl: string): boolean {
       parsed.hostname.endsWith('.bsky.social') ||
       parsed.hostname.endsWith('.threads.net') ||
       parsed.hostname.endsWith('.threads.com') ||
-      parsed.hostname.endsWith('.instagram.com')
+      parsed.hostname.endsWith('.instagram.com') ||
+      parsed.hostname.endsWith('.reddit.com') ||
+      parsed.hostname.endsWith('.tumblr.com')
     );
   } catch {
     return false;

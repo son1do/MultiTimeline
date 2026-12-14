@@ -1518,7 +1518,7 @@ export function App() {
                 >
                   <span className="empty-action-label">
                     <Users size={14} strokeWidth={1.75} />
-                    <span>アカウント管理（X / Bluesky / Threads / Mastodon / Misskey）</span>
+                    <span>アカウント管理（X / Bluesky / Threads / Mastodon / Misskey / Instagram / Reddit / Tumblr）</span>
                   </span>
                 </button>
               </div>

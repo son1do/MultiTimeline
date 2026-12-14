@@ -84,6 +84,52 @@ export function extractPageHintFromUrl(rawUrl: string): string | null {
       return null;
     }
 
+    if (parsed.hostname === 'reddit.com' || parsed.hostname.endsWith('.reddit.com')) {
+      const subMatch = pathname.match(/^\/r\/([^/]+)/);
+      if (subMatch) {
+        return `r/${subMatch[1]}`;
+      }
+      const userMatch = pathname.match(/^\/(?:u|user)\/([^/]+)/);
+      if (userMatch) {
+        return `u/${userMatch[1]}`;
+      }
+      if (pathname === '/search') {
+        const q = parsed.searchParams.get('q')?.trim();
+        return q ? `「${q}」` : null;
+      }
+      return null;
+    }
+
+    if (parsed.hostname === 'instagram.com' || parsed.hostname.endsWith('.instagram.com')) {
+      const segments = pathname.split('/').filter(Boolean);
+      if (
+        segments.length >= 1 &&
+        !['explore', 'reels', 'direct', 'accounts', 'p', 'reel', 'stories'].includes(
+          segments[0].toLowerCase()
+        )
+      ) {
+        return `@${segments[0]}`;
+      }
+      return null;
+    }
+
+    if (parsed.hostname === 'tumblr.com' || parsed.hostname.endsWith('.tumblr.com')) {
+      const searchMatch = pathname.match(/^\/search\/([^/]+)/);
+      if (searchMatch) {
+        return `「${decodeURIComponent(searchMatch[1])}」`;
+      }
+      const segments = pathname.split('/').filter(Boolean);
+      if (
+        segments.length >= 1 &&
+        !['dashboard', 'activity', 'explore', 'following', 'likes', 'inbox', 'new'].includes(
+          segments[0].toLowerCase()
+        )
+      ) {
+        return `@${segments[0]}`;
+      }
+      return null;
+    }
+
     if (!parsed.hostname.endsWith('x.com') && !parsed.hostname.endsWith('twitter.com')) {
       return parsed.hostname;
     }

@@ -108,9 +108,12 @@ export const GENERIC_READ_UNREAD_COUNTS_SCRIPT = `
   const isOnNotifications =
     pathname.startsWith('/notifications') ||
     pathname.startsWith('/activity') ||
+    pathname.startsWith('/accounts/activity') ||
     pathname.startsWith('/my/notifications');
   const isOnMessages =
     pathname.startsWith('/messages') ||
+    pathname.startsWith('/direct/inbox') ||
+    pathname.startsWith('/inbox') ||
     pathname.startsWith('/conversations');
 
   let notifications = 0;

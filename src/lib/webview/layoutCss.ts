@@ -105,6 +105,59 @@ export const MISSKEY_COMPACT_MODE_CSS = `
   }
 `;
 
+export const INSTAGRAM_COMPACT_MODE_CSS = `
+  /* Collapse Instagram left sidebar rail and right suggestions in narrow columns */
+  div[role="navigation"],
+  nav[role="navigation"],
+  aside {
+    display: none !important;
+  }
+
+  main[role="main"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+`;
+
+export const REDDIT_COMPACT_MODE_CSS = `
+  /* Hide Reddit left navigation drawer and right community sidebar */
+  #left-sidebar-container,
+  #right-sidebar-container,
+  left-nav-top-section,
+  reddit-sidebar-nav,
+  aside[aria-label] {
+    display: none !important;
+  }
+
+  main,
+  .main-container,
+  shreddit-feed {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+`;
+
+export const TUMBLR_COMPACT_MODE_CSS = `
+  /* Collapse Tumblr left rail and right radar/recommended sidebar */
+  header[role="banner"],
+  aside,
+  [aria-label="Sidebar"],
+  [data-testid="sidebar"] {
+    display: none !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+`;
+
 export function getCompactModeCss(service: ServiceKind): string {
   switch (service) {
     case 'bluesky':
@@ -115,6 +168,12 @@ export function getCompactModeCss(service: ServiceKind): string {
       return MASTODON_COMPACT_MODE_CSS;
     case 'misskey':
       return MISSKEY_COMPACT_MODE_CSS;
+    case 'instagram':
+      return INSTAGRAM_COMPACT_MODE_CSS;
+    case 'reddit':
+      return REDDIT_COMPACT_MODE_CSS;
+    case 'tumblr':
+      return TUMBLR_COMPACT_MODE_CSS;
     default:
       return COMPACT_MODE_CSS;
   }
@@ -224,6 +283,58 @@ export const MISSKEY_READ_ONLY_LOCK_CSS = `
   }
 `;
 
+export const INSTAGRAM_READ_ONLY_LOCK_CSS = `
+  svg[aria-label="いいね！"],
+  svg[aria-label="取り消す"],
+  svg[aria-label="Like"],
+  svg[aria-label="Unlike"],
+  svg[aria-label="コメント"],
+  svg[aria-label="Comment"],
+  svg[aria-label="保存"],
+  svg[aria-label="Save"],
+  textarea[aria-label*="コメント"],
+  textarea[aria-label*="comment" i],
+  button[type="submit"] {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
+export const REDDIT_READ_ONLY_LOCK_CSS = `
+  a[href="/submit"],
+  button[upvote],
+  button[downvote],
+  button[aria-label*="Upvote" i],
+  button[aria-label*="Downvote" i],
+  button[aria-label*="Comment" i],
+  button[aria-label*="Join" i],
+  shreddit-composer,
+  faceplate-tracker[noun="create_post"] {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
+export const TUMBLR_READ_ONLY_LOCK_CSS = `
+  a[href^="/new/"],
+  button[aria-label*="Like" i],
+  button[aria-label*="スキ"],
+  button[aria-label*="Reblog" i],
+  button[aria-label*="リブログ"],
+  button[aria-label*="Reply" i],
+  button[aria-label*="返信"],
+  button[aria-label*="Follow" i] {
+    pointer-events: none !important;
+    opacity: 0.3 !important;
+    filter: grayscale(1) !important;
+    cursor: not-allowed !important;
+  }
+`;
+
 export function getReadOnlyLockCss(service: ServiceKind): string {
   switch (service) {
     case 'bluesky':
@@ -234,6 +345,12 @@ export function getReadOnlyLockCss(service: ServiceKind): string {
       return MASTODON_READ_ONLY_LOCK_CSS;
     case 'misskey':
       return MISSKEY_READ_ONLY_LOCK_CSS;
+    case 'instagram':
+      return INSTAGRAM_READ_ONLY_LOCK_CSS;
+    case 'reddit':
+      return REDDIT_READ_ONLY_LOCK_CSS;
+    case 'tumblr':
+      return TUMBLR_READ_ONLY_LOCK_CSS;
     default:
       return READ_ONLY_LOCK_CSS;
   }

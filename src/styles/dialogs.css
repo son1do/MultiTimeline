@@ -1,4 +1,4 @@
-﻿/* Native Dialog */
+/* Native Dialog */
 .modal-dialog {
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
@@ -662,6 +662,24 @@
   color: #77c79a;
 }
 
+.service-badge[data-service='instagram'] {
+  border-color: rgba(222, 99, 154, 0.44);
+  background: rgba(222, 99, 154, 0.14);
+  color: #eb84b4;
+}
+
+.service-badge[data-service='reddit'] {
+  border-color: rgba(230, 126, 53, 0.46);
+  background: rgba(230, 126, 53, 0.14);
+  color: #f09b5c;
+}
+
+.service-badge[data-service='tumblr'] {
+  border-color: rgba(75, 131, 240, 0.42);
+  background: rgba(75, 131, 240, 0.14);
+  color: #82aef8;
+}
+
 :root[data-theme='light'] .service-badge[data-service='bluesky'] {
   border-color: rgba(47, 102, 208, 0.36);
   background: rgba(47, 102, 208, 0.1);
@@ -680,15 +698,37 @@
   color: #663c96;
 }
 
-:root[data-theme='light'] .service-badge[data-service='misskey'] {
+:root[data-theme='light'] .service-badge[data-service='misskey'],
+:root[data-theme='paper'] .service-badge[data-service='misskey'] {
   border-color: rgba(46, 122, 80, 0.36);
   background: rgba(46, 122, 80, 0.1);
   color: #286e47;
 }
 
+:root[data-theme='light'] .service-badge[data-service='instagram'],
+:root[data-theme='paper'] .service-badge[data-service='instagram'] {
+  border-color: rgba(186, 61, 118, 0.36);
+  background: rgba(186, 61, 118, 0.1);
+  color: #a82e67;
+}
+
+:root[data-theme='light'] .service-badge[data-service='reddit'],
+:root[data-theme='paper'] .service-badge[data-service='reddit'] {
+  border-color: rgba(196, 86, 26, 0.36);
+  background: rgba(196, 86, 26, 0.1);
+  color: #b54712;
+}
+
+:root[data-theme='light'] .service-badge[data-service='tumblr'],
+:root[data-theme='paper'] .service-badge[data-service='tumblr'] {
+  border-color: rgba(42, 74, 138, 0.36);
+  background: rgba(42, 74, 138, 0.1);
+  color: #244482;
+}
+
 .service-selector {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 5px;
 }
 

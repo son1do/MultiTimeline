@@ -6,6 +6,9 @@ export const SERVICE_ORDER: ServiceKind[] = [
   'threads',
   'mastodon',
   'misskey',
+  'instagram',
+  'reddit',
+  'tumblr',
 ];
 
 export const SERVICE_META: Record<
@@ -53,6 +56,27 @@ export const SERVICE_META: Record<
     composeUrl: 'https://misskey.io/share',
     supportsCustomInstance: true,
   },
+  instagram: {
+    label: 'Instagram',
+    shortLabel: 'IG',
+    origin: 'https://www.instagram.com',
+    composeUrl: 'https://www.instagram.com/',
+    supportsCustomInstance: false,
+  },
+  reddit: {
+    label: 'Reddit',
+    shortLabel: 'RD',
+    origin: 'https://www.reddit.com',
+    composeUrl: 'https://www.reddit.com/submit',
+    supportsCustomInstance: false,
+  },
+  tumblr: {
+    label: 'Tumblr',
+    shortLabel: 'TM',
+    origin: 'https://www.tumblr.com',
+    composeUrl: 'https://www.tumblr.com/new/text',
+    supportsCustomInstance: false,
+  },
 };
 
 export function getAccountService(
@@ -63,7 +87,10 @@ export function getAccountService(
     s === 'bluesky' ||
     s === 'threads' ||
     s === 'mastodon' ||
-    s === 'misskey'
+    s === 'misskey' ||
+    s === 'instagram' ||
+    s === 'reddit' ||
+    s === 'tumblr'
   ) {
     return s;
   }
@@ -97,6 +124,9 @@ export const SERVICE_CHAR_LIMITS: Record<ServiceKind, number> = {
   threads: 500,
   mastodon: 500,
   misskey: 3000,
+  instagram: 2200,
+  reddit: 40000,
+  tumblr: 4096,
 };
 
 export function countServiceChars(service: ServiceKind, text: string): number {
@@ -158,6 +188,16 @@ export function getServiceComposeUrl(
       return encoded ? `${origin}/share?text=${encoded}` : `${origin}/publish`;
     case 'misskey':
       return encoded ? `${origin}/share?text=${encoded}` : `${origin}/share`;
+    case 'instagram':
+      return 'https://www.instagram.com/';
+    case 'reddit':
+      return encoded
+        ? `https://www.reddit.com/submit?text=${encoded}`
+        : 'https://www.reddit.com/submit';
+    case 'tumblr':
+      return encoded
+        ? `https://www.tumblr.com/new/text?body=${encoded}`
+        : 'https://www.tumblr.com/new/text';
   }
 }
 
@@ -179,6 +219,12 @@ export function getServiceSearchUrl(
       return `${origin}/search?q=${encoded}`;
     case 'misskey':
       return `${origin}/search?q=${encoded}`;
+    case 'instagram':
+      return `https://www.instagram.com/explore/search/keyword/?q=${encoded}`;
+    case 'reddit':
+      return `https://www.reddit.com/search/?q=${encoded}&sort=new`;
+    case 'tumblr':
+      return `https://www.tumblr.com/search/${encoded}`;
   }
 }
 
@@ -237,6 +283,60 @@ export function getServiceViewPresets(
         bookmarks: { label: 'お気に入り', defaultUrl: `${origin}/my/favorites` },
         messages: { label: 'チャンネル', defaultUrl: `${origin}/channels` },
         custom: { label: 'カスタムURL', defaultUrl: `${origin}/` },
+      };
+    case 'instagram':
+      return {
+        home: { label: 'ホーム', defaultUrl: 'https://www.instagram.com/' },
+        notifications: {
+          label: 'アクティビティ',
+          defaultUrl: 'https://www.instagram.com/accounts/activity/',
+        },
+        search: { label: '発見', defaultUrl: 'https://www.instagram.com/explore/' },
+        lists: {
+          label: 'フォロー中',
+          defaultUrl: 'https://www.instagram.com/?variant=following',
+        },
+        bookmarks: { label: 'リール', defaultUrl: 'https://www.instagram.com/reels/' },
+        messages: { label: 'DM', defaultUrl: 'https://www.instagram.com/direct/inbox/' },
+        custom: { label: 'カスタムURL', defaultUrl: 'https://www.instagram.com/' },
+      };
+    case 'reddit':
+      return {
+        home: { label: 'ホーム', defaultUrl: 'https://www.reddit.com/' },
+        notifications: {
+          label: '通知',
+          defaultUrl: 'https://www.reddit.com/notifications',
+        },
+        search: { label: '人気', defaultUrl: 'https://www.reddit.com/r/popular/' },
+        lists: { label: 'すべて', defaultUrl: 'https://www.reddit.com/r/all/' },
+        bookmarks: {
+          label: '保存済み',
+          defaultUrl: 'https://www.reddit.com/user/me/saved/',
+        },
+        messages: { label: 'チャット', defaultUrl: 'https://chat.reddit.com/' },
+        custom: { label: 'カスタムURL', defaultUrl: 'https://www.reddit.com/' },
+      };
+    case 'tumblr':
+      return {
+        home: {
+          label: 'ダッシュボード',
+          defaultUrl: 'https://www.tumblr.com/dashboard',
+        },
+        notifications: {
+          label: 'アクティビティ',
+          defaultUrl: 'https://www.tumblr.com/activity',
+        },
+        search: {
+          label: '探索',
+          defaultUrl: 'https://www.tumblr.com/explore/recommended-for-you',
+        },
+        lists: { label: 'フォロー中', defaultUrl: 'https://www.tumblr.com/following' },
+        bookmarks: { label: 'スキ', defaultUrl: 'https://www.tumblr.com/likes' },
+        messages: { label: 'メッセージ', defaultUrl: 'https://www.tumblr.com/inbox' },
+        custom: {
+          label: 'カスタムURL',
+          defaultUrl: 'https://www.tumblr.com/dashboard',
+        },
       };
   }
 }

@@ -1,4 +1,4 @@
-﻿export type AccentColorId =
+export type AccentColorId =
   | 'cobalt'
   | 'sky'
   | 'teal'
@@ -14,7 +14,15 @@
   | 'bronze'
   | 'slate';
 
-export type ServiceKind = 'x' | 'bluesky' | 'threads' | 'mastodon' | 'misskey';
+export type ServiceKind =
+  | 'x'
+  | 'bluesky'
+  | 'threads'
+  | 'mastodon'
+  | 'misskey'
+  | 'instagram'
+  | 'reddit'
+  | 'tumblr';
 
 export type ColumnViewKind =
   | 'home'

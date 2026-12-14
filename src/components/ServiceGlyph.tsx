@@ -95,5 +95,62 @@ export function ServiceGlyph({ service, size = 12, className }: ServiceGlyphProp
           <path d="M13.3 2.5v2.4M12.1 3.7h2.4" strokeWidth="1.3" />
         </svg>
       );
+
+    case 'instagram':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+          aria-hidden="true"
+        >
+          <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="3.2" />
+          <circle cx="8" cy="8" r="2.7" />
+          <circle cx="11.4" cy="4.6" r="0.7" fill="currentColor" stroke="none" />
+        </svg>
+      );
+
+    case 'reddit':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+          aria-hidden="true"
+        >
+          <ellipse cx="8" cy="9.5" rx="5.6" ry="4.1" />
+          <path d="M8 5.4 9.3 2.6l2.6.6" />
+          <circle cx="12.6" cy="3.4" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="6.1" cy="9.2" r="0.85" fill="currentColor" stroke="none" />
+          <circle cx="9.9" cy="9.2" r="0.85" fill="currentColor" stroke="none" />
+          <path d="M6.2 11.4c.5.5 1.1.7 1.8.7s1.3-.2 1.8-.7" />
+        </svg>
+      );
+
+    case 'tumblr':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          className={className}
+          aria-hidden="true"
+        >
+          <path d="M9.6 13.9c-2.2 0-3.4-1.2-3.4-3.3V6.8H4.6V4.9c1.5-.5 2.2-1.7 2.4-2.9h1.6v2.7h2.4v2.1H8.6v3.5c0 .9.4 1.4 1.3 1.4.4 0 .9-.1 1.3-.3v2c-.5.3-1.1.5-1.6.5Z" />
+        </svg>
+      );
   }
 }
