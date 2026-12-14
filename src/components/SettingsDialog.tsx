@@ -7,6 +7,7 @@ import {
   Filter,
   HardDrive,
   History,
+  Lock,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -60,6 +61,8 @@ interface SettingsDialogProps {
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
   onImportWorkspace: () => Promise<boolean>;
+  onExportEncryptedWorkspace: (password: string) => Promise<boolean>;
+  onImportEncryptedWorkspace: (password: string) => Promise<boolean>;
   onRestoreBackup: (backupId: string) => Promise<boolean>;
   updateInfo: AppUpdateInfo | null;
   checkingUpdate: boolean;
@@ -90,6 +93,8 @@ export function SettingsDialog({
   onUpdateNotificationPreferences,
   onExportWorkspace,
   onImportWorkspace,
+  onExportEncryptedWorkspace,
+  onImportEncryptedWorkspace,
   onRestoreBackup,
   updateInfo,
   checkingUpdate,
@@ -107,6 +112,7 @@ export function SettingsDialog({
   const [backups, setBackups] = useState<WorkspaceBackupInfo[]>([]);
   const [confirmingRestoreId, setConfirmingRestoreId] = useState<string | null>(null);
   const [restoringBackupId, setRestoringBackupId] = useState<string | null>(null);
+  const [backupPassword, setBackupPassword] = useState('');
   const [memoryMetrics, setMemoryMetrics] = useState<AppMemoryMetrics | null>(null);
   const [loadingMemory, setLoadingMemory] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
@@ -174,6 +180,7 @@ export function SettingsDialog({
     setKeywordsText(mutedKeywords.join('\n'));
     setConfirmingImport(false);
     setConfirmingRestoreId(null);
+    setBackupPassword('');
     setStatusMessage(null);
     if (window.desktop) {
       void window.desktop
@@ -785,6 +792,82 @@ export function SettingsDialog({
                   </button>
                 </div>
               </div>
+            )}
+
+            {window.desktop && (
+              <>
+                <hr className="pref-card-divider" />
+                <div className="backup-history-header">
+                  <span className="backup-history-title">
+                    <Lock size={12} strokeWidth={1.8} />
+                    <span>パスワード暗号化バックアップ（AES-256-GCM）</span>
+                  </span>
+                </div>
+                <span className="field-hint">
+                  クラウド同期フォルダ等へ安全に保管できるよう、任意パスワード（4文字以上）で暗号化して保存・復元します。
+                </span>
+                <div className="settings-backup-actions" style={{ alignItems: 'center' }}>
+                  <input
+                    type="password"
+                    className="text-input"
+                    style={{ maxWidth: '210px' }}
+                    value={backupPassword}
+                    onChange={(e) => setBackupPassword(e.target.value)}
+                    placeholder="バックアップ用パスワード"
+                    aria-label="暗号化バックアップ用パスワード"
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={backupPassword.trim().length < 4}
+                    onClick={() => {
+                      void onExportEncryptedWorkspace(backupPassword)
+                        .then((ok) => {
+                          if (ok) {
+                            setBackupPassword('');
+                            setStatusMessage('暗号化バックアップを書き出しました');
+                          }
+                        })
+                        .catch((err) =>
+                          setStatusMessage(
+                            err instanceof Error
+                              ? err.message
+                              : '暗号化エクスポートに失敗しました'
+                          )
+                        );
+                    }}
+                  >
+                    <Download size={12} strokeWidth={1.8} />
+                    <span>暗号化出力</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={backupPassword.trim().length < 1}
+                    onClick={() => {
+                      void onImportEncryptedWorkspace(backupPassword)
+                        .then((ok) => {
+                          if (ok) {
+                            setBackupPassword('');
+                            setStatusMessage('暗号化バックアップから復元しました');
+                            loadBackupList();
+                          }
+                        })
+                        .catch((err) =>
+                          setStatusMessage(
+                            err instanceof Error
+                              ? err.message
+                              : '暗号化インポートに失敗しました'
+                          )
+                        );
+                    }}
+                  >
+                    <Upload size={12} strokeWidth={1.8} />
+                    <span>復号して復元</span>
+                  </button>
+                </div>
+              </>
             )}
 
             <hr className="pref-card-divider" />

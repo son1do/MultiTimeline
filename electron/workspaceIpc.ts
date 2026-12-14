@@ -1,6 +1,10 @@
 import { app, dialog, ipcMain } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import {
+  decryptWorkspacePayload,
+  encryptWorkspacePayload,
+} from './backupCrypto';
 import type {
   AccountProfile,
   ThemeMode,
@@ -157,6 +161,64 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       }
       await fs.writeFile(result.filePath, JSON.stringify(state, null, 2), 'utf-8');
       return true;
+    }
+  );
+
+  ipcMain.handle(
+    'workspace:exportEncrypted',
+    async (_event, state: WorkspaceState, password: string): Promise<boolean> => {
+      const encrypted = encryptWorkspacePayload(JSON.stringify(state, null, 2), password);
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const result = await dialog.showSaveDialog({
+        title: '暗号化バックアップをエクスポート',
+        defaultPath: `multitimeline-backup-${today}.mtbackup.json`,
+        filters: [{ name: 'Encrypted Backup', extensions: ['json'] }],
+      });
+      if (result.canceled || !result.filePath) {
+        return false;
+      }
+      await fs.writeFile(result.filePath, encrypted, 'utf-8');
+      return true;
+    }
+  );
+
+  ipcMain.handle(
+    'workspace:importEncrypted',
+    async (_event, password: string): Promise<WorkspaceState | null> => {
+      const result = await dialog.showOpenDialog({
+        title: '暗号化バックアップをインポート',
+        properties: ['openFile'],
+        filters: [{ name: 'Encrypted Backup', extensions: ['json'] }],
+      });
+      if (result.canceled || result.filePaths.length === 0) {
+        return null;
+      }
+      const raw = await fs.readFile(result.filePaths[0], 'utf-8');
+      const decryptedJson = decryptWorkspacePayload(raw, password);
+      const parsed = JSON.parse(decryptedJson) as WorkspaceState;
+      if (
+        parsed &&
+        parsed.version === 1 &&
+        Array.isArray(parsed.accounts) &&
+        Array.isArray(parsed.columns)
+      ) {
+        const currentPath = ctx.getWorkspacePath();
+        try {
+          const existing = await fs.readFile(currentPath, 'utf-8');
+          await fs.writeFile(
+            path.join(path.dirname(currentPath), 'workspace.backup.json'),
+            existing,
+            'utf-8'
+          );
+        } catch {
+          // Ignore if no previous file exists
+        }
+        ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
+        ctx.setCachedAccounts(parsed.accounts);
+        ctx.refreshTrayMenu();
+        return parsed;
+      }
+      throw new Error('復号されたバックアップデータが不正です');
     }
   );
 

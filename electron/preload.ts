@@ -19,6 +19,10 @@ const desktopBridge: DesktopBridge = {
   saveWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:save', state),
   exportWorkspace: (state: WorkspaceState) => ipcRenderer.invoke('workspace:export', state),
   importWorkspace: () => ipcRenderer.invoke('workspace:import'),
+  exportEncryptedWorkspace: (state: WorkspaceState, password: string) =>
+    ipcRenderer.invoke('workspace:exportEncrypted', state, password),
+  importEncryptedWorkspace: (password: string) =>
+    ipcRenderer.invoke('workspace:importEncrypted', password),
   listWorkspaceBackups: () => ipcRenderer.invoke('workspace:listBackups'),
   restoreWorkspaceBackup: (backupId: string) =>
     ipcRenderer.invoke('workspace:restoreBackup', backupId),

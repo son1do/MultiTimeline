@@ -1525,6 +1525,35 @@ export function App() {
     return true;
   };
 
+  const handleExportEncryptedWorkspace = async (
+    password: string
+  ): Promise<boolean> => {
+    if (!window.desktop) {
+      return false;
+    }
+    return window.desktop.exportEncryptedWorkspace(workspace, password);
+  };
+
+  const handleImportEncryptedWorkspace = async (
+    password: string
+  ): Promise<boolean> => {
+    if (!window.desktop) {
+      return false;
+    }
+    const imported = await window.desktop.importEncryptedWorkspace(password);
+    if (!imported) {
+      return false;
+    }
+    const normalized = normalizeWorkspaceState(imported);
+    resetAllUnread(true);
+    setActiveColumnId(null);
+    setWorkspace(normalized);
+    void window.desktop
+      .setMinimizeToTray(Boolean(normalized.minimizeToTray))
+      .catch(() => {});
+    return true;
+  };
+
   const handleRestoreWorkspaceBackup = async (backupId: string): Promise<boolean> => {
     if (!window.desktop) {
       return false;
@@ -2266,6 +2295,8 @@ export function App() {
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}
         onImportWorkspace={handleImportWorkspace}
+        onExportEncryptedWorkspace={handleExportEncryptedWorkspace}
+        onImportEncryptedWorkspace={handleImportEncryptedWorkspace}
         onRestoreBackup={handleRestoreWorkspaceBackup}
         updateInfo={updateInfo}
         checkingUpdate={checkingUpdate}

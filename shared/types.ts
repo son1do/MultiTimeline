@@ -214,6 +214,11 @@ export interface DesktopBridge {
   saveWorkspace: (state: WorkspaceState) => Promise<void>;
   exportWorkspace: (state: WorkspaceState) => Promise<boolean>;
   importWorkspace: () => Promise<WorkspaceState | null>;
+  exportEncryptedWorkspace: (
+    state: WorkspaceState,
+    password: string
+  ) => Promise<boolean>;
+  importEncryptedWorkspace: (password: string) => Promise<WorkspaceState | null>;
   listWorkspaceBackups: () => Promise<WorkspaceBackupInfo[]>;
   restoreWorkspaceBackup: (backupId: string) => Promise<WorkspaceState | null>;
   clearAccountSession: (partition: string) => Promise<void>;
