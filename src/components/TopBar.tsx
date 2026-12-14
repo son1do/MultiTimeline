@@ -523,37 +523,34 @@ export function TopBar({
 
         <button
           type="button"
-          className="btn topbar-action-btn"
+          className="icon-btn"
           onClick={onOpenQuickPost}
           disabled={accounts.length === 0}
           title="クイックポスト / クロスポスト (Ctrl+Shift+P)"
           aria-label="投稿"
         >
-          <PenSquare size={13} strokeWidth={1.75} />
-          <span className="topbar-btn-label">投稿</span>
+          <PenSquare size={14} strokeWidth={1.75} />
         </button>
 
         <button
           type="button"
-          className="btn topbar-action-btn"
+          className="icon-btn"
           onClick={onOpenAccountManager}
           title="アカウント管理"
           aria-label="アカウント管理"
         >
           <Users size={14} strokeWidth={1.75} />
-          <span className="topbar-btn-label">アカウント</span>
         </button>
 
         <button
           type="button"
-          className="btn btn-primary topbar-action-btn"
+          className="icon-btn icon-btn-primary"
           onClick={onOpenAddColumn}
           disabled={accounts.length === 0}
           title="カラム追加 (Ctrl+N)"
           aria-label="カラム追加"
         >
-          <Plus size={14} strokeWidth={2} />
-          <span className="topbar-btn-label">カラム追加</span>
+          <Plus size={15} strokeWidth={2} />
         </button>
 
         <button

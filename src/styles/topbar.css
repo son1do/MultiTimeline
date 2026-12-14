@@ -496,6 +496,19 @@
   color: var(--text-muted);
 }
 
+.icon-btn-primary {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--bg-canvas);
+}
+
+.icon-btn-primary:hover:not(:disabled) {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--bg-canvas);
+  opacity: 0.88;
+}
+
 @keyframes topbar-bell-swing {
   0% {
     transform: rotate(0deg);
