@@ -52,6 +52,7 @@ import {
   getUnifiedSurfaceCss,
   READ_NOTIFICATION_ITEMS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
+  TRY_X_SOFT_REFRESH_SCRIPT,
 } from '../lib/webviewScripts';
 import { ServiceGlyph } from './ServiceGlyph';
 import { AccountHoverPopover } from './AccountHoverPopover';
@@ -256,6 +257,12 @@ export function TimelineColumnView({
 
   const isElectronRuntime = Boolean(window.desktop);
   const shouldSuspendWebview = (isHidden && sleepWhenHidden) || !staggerReady;
+  const isHiddenRef = useRef(isHidden);
+  const isOfflineRef = useRef(isOffline);
+  const shouldSuspendRef = useRef(shouldSuspendWebview);
+  isHiddenRef.current = isHidden;
+  isOfflineRef.current = isOffline;
+  shouldSuspendRef.current = shouldSuspendWebview;
   const prevSuspendedRef = useRef(shouldSuspendWebview);
   if (prevSuspendedRef.current && !shouldSuspendWebview) {
     initialUrlRef.current = urlDraft || column.url;
@@ -890,8 +897,15 @@ export function TimelineColumnView({
     webviewRef.current?.reload();
   }, [reloadSignal, column.autoRefreshSec]);
 
-  useEffect(() => {
-    if (safeReloadSignal === 0 || !isElectronRuntime) {
+  const runSafeAutoRefresh = () => {
+    if (
+      !isElectronRuntime ||
+      document.hidden ||
+      isHiddenRef.current ||
+      shouldSuspendRef.current ||
+      isOfflineRef.current ||
+      loadErrorRef.current !== null
+    ) {
       return;
     }
     const webview = webviewRef.current;
@@ -901,12 +915,24 @@ export function TimelineColumnView({
     void webview
       .executeJavaScript(CAN_SAFE_AUTO_REFRESH_SCRIPT)
       .then((canRefresh) => {
-        if (canRefresh === true) {
-          webview.reload();
+        if (canRefresh !== true) {
+          return;
         }
+        if (service === 'x') {
+          return webview.executeJavaScript(TRY_X_SOFT_REFRESH_SCRIPT);
+        }
+        webview.reload();
+        return undefined;
       })
       .catch(() => {});
-  }, [safeReloadSignal, isElectronRuntime]);
+  };
+
+  useEffect(() => {
+    if (safeReloadSignal === 0) {
+      return;
+    }
+    runSafeAutoRefresh();
+  }, [safeReloadSignal, isElectronRuntime, service]);
 
   useEffect(() => {
     if (scrollTopSignal === 0) {
@@ -940,25 +966,11 @@ export function TimelineColumnView({
       nextAutoRefreshAtRef.current = Date.now() + intervalMs;
       setAutoRefreshRemainingSec(column.autoRefreshSec);
 
-      if (!isElectronRuntime) {
-        return;
-      }
-      const webview = webviewRef.current;
-      if (!webview || !isDomReadyRef.current) {
-        return;
-      }
-      void webview
-        .executeJavaScript(CAN_SAFE_AUTO_REFRESH_SCRIPT)
-        .then((canRefresh) => {
-          if (canRefresh === true) {
-            webview.reload();
-          }
-        })
-        .catch(() => {});
+      runSafeAutoRefresh();
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [column.autoRefreshSec, isElectronRuntime]);
+  }, [column.autoRefreshSec, isElectronRuntime, service]);
 
   const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
     const normalized = normalizeServiceUrl(targetUrl, service, account.instanceUrl);

@@ -21,7 +21,58 @@ export const CAN_SAFE_AUTO_REFRESH_SCRIPT = `
     return false;
   }
 
+  const path = (location.pathname || '').toLowerCase();
+  const title = (document.title || '').toLowerCase();
+  if (
+    path.includes('/cdn-cgi/') ||
+    path.includes('/account/access') ||
+    title.includes('just a moment') ||
+    title.includes('attention required') ||
+    title.includes('しばらくお待ちください') ||
+    title.includes('セキュリティ検証') ||
+    document.querySelector(
+      '#challenge-running, #challenge-form, .cf-browser-verification, iframe[src*="challenges.cloudflare.com"], iframe[title*="Cloudflare"]'
+    )
+  ) {
+    return false;
+  }
+
   return true;
+})();
+`;
+
+export const TRY_X_SOFT_REFRESH_SCRIPT = `
+(() => {
+  const newPostsPattern =
+    /^(?:show\\s+\\d+\\s+posts?|show\\s+new\\s+posts?|\\d+\\s*件の(?:新しい)?ポストを表示|新しいポストを表示|新着ポストを表示)$/i;
+
+  const pill = document.querySelector('[data-testid="pillLabel"]');
+  if (pill) {
+    const pillButton = pill.closest('button, [role="button"]');
+    if (pillButton instanceof HTMLElement) {
+      pillButton.click();
+      return 'soft-clicked';
+    }
+  }
+
+  const primary = document.querySelector('[data-testid="primaryColumn"]') || document;
+  const candidates = primary.querySelectorAll('button, [role="button"]');
+  for (const el of candidates) {
+    if (!(el instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0 || rect.top < 0 || rect.top > 360) {
+      continue;
+    }
+    const text = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (text && newPostsPattern.test(text)) {
+      el.click();
+      return 'soft-clicked';
+    }
+  }
+
+  return 'noop';
 })();
 `;
 

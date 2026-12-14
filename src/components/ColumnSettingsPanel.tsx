@@ -223,6 +223,11 @@ export function ColumnSettingsPanel({
               ))}
             </select>
           </div>
+          {currentService === 'x' && column.autoRefreshSec > 0 && (
+            <div className="field-hint" style={{ marginTop: '-4px' }}>
+              X ではページ全体を再読み込みせず「新しいポストを表示」のみ安全に更新します。
+            </div>
+          )}
 
           <div className="column-settings-row">
             <label className="checkbox-row" style={{ fontSize: '11.5px' }}>
