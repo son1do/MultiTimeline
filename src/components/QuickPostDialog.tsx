@@ -25,18 +25,26 @@ export function QuickPostDialog({
   onLaunchCompose,
 }: QuickPostDialogProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const prevOpenRef = useRef(false);
   const [draftText, setDraftText] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
+    const justOpened = open && !prevOpenRef.current;
+    prevOpenRef.current = open;
     if (!open) {
       return;
     }
-    setDraftText('');
-    setSelectedIds(accounts.length > 0 ? [accounts[0].id] : []);
-    window.requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
+    if (justOpened) {
+      setDraftText('');
+      setSelectedIds(accounts.length > 0 ? [accounts[0].id] : []);
+      window.requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+      return;
+    }
+    const validIds = new Set(accounts.map((a) => a.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
   }, [open, accounts]);
 
   const toggleAccount = (accountId: string) => {

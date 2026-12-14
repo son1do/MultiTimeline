@@ -95,15 +95,34 @@ export function upgradeToOriginalImageUrl(rawUrl: string): {
   }
 }
 
+function getImageFilePrefix(service: ServiceKind | null): string {
+  switch (service) {
+    case 'x':
+      return 'x-image';
+    case 'bluesky':
+      return 'bsky-image';
+    case 'threads':
+      return 'threads-image';
+    case 'mastodon':
+      return 'mastodon-image';
+    case 'misskey':
+      return 'misskey-image';
+    default:
+      return 'sns-image';
+  }
+}
+
 async function saveImageWithDialog(
   contents: Electron.WebContents,
-  rawImageUrl: string
+  rawImageUrl: string,
+  serviceHint: ServiceKind | null
 ): Promise<void> {
   const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const prefix = getImageFilePrefix(serviceHint);
   const saveResult = await dialog.showSaveDialog({
     title: '画像を原寸で保存',
-    defaultPath: `x-image-${stamp}.${ext}`,
+    defaultPath: `${prefix}-${stamp}.${ext}`,
     filters: [
       { name: 'Images', extensions: [ext, 'jpg', 'jpeg', 'png', 'webp', 'gif'] },
       { name: 'All Files', extensions: ['*'] },
@@ -152,11 +171,16 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
 
   if (params.mediaType === 'image' && isSafeExternalUrl(params.srcURL)) {
     const { url: origUrl } = upgradeToOriginalImageUrl(params.srcURL);
+    const imageServiceHint = params.pageURL
+      ? detectServiceFromUrl(params.pageURL, accounts)
+      : null;
     menuItems.push(
       {
         label: '画像を原寸で保存…',
         click: () => {
-          void saveImageWithDialog(contents, params.srcURL).catch(() => {});
+          void saveImageWithDialog(contents, params.srcURL, imageServiceHint).catch(
+            () => {}
+          );
         },
       },
       {

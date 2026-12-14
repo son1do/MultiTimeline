@@ -57,6 +57,7 @@ import { ColumnFindBar } from './ColumnFindBar';
 import { ColumnHeaderMenu } from './ColumnHeaderMenu';
 import { ColumnSettingsPanel } from './ColumnSettingsPanel';
 import {
+  areSameNormalizedUrl,
   AUTO_REFRESH_OPTIONS,
   extractPageHintFromUrl,
   formatCountdown,
@@ -360,6 +361,18 @@ export function TimelineColumnView({
   extendWarmupRef.current = onExtendNotifyWarmup;
 
   useEffect(() => {
+    if (isSurfaceReady || !isElectronRuntime) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsSurfaceReady(true);
+    }, 3000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isSurfaceReady, isElectronRuntime]);
+
+  useEffect(() => {
     const webview = webviewRef.current;
     if (!webview || !isElectronRuntime) {
       return;
@@ -417,10 +430,6 @@ export function TimelineColumnView({
         setIsSurfaceReady(true);
       }, delayMs);
     };
-
-    const fallbackRevealTimer = window.setTimeout(() => {
-      setIsSurfaceReady(true);
-    }, 5000);
 
     const handleStartLoading = () => {
       setIsLoading(true);
@@ -579,7 +588,6 @@ export function TimelineColumnView({
 
     return () => {
       window.clearInterval(pollTimer);
-      window.clearTimeout(fallbackRevealTimer);
       if (revealTimer !== null) {
         window.clearTimeout(revealTimer);
       }
@@ -1208,7 +1216,7 @@ export function TimelineColumnView({
               <button
                 type="button"
                 className="icon-btn"
-                data-active={urlDraft !== column.url}
+                data-active={!areSameNormalizedUrl(urlDraft, column.url)}
                 onClick={handleReturnToCustomUrl}
                 title={`元のカスタムURLに戻る (${column.url})`}
                 aria-label="元のカスタムURLに戻る"

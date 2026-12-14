@@ -122,3 +122,25 @@ export function isMediaViewerUrl(service: ServiceKind, rawUrl: string): boolean 
     return false;
   }
 }
+
+export function areSameNormalizedUrl(a: string, b: string): boolean {
+  if (a === b) {
+    return true;
+  }
+  try {
+    const ua = new URL(a);
+    const ub = new URL(b);
+    const normPathA = ua.pathname.replace(/\/+$/, '') || '/';
+    const normPathB = ub.pathname.replace(/\/+$/, '') || '/';
+    return (
+      ua.protocol === ub.protocol &&
+      ua.hostname.toLowerCase() === ub.hostname.toLowerCase() &&
+      ua.port === ub.port &&
+      normPathA === normPathB &&
+      ua.search === ub.search &&
+      ua.hash === ub.hash
+    );
+  } catch {
+    return a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+  }
+}

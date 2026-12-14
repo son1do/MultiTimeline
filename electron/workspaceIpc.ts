@@ -109,7 +109,9 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       } catch {
         // Ignore if current workspace file does not exist yet
       }
+      ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
       ctx.setCachedAccounts(parsed.accounts);
+      ctx.refreshTrayMenu();
       return parsed;
     }
     throw new Error('無効なワークスペースJSON形式です');

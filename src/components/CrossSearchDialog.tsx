@@ -32,18 +32,26 @@ export function CrossSearchDialog({
   onSubmit,
 }: CrossSearchDialogProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const prevOpenRef = useRef(false);
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
+    const justOpened = open && !prevOpenRef.current;
+    prevOpenRef.current = open;
     if (!open) {
       return;
     }
-    setQuery('');
-    setSelectedIds(getDefaultCrossSearchAccountIds(accounts));
-    window.requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
+    if (justOpened) {
+      setQuery('');
+      setSelectedIds(getDefaultCrossSearchAccountIds(accounts));
+      window.requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+      return;
+    }
+    const validIds = new Set(accounts.map((a) => a.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
   }, [open, accounts]);
 
   const toggleAccount = (accountId: string) => {

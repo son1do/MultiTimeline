@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   Copy,
   Expand,
@@ -47,10 +48,29 @@ export function ColumnHeaderMenu({
   onOpenExternal,
   onRemove,
 }: ColumnHeaderMenuProps) {
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el) {
+      setPos({ left: x, top: y });
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    setPos({
+      left: Math.min(Math.max(8, x), maxLeft),
+      top: Math.min(Math.max(8, y), maxTop),
+    });
+  }, [x, y]);
+
   return (
     <div
+      ref={menuRef}
       className="column-context-menu"
-      style={{ left: `${x}px`, top: `${y}px` }}
+      style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
       role="menu"
       onPointerDown={(e) => e.stopPropagation()}
     >

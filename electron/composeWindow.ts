@@ -140,16 +140,25 @@ export async function openQuickPostWindow(
     return { action: 'deny' };
   });
 
+  let sawXComposePage = false;
   const closeAfterPostIfHome = (_navEvent: Electron.Event, nextUrl: string) => {
     try {
       const parsed = new URL(nextUrl);
       if (
         service === 'x' &&
-        (parsed.hostname === 'x.com' || parsed.hostname === 'twitter.com') &&
-        parsed.pathname === '/home'
+        (parsed.hostname === 'x.com' || parsed.hostname === 'twitter.com')
       ) {
-        if (!composeWindow.isDestroyed()) {
-          composeWindow.close();
+        if (
+          parsed.pathname.startsWith('/compose') ||
+          parsed.pathname.startsWith('/intent/')
+        ) {
+          sawXComposePage = true;
+          return;
+        }
+        if (sawXComposePage && parsed.pathname === '/home') {
+          if (!composeWindow.isDestroyed()) {
+            composeWindow.close();
+          }
         }
       }
     } catch {
