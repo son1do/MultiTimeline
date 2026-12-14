@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
   Bell,
+  Copy,
   Download,
   ExternalLink,
   Filter,
@@ -28,6 +29,10 @@ import type {
 } from '../../shared/types';
 import { THEME_META } from '../../shared/types';
 import { playNotificationSound } from '../lib/notificationSound';
+import {
+  buildSanitizedDiagnosticReport,
+  getDiagnosticEvents,
+} from '../lib/diagnosticsLog';
 import { ModalDialog } from './ModalDialog';
 
 const THEME_OPTIONS: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
@@ -68,6 +73,8 @@ interface SettingsDialogProps {
   checkingUpdate: boolean;
   startupMs: number | null;
   columnLoadMetrics: ColumnLoadMetric[];
+  accountCount: number;
+  columnCount: number;
   onCheckUpdate: () => Promise<void>;
   onOpenUpdateRelease: (url: string) => void;
 }
@@ -100,6 +107,8 @@ export function SettingsDialog({
   checkingUpdate,
   startupMs,
   columnLoadMetrics,
+  accountCount,
+  columnCount,
   onCheckUpdate,
   onOpenUpdateRelease,
 }: SettingsDialogProps) {
@@ -470,6 +479,31 @@ export function SettingsDialog({
                   各カラムの直近ページ読み込み所要時間（遅い順）を表示します。
                 </span>
               </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const report = buildSanitizedDiagnosticReport({
+                    appVersion: updateInfo?.currentVersion,
+                    platform: window.desktop?.getPlatform(),
+                    accountCount,
+                    columnCount,
+                    startupMs,
+                  });
+                  void navigator.clipboard
+                    .writeText(report)
+                    .then(() =>
+                      setStatusMessage(
+                        `プライバシー保護済みの診断ログをコピーしました（イベント ${getDiagnosticEvents().length} 件）`
+                      )
+                    )
+                    .catch(() => setStatusMessage('診断ログのコピーに失敗しました'));
+                }}
+                title="URL パラメータやユーザー名を自動マスクした診断レポートをコピー"
+              >
+                <Copy size={12} strokeWidth={1.8} />
+                <span>診断ログコピー</span>
+              </button>
             </div>
             {columnLoadMetrics.length > 0 ? (
               <div className="backup-history-list">

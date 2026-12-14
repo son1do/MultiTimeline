@@ -2301,6 +2301,8 @@ export function App() {
         updateInfo={updateInfo}
         checkingUpdate={checkingUpdate}
         startupMs={startupMs}
+        accountCount={workspace.accounts.length}
+        columnCount={workspace.columns.length}
         columnLoadMetrics={workspace.columns
           .filter((col) => Boolean(loadTimingByColumn[col.id]))
           .map((col) => {

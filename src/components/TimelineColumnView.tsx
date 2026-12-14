@@ -70,6 +70,7 @@ import {
   normalizeServiceUrl,
 } from '../lib/columnUrlHelpers';
 import { useColumnResize } from '../hooks/useColumnResize';
+import { recordDiagnosticEvent } from '../lib/diagnosticsLog';
 
 interface TimelineColumnViewProps {
   column: TimelineColumn;
@@ -586,9 +587,16 @@ export function TimelineColumnView({
       }
       setIsLoading(false);
       setIsSurfaceReady(true);
+      const description =
+        failEvent.errorDescription || 'ページの読み込みに失敗しました';
+      recordDiagnosticEvent(
+        'error',
+        service,
+        `did-fail-load (${failEvent.errorCode ?? -1}): ${description}`
+      );
       setLoadError({
         code: failEvent.errorCode ?? -1,
-        description: failEvent.errorDescription || 'ページの読み込みに失敗しました',
+        description,
       });
     };
 
@@ -710,6 +718,7 @@ export function TimelineColumnView({
       isDomReadyRef.current = false;
       setIsLoading(false);
       setIsSurfaceReady(true);
+      recordDiagnosticEvent('error', service, `render-process-gone (${reason})`);
 
       const now = Date.now();
       if (now - lastCrashAutoReloadAtRef.current > 60_000) {
