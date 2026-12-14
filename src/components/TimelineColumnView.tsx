@@ -28,6 +28,7 @@ import type {
   TimelineColumn,
   UnreadCounts,
   UrlBookmark,
+  WebViewFontPreset,
 } from '../../shared/types';
 import {
   ACCENT_COLORS,
@@ -50,6 +51,7 @@ import {
   getReadOnlyLockCss,
   getReadUnreadCountsScript,
   getUnifiedSurfaceCss,
+  getWebViewFontCss,
   READ_NOTIFICATION_ITEMS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
   TRY_X_SOFT_REFRESH_SCRIPT,
@@ -76,6 +78,7 @@ interface TimelineColumnViewProps {
   mutedKeywords: string[];
   urlBookmarks: UrlBookmark[];
   resolvedTheme: ResolvedTheme;
+  webviewFontPreset: WebViewFontPreset;
   unifyBackgroundTheme: boolean;
   index: number;
   totalCount: number;
@@ -127,6 +130,7 @@ export function TimelineColumnView({
   mutedKeywords,
   urlBookmarks,
   resolvedTheme,
+  webviewFontPreset,
   unifyBackgroundTheme,
   index,
   totalCount,
@@ -168,6 +172,8 @@ export function TimelineColumnView({
   const readOnlyCssKeyRef = useRef<string | null>(null);
   const surfaceCssKeyRef = useRef<string | null>(null);
   const appliedSurfaceSigRef = useRef<string | null>(null);
+  const fontCssKeyRef = useRef<string | null>(null);
+  const appliedFontPresetRef = useRef<WebViewFontPreset | null>(null);
   const isDomReadyRef = useRef(false);
   const lastCrashAutoReloadAtRef = useRef<number>(0);
   const compactModeRef = useRef(column.compactMode);
@@ -176,6 +182,7 @@ export function TimelineColumnView({
   const cleanModeRef = useRef(Boolean(column.cleanMode));
   const mutedKeywordsRef = useRef(mutedKeywords);
   const resolvedThemeRef = useRef(resolvedTheme);
+  const webviewFontPresetRef = useRef(webviewFontPreset);
   const unifyBackgroundThemeRef = useRef(unifyBackgroundTheme);
   const zoomFactor = clampColumnZoom(column.zoomFactor);
   const zoomFactorRef = useRef(zoomFactor);
@@ -189,6 +196,7 @@ export function TimelineColumnView({
   cleanModeRef.current = Boolean(column.cleanMode);
   mutedKeywordsRef.current = mutedKeywords;
   resolvedThemeRef.current = resolvedTheme;
+  webviewFontPresetRef.current = webviewFontPreset;
   unifyBackgroundThemeRef.current = unifyBackgroundTheme;
   zoomFactorRef.current = zoomFactor;
   onUpdateColumnRef.current = onUpdateColumn;
@@ -352,6 +360,24 @@ export function TimelineColumnView({
       } catch {
         surfaceCssKeyRef.current = null;
         appliedSurfaceSigRef.current = null;
+      }
+
+      try {
+        const nextFontPreset = webviewFontPresetRef.current;
+        if (appliedFontPresetRef.current !== nextFontPreset) {
+          if (fontCssKeyRef.current) {
+            await webview.removeInsertedCSS(fontCssKeyRef.current);
+            fontCssKeyRef.current = null;
+          }
+          const fontCss = getWebViewFontCss(nextFontPreset);
+          if (fontCss) {
+            fontCssKeyRef.current = await webview.insertCSS(fontCss);
+          }
+          appliedFontPresetRef.current = nextFontPreset;
+        }
+      } catch {
+        fontCssKeyRef.current = null;
+        appliedFontPresetRef.current = null;
       }
 
       try {
@@ -581,6 +607,8 @@ export function TimelineColumnView({
       readOnlyCssKeyRef.current = null;
       surfaceCssKeyRef.current = null;
       appliedSurfaceSigRef.current = null;
+      fontCssKeyRef.current = null;
+      appliedFontPresetRef.current = null;
       try {
         const currentUrl = webview.getURL();
         notifyReadIfOnInboxUrl(currentUrl);
@@ -758,6 +786,7 @@ export function TimelineColumnView({
     column.compactMode,
     column.readOnly,
     resolvedTheme,
+    webviewFontPreset,
     unifyBackgroundTheme,
     isElectronRuntime,
   ]);

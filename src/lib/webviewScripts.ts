@@ -1,6 +1,7 @@
 export {
   getUnifiedSurfaceCss,
   getForcedSurfaceCss,
+  getWebViewFontCss,
   buildDetectPagePolarityScript,
 } from './webview/surfaceCss';
 

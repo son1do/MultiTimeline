@@ -1,4 +1,8 @@
-import type { ResolvedTheme, ServiceKind } from '../../../shared/types';
+import type {
+  ResolvedTheme,
+  ServiceKind,
+  WebViewFontPreset,
+} from '../../../shared/types';
 
 const SURFACE_PALETTES: Record<
   ResolvedTheme,
@@ -533,6 +537,47 @@ export function buildDetectPagePolarityScript(service: ServiceKind): string {
         return 'unknown';
       }
     })();
+  `;
+}
+
+const WEBVIEW_FONT_STACKS: Record<Exclude<WebViewFontPreset, 'default'>, string> = {
+  'yu-gothic':
+    '"Yu Gothic UI", "Yu Gothic", "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif',
+  'biz-udpgothic':
+    '"BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Segoe UI", sans-serif',
+  meiryo: '"Meiryo", "Yu Gothic UI", "Segoe UI", sans-serif',
+  'system-sans':
+    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic UI", sans-serif',
+};
+
+export function getWebViewFontCss(preset: WebViewFontPreset | undefined): string | null {
+  if (!preset || preset === 'default') {
+    return null;
+  }
+  const stack = WEBVIEW_FONT_STACKS[preset];
+  if (!stack) {
+    return null;
+  }
+  return `
+    html,
+    body,
+    button,
+    input,
+    textarea,
+    select,
+    article,
+    p,
+    [data-testid="tweetText"],
+    [data-testid="postText"] {
+      font-family: ${stack} !important;
+    }
+
+    code,
+    pre,
+    kbd,
+    samp {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Cascadia Mono", monospace !important;
+    }
   `;
 }
 

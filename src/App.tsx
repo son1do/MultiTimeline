@@ -1971,6 +1971,7 @@ export function App() {
               mutedKeywords={workspace.mutedKeywords ?? []}
               urlBookmarks={workspace.urlBookmarks ?? []}
               resolvedTheme={resolvedTheme}
+              webviewFontPreset={workspace.webviewFontPreset ?? 'default'}
               unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
               index={visibleIndex >= 0 ? visibleIndex : 0}
               totalCount={visibleColumns.length}
@@ -2150,6 +2151,7 @@ export function App() {
       <SettingsDialog
         open={settingsOpen}
         theme={workspace.theme}
+        webviewFontPreset={workspace.webviewFontPreset ?? 'default'}
         minimizeToTray={Boolean(workspace.minimizeToTray)}
         unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
         quietColumnHeaders={Boolean(workspace.quietColumnHeaders)}
@@ -2158,6 +2160,12 @@ export function App() {
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
         onSelectTheme={handleSelectTheme}
+        onSelectWebViewFontPreset={(preset) => {
+          setWorkspace((prev) =>
+            prev ? { ...prev, webviewFontPreset: preset } : prev
+          );
+          showToast('タイムラインの統一フォントを変更しました');
+        }}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
         onToggleQuietColumnHeaders={handleToggleQuietColumnHeaders}

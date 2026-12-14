@@ -39,6 +39,13 @@ export type ResolvedTheme = 'dark' | 'slate' | 'light' | 'paper';
 
 export type ThemeMode = ResolvedTheme | 'system';
 
+export type WebViewFontPreset =
+  | 'default'
+  | 'yu-gothic'
+  | 'biz-udpgothic'
+  | 'meiryo'
+  | 'system-sans';
+
 
 export interface AccountProfile {
   id: string;
@@ -178,6 +185,7 @@ export interface UrlBookmark {
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
+  webviewFontPreset?: WebViewFontPreset;
   unifyBackgroundTheme?: boolean;
   quietColumnHeaders?: boolean;
   sleepHiddenColumns?: boolean;

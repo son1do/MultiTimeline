@@ -20,6 +20,7 @@ import type {
   NotificationPreferences,
   NotificationSoundPreset,
   ThemeMode,
+  WebViewFontPreset,
   WorkspaceBackupInfo,
 } from '../../shared/types';
 import { THEME_META } from '../../shared/types';
@@ -39,6 +40,7 @@ type SettingsTabId =
 interface SettingsDialogProps {
   open: boolean;
   theme: ThemeMode;
+  webviewFontPreset: WebViewFontPreset;
   minimizeToTray: boolean;
   unifyBackgroundTheme: boolean;
   quietColumnHeaders: boolean;
@@ -47,6 +49,7 @@ interface SettingsDialogProps {
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
   onSelectTheme: (theme: ThemeMode) => void;
+  onSelectWebViewFontPreset: (preset: WebViewFontPreset) => void;
   onToggleMinimizeToTray: () => void;
   onToggleUnifyBackgroundTheme: () => void;
   onToggleQuietColumnHeaders: () => void;
@@ -65,6 +68,7 @@ interface SettingsDialogProps {
 export function SettingsDialog({
   open,
   theme,
+  webviewFontPreset,
   minimizeToTray,
   unifyBackgroundTheme,
   quietColumnHeaders,
@@ -73,6 +77,7 @@ export function SettingsDialog({
   notificationPreferences,
   onClose,
   onSelectTheme,
+  onSelectWebViewFontPreset,
   onToggleMinimizeToTray,
   onToggleUnifyBackgroundTheme,
   onToggleQuietColumnHeaders,
@@ -471,6 +476,34 @@ export function SettingsDialog({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          <span className="pref-section-title" style={{ marginTop: '14px' }}>
+            タイムライン統一フォント
+          </span>
+          <div className="pref-card">
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">WebView 表示フォント</span>
+                <span className="field-hint">
+                  X・Bluesky・Reddit 等の表示フォントを統一して読みやすく揃えます。
+                </span>
+              </div>
+              <select
+                className="select-input"
+                value={webviewFontPreset}
+                aria-label="タイムライン統一フォント"
+                onChange={(e) =>
+                  onSelectWebViewFontPreset(e.target.value as WebViewFontPreset)
+                }
+              >
+                <option value="default">各 SNS の標準フォント</option>
+                <option value="yu-gothic">游ゴシック UI（Yu Gothic UI）</option>
+                <option value="biz-udpgothic">BIZ UDPゴシック</option>
+                <option value="meiryo">メイリオ（Meiryo）</option>
+                <option value="system-sans">システムサンセリフ</option>
+              </select>
             </div>
           </div>
         </section>
