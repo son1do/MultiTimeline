@@ -137,6 +137,9 @@ const desktopBridge: DesktopBridge = {
     };
   },
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  getMemoryMetrics: () => ipcRenderer.invoke('app:getMemoryMetrics'),
+  reloadWebContents: (webContentsId: number) =>
+    ipcRenderer.invoke('app:reloadWebContents', webContentsId),
   getPlatform: () => process.platform,
 };
 

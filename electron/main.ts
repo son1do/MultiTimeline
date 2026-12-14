@@ -9,14 +9,17 @@ import {
   session,
   shell,
   Tray,
+  webContents,
 } from 'electron';
 import * as path from 'node:path';
 import type {
   AccountProfile,
+  AppMemoryMetrics,
   AppShortcutAction,
   DesktopNotificationPayload,
   ResolvedTheme,
   ThemeMode,
+  WebViewMemoryEntry,
 } from '../shared/types';
 import {
   getAccountService,
@@ -670,6 +673,61 @@ ipcMain.handle('startup:set', async (_event, enabled: boolean): Promise<boolean>
 });
 
 ipcMain.handle('app:checkUpdate', () => checkForAppUpdate());
+
+ipcMain.handle('app:getMemoryMetrics', (): AppMemoryMetrics => {
+  const metrics = app.getAppMetrics();
+  const pidMemory = new Map<number, number>();
+  let totalWorkingSetKB = 0;
+  for (const proc of metrics) {
+    const kb = Math.max(0, Math.round(proc.memory?.workingSetSize ?? 0));
+    pidMemory.set(proc.pid, kb);
+    totalWorkingSetKB += kb;
+  }
+
+  const webviews: WebViewMemoryEntry[] = [];
+  const countedWebviewPids = new Set<number>();
+  let webviewWorkingSetKB = 0;
+
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc.isDestroyed() || wc.getType() !== 'webview') {
+      continue;
+    }
+    const pid = wc.getOSProcessId();
+    const kb = pidMemory.get(pid) ?? 0;
+    if (!countedWebviewPids.has(pid)) {
+      countedWebviewPids.add(pid);
+      webviewWorkingSetKB += kb;
+    }
+    webviews.push({
+      webContentsId: wc.id,
+      url: wc.getURL(),
+      title: wc.getTitle() || wc.getURL(),
+      workingSetKB: kb,
+    });
+  }
+
+  webviews.sort((a, b) => b.workingSetKB - a.workingSetKB);
+
+  return {
+    totalWorkingSetKB,
+    processCount: metrics.length,
+    webviewWorkingSetKB,
+    webviews,
+    sampledAt: Date.now(),
+  };
+});
+
+ipcMain.handle('app:reloadWebContents', (_event, webContentsId: number): boolean => {
+  if (typeof webContentsId !== 'number' || !Number.isFinite(webContentsId)) {
+    return false;
+  }
+  const target = webContents.fromId(webContentsId);
+  if (!target || target.isDestroyed() || target.getType() !== 'webview') {
+    return false;
+  }
+  target.reloadIgnoringCache();
+  return true;
+});
 
 app.setAppUserModelId(APP_USER_MODEL_ID);
 

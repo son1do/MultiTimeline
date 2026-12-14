@@ -246,7 +246,24 @@ export interface DesktopBridge {
     listener: (payload: NotificationClickPayload) => void
   ) => () => void;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
+  getMemoryMetrics: () => Promise<AppMemoryMetrics>;
+  reloadWebContents: (webContentsId: number) => Promise<boolean>;
   getPlatform: () => string;
+}
+
+export interface WebViewMemoryEntry {
+  webContentsId: number;
+  url: string;
+  title: string;
+  workingSetKB: number;
+}
+
+export interface AppMemoryMetrics {
+  totalWorkingSetKB: number;
+  processCount: number;
+  webviewWorkingSetKB: number;
+  webviews: WebViewMemoryEntry[];
+  sampledAt: number;
 }
 
 export interface WorkspaceBackupInfo {

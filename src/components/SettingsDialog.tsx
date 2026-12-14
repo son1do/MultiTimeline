@@ -14,6 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type {
+  AppMemoryMetrics,
   AppUpdateInfo,
   NotificationPreferences,
   ThemeMode,
@@ -92,7 +93,21 @@ export function SettingsDialog({
   const [backups, setBackups] = useState<WorkspaceBackupInfo[]>([]);
   const [confirmingRestoreId, setConfirmingRestoreId] = useState<string | null>(null);
   const [restoringBackupId, setRestoringBackupId] = useState<string | null>(null);
+  const [memoryMetrics, setMemoryMetrics] = useState<AppMemoryMetrics | null>(null);
+  const [loadingMemory, setLoadingMemory] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const loadMemoryMetrics = () => {
+    if (!window.desktop) {
+      return;
+    }
+    setLoadingMemory(true);
+    void window.desktop
+      .getMemoryMetrics()
+      .then((data) => setMemoryMetrics(data))
+      .catch(() => setMemoryMetrics(null))
+      .finally(() => setLoadingMemory(false));
+  };
 
   const loadBackupList = () => {
     if (!window.desktop) {
@@ -125,6 +140,7 @@ export function SettingsDialog({
           setAutoStartLoaded(true);
         });
       loadBackupList();
+      loadMemoryMetrics();
     }
   }, [open, mutedKeywords]);
 
@@ -311,6 +327,80 @@ export function SettingsDialog({
               <span>非表示アカウントのカラムを休止してメモリを節約する（再表示時に再読み込み）</span>
             </label>
           </div>
+
+          {window.desktop && (
+            <>
+              <span className="pref-section-title" style={{ marginTop: '14px' }}>
+                メモリ使用量モニター
+              </span>
+              <div className="pref-card">
+                <div className="pref-row">
+                  <div className="pref-row-copy">
+                    <span className="pref-row-label">
+                      {memoryMetrics
+                        ? `合計 ${Math.round(memoryMetrics.totalWorkingSetKB / 1024)} MB（WebView ${Math.round(memoryMetrics.webviewWorkingSetKB / 1024)} MB · ${memoryMetrics.processCount} プロセス）`
+                        : 'メモリ使用量を取得中…'}
+                    </span>
+                    <span className="field-hint">
+                      動作が重いカラムをキャッシュ無視で再読み込みし、メモリをリフレッシュできます。
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={loadingMemory}
+                    onClick={loadMemoryMetrics}
+                  >
+                    <RefreshCw size={12} strokeWidth={1.8} />
+                    <span>更新</span>
+                  </button>
+                </div>
+
+                {memoryMetrics && memoryMetrics.webviews.length > 0 && (
+                  <div className="backup-history-list">
+                    {memoryMetrics.webviews.map((wv) => {
+                      let hostLabel = wv.url;
+                      try {
+                        const parsed = new URL(wv.url);
+                        hostLabel = `${parsed.hostname}${parsed.pathname === '/' ? '' : parsed.pathname}`;
+                      } catch {
+                        // Keep raw url
+                      }
+                      return (
+                        <div key={wv.webContentsId} className="backup-history-row">
+                          <div className="backup-history-meta">
+                            <span className="backup-history-time" title={wv.title}>
+                              {wv.title.slice(0, 36)}
+                            </span>
+                            <span className="backup-history-counts" title={wv.url}>
+                              {Math.round(wv.workingSetKB / 1024)} MB · {hostLabel.slice(0, 38)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn backup-restore-btn"
+                            onClick={() => {
+                              void window.desktop
+                                ?.reloadWebContents(wv.webContentsId)
+                                .then((ok) => {
+                                  if (ok) {
+                                    setStatusMessage('カラムをキャッシュ無視で再読み込みしました');
+                                    window.setTimeout(loadMemoryMetrics, 1200);
+                                  }
+                                });
+                            }}
+                          >
+                            <RefreshCw size={11} strokeWidth={1.8} />
+                            <span>解放</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </section>
         )}
 
