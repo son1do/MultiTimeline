@@ -14,6 +14,10 @@ updates:
     reviewers:
       - son1do
     groups:
+      vite-ecosystem:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
       npm-minor-and-patch:
         update-types:
           - minor
