@@ -415,3 +415,35 @@
   color: var(--accent-readonly-text);
 }
 
+.topbar-bell-ring {
+  transform-origin: top center;
+  animation: topbar-bell-swing 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes topbar-bell-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(14deg);
+  }
+  42% {
+    transform: rotate(-12deg);
+  }
+  65% {
+    transform: rotate(7deg);
+  }
+  84% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar-bell-ring {
+    animation: none;
+  }
+}
+

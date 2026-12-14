@@ -254,8 +254,9 @@
 .notif-history-item {
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
+  padding: 10px 12px 10px 10px;
   border: none;
+  border-left: 2px solid color-mix(in srgb, var(--notif-accent, var(--border-strong)) 45%, transparent);
   border-bottom: 1px solid var(--border-subtle);
   background: transparent;
   color: var(--text-primary);
@@ -263,7 +264,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
 .notif-history-item:hover {
@@ -272,6 +273,13 @@
 
 .notif-history-item[data-unread='true'] {
   background: var(--bg-elevated);
+  border-left: 3px solid var(--notif-accent, var(--focus-ring));
+  padding-left: 9px;
+}
+
+.notif-history-item[data-unread='true'] .notif-history-time {
+  color: var(--text-secondary);
+  font-weight: 600;
 }
 
 .notif-history-item[data-unread='true']:hover {

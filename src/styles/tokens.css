@@ -147,3 +147,28 @@ select:focus-visible {
   background: var(--bg-canvas);
 }
 
+:root[data-theme-switching='true'] .app-shell,
+:root[data-theme-switching='true'] .topbar,
+:root[data-theme-switching='true'] .deck-stage,
+:root[data-theme-switching='true'] .timeline-column,
+:root[data-theme-switching='true'] .column-header,
+:root[data-theme-switching='true'] .notif-drawer,
+:root[data-theme-switching='true'] .modal-dialog {
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme-switching='true'] .app-shell,
+  :root[data-theme-switching='true'] .topbar,
+  :root[data-theme-switching='true'] .deck-stage,
+  :root[data-theme-switching='true'] .timeline-column,
+  :root[data-theme-switching='true'] .column-header,
+  :root[data-theme-switching='true'] .notif-drawer,
+  :root[data-theme-switching='true'] .modal-dialog {
+    transition: none;
+  }
+}
+

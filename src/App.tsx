@@ -172,6 +172,7 @@ export function App() {
       return;
     }
     const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    let themeSwitchTimer: number | null = null;
     const applyResolvedTheme = () => {
       const resolved: ResolvedTheme =
         workspace.theme === 'system'
@@ -179,6 +180,17 @@ export function App() {
             ? 'light'
             : 'dark'
           : workspace.theme;
+      const prevTheme = document.documentElement.dataset.theme;
+      if (prevTheme && prevTheme !== resolved) {
+        document.documentElement.dataset.themeSwitching = 'true';
+        if (themeSwitchTimer !== null) {
+          window.clearTimeout(themeSwitchTimer);
+        }
+        themeSwitchTimer = window.setTimeout(() => {
+          themeSwitchTimer = null;
+          delete document.documentElement.dataset.themeSwitching;
+        }, 210);
+      }
       document.documentElement.dataset.theme = resolved;
       setResolvedTheme(resolved);
       if (window.desktop) {
@@ -193,6 +205,9 @@ export function App() {
       mediaQuery.addEventListener('change', applyResolvedTheme);
     }
     return () => {
+      if (themeSwitchTimer !== null) {
+        window.clearTimeout(themeSwitchTimer);
+      }
       mediaQuery.removeEventListener('change', applyResolvedTheme);
     };
   }, [workspace?.theme]);

@@ -116,6 +116,8 @@ export function TopBar({
   const hoverCardTimerRef = useRef<number | null>(null);
   const prevTotalsRef = useRef<Record<string, number>>({});
   const pulseTickRef = useRef<Record<string, number>>({});
+  const prevBellUnreadRef = useRef<number | null>(null);
+  const bellRingTickRef = useRef<number>(0);
 
   const scheduleAccountPopover = (
     event: React.MouseEvent<HTMLElement>,
@@ -170,6 +172,14 @@ export function TopBar({
     prevTotalsRef.current[account.id] = total;
   }
   const hasAnyUnread = totalAccountUnread > 0 || notificationHistoryUnreadCount > 0;
+  const combinedBellUnread = totalAccountUnread + notificationHistoryUnreadCount;
+  if (
+    prevBellUnreadRef.current !== null &&
+    combinedBellUnread > prevBellUnreadRef.current
+  ) {
+    bellRingTickRef.current += 1;
+  }
+  prevBellUnreadRef.current = combinedBellUnread;
 
   const updatePresetIndicator = useCallback(() => {
     const strip = presetStripRef.current;
@@ -517,7 +527,12 @@ export function TopBar({
           }
           aria-label="通知履歴を開く"
         >
-          <Bell size={14} strokeWidth={1.75} />
+          <Bell
+            key={`bell-${bellRingTickRef.current}`}
+            size={14}
+            strokeWidth={1.75}
+            className={bellRingTickRef.current > 0 ? 'topbar-bell-ring' : undefined}
+          />
           {notificationHistoryUnreadCount > 0 && (
             <span className="icon-btn-badge" aria-hidden="true">
               {notificationHistoryUnreadCount > 99

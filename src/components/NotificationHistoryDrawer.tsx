@@ -329,6 +329,7 @@ export function NotificationHistoryDrawer({
                     type="button"
                     className="notif-history-item"
                     data-unread={!entry.read}
+                    style={{ '--notif-accent': accent.hex } as React.CSSProperties}
                     onClick={() => onSelectEntry(entry)}
                   >
                     <div className="notif-history-item-top">
