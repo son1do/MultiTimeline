@@ -49,6 +49,8 @@ const APP_USER_MODEL_ID = 'com.multitimeline.app';
 let primaryWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
 let minimizeToTrayEnabled = false;
+let alwaysOnTopEnabled = false;
+let trayDndActive = false;
 let isAppQuitting = false;
 let cachedAccounts: AccountProfile[] = [];
 
@@ -113,6 +115,49 @@ function refreshTrayMenu(): void {
       {
         label: 'MultiTimeline を表示',
         click: () => focusPrimaryWindow(),
+      },
+      {
+        label: 'クイックポストを開く',
+        click: () => {
+          focusPrimaryWindow();
+          if (primaryWindow && !primaryWindow.isDestroyed()) {
+            primaryWindow.webContents.send('tray:action', 'open-quick-post');
+          }
+        },
+      },
+      {
+        label: 'すべて再読み込み',
+        click: () => {
+          if (primaryWindow && !primaryWindow.isDestroyed()) {
+            primaryWindow.webContents.send('tray:action', 'reload-all');
+          }
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'おやすみモード（通知一時停止）',
+        type: 'checkbox',
+        checked: trayDndActive,
+        click: () => {
+          if (primaryWindow && !primaryWindow.isDestroyed()) {
+            primaryWindow.webContents.send('tray:action', 'toggle-dnd');
+          }
+        },
+      },
+      {
+        label: '常に最前面に表示',
+        type: 'checkbox',
+        checked: alwaysOnTopEnabled,
+        click: (menuItem) => {
+          alwaysOnTopEnabled = Boolean(menuItem.checked);
+          if (primaryWindow && !primaryWindow.isDestroyed()) {
+            primaryWindow.setAlwaysOnTop(alwaysOnTopEnabled);
+            primaryWindow.webContents.send(
+              'window:alwaysOnTopChanged',
+              alwaysOnTopEnabled
+            );
+          }
+        },
       },
       {
         label: '閉じるボタンでトレイに常駐',
@@ -559,6 +604,20 @@ ipcMain.handle(
 
 ipcMain.handle('tray:setMinimizeToTray', async (_event, enabled: boolean): Promise<void> => {
   minimizeToTrayEnabled = Boolean(enabled);
+  refreshTrayMenu();
+});
+
+ipcMain.handle('window:setAlwaysOnTop', async (_event, enabled: boolean): Promise<boolean> => {
+  alwaysOnTopEnabled = Boolean(enabled);
+  if (primaryWindow && !primaryWindow.isDestroyed()) {
+    primaryWindow.setAlwaysOnTop(alwaysOnTopEnabled);
+  }
+  refreshTrayMenu();
+  return alwaysOnTopEnabled;
+});
+
+ipcMain.handle('tray:setDndState', async (_event, active: boolean): Promise<void> => {
+  trayDndActive = Boolean(active);
   refreshTrayMenu();
 });
 

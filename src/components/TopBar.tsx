@@ -12,6 +12,8 @@ import {
   Monitor,
   Moon,
   PenSquare,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
   Search,
@@ -44,6 +46,7 @@ interface TopBarProps {
   hiddenAccountIds: string[];
   theme: ThemeMode;
   minimizeToTray: boolean;
+  alwaysOnTop: boolean;
   onSelectPreset: (presetId: string) => void;
   onOpenPresetManager: () => void;
   onToggleAccountVisibility: (accountId: string) => void;
@@ -68,6 +71,7 @@ interface TopBarProps {
   onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
   onToggleMinimizeToTray: () => void;
+  onToggleAlwaysOnTop: () => void;
   onToggleTheme: () => void;
 }
 
@@ -80,6 +84,7 @@ export function TopBar({
   hiddenAccountIds,
   theme,
   minimizeToTray,
+  alwaysOnTop,
   onSelectPreset,
   onOpenPresetManager,
   onToggleAccountVisibility,
@@ -104,6 +109,7 @@ export function TopBar({
   onOpenSettings,
   onOpenShortcutsHelp,
   onToggleMinimizeToTray,
+  onToggleAlwaysOnTop,
   onToggleTheme,
 }: TopBarProps) {
   const presetStripRef = useRef<HTMLDivElement | null>(null);
@@ -723,6 +729,21 @@ export function TopBar({
           aria-label="キーボードショートカット一覧"
         >
           <Keyboard size={14} strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          data-active={alwaysOnTop}
+          onClick={onToggleAlwaysOnTop}
+          title={alwaysOnTop ? '最前面固定を解除' : '常に最前面に表示'}
+          aria-label={alwaysOnTop ? '最前面固定を解除' : '常に最前面に表示'}
+        >
+          {alwaysOnTop ? (
+            <PinOff size={14} strokeWidth={1.8} />
+          ) : (
+            <Pin size={14} strokeWidth={1.75} />
+          )}
         </button>
 
         <button

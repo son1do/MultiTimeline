@@ -269,6 +269,19 @@ export function App() {
     if (!workspace) {
       return;
     }
+    void window.desktop
+      ?.setAlwaysOnTop(Boolean(workspace.alwaysOnTop))
+      .catch(() => {});
+  }, [workspace?.alwaysOnTop]);
+
+  useEffect(() => {
+    void window.desktop?.setTrayDndState(dndActive).catch(() => {});
+  }, [dndActive]);
+
+  useEffect(() => {
+    if (!workspace) {
+      return;
+    }
     latestWorkspaceRef.current = workspace;
     hasPendingSaveRef.current = true;
 
@@ -308,6 +321,32 @@ export function App() {
     });
     const unsubscribeTray = window.desktop?.onMinimizeToTrayChanged((enabled) => {
       setWorkspace((prev) => (prev ? { ...prev, minimizeToTray: enabled } : prev));
+    });
+    const unsubscribeAlwaysOnTop = window.desktop?.onAlwaysOnTopChanged((enabled) => {
+      setWorkspace((prev) => (prev ? { ...prev, alwaysOnTop: enabled } : prev));
+    });
+    const unsubscribeTrayAction = window.desktop?.onTrayAction((action) => {
+      if (action === 'reload-all') {
+        extendNotifyWarmup(8000);
+        setReloadSignal((n) => n + 1);
+      } else if (action === 'open-quick-post') {
+        setQuickPostOpen(true);
+      } else if (action === 'toggle-dnd') {
+        const now = Date.now();
+        setDndClockTick(now);
+        setWorkspace((prev) => {
+          if (!prev) {
+            return prev;
+          }
+          const isCurrentlyActive =
+            prev.dndUntil === -1 ||
+            (typeof prev.dndUntil === 'number' && prev.dndUntil > now);
+          return {
+            ...prev,
+            dndUntil: isCurrentlyActive ? null : -1,
+          };
+        });
+      }
     });
     const unsubscribeOpenInAccount = window.desktop?.onOpenUrlInAccount(
       ({ accountId, url }) => {
@@ -408,6 +447,8 @@ export function App() {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
       unsubscribeResume?.();
       unsubscribeTray?.();
+      unsubscribeAlwaysOnTop?.();
+      unsubscribeTrayAction?.();
       unsubscribeOpenInAccount?.();
       unsubscribeNotificationClick?.();
       if (highlightTimerRef.current !== null) {
@@ -1601,6 +1642,14 @@ export function App() {
     applyThemeChange(nextTheme);
   };
 
+  const handleToggleAlwaysOnTop = () => {
+    const next = !Boolean(workspace.alwaysOnTop);
+    setWorkspace((prev) => (prev ? { ...prev, alwaysOnTop: next } : prev));
+    showToast(
+      next ? '常に最前面に表示をオンにしました' : '常に最前面に表示をオフにしました'
+    );
+  };
+
   const handleToggleTheme = () => {
     const order: ThemeMode[] = ['dark', 'slate', 'light', 'paper', 'system'];
     const idx = order.indexOf(workspace.theme);
@@ -1671,6 +1720,8 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsOpen(true)}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
+        alwaysOnTop={Boolean(workspace.alwaysOnTop)}
+        onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
         onToggleTheme={handleToggleTheme}
       />
 

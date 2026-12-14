@@ -8,6 +8,7 @@ import type {
   ResolvedTheme,
   ServiceKind,
   ThemeMode,
+  TrayActionPayload,
   WebViewZoomChangedPayload,
   WorkspaceState,
 } from '../shared/types';
@@ -44,6 +45,10 @@ const desktopBridge: DesktopBridge = {
   }) => ipcRenderer.invoke('account:openLoginWindow', params),
   setMinimizeToTray: (enabled: boolean) =>
     ipcRenderer.invoke('tray:setMinimizeToTray', enabled),
+  setAlwaysOnTop: (enabled: boolean) =>
+    ipcRenderer.invoke('window:setAlwaysOnTop', enabled),
+  setTrayDndState: (active: boolean) =>
+    ipcRenderer.invoke('tray:setDndState', active),
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) =>
     ipcRenderer.invoke('tray:setUnreadBadge', hasUnread, count),
   setWindowThemeOverlay: (resolvedTheme: ResolvedTheme, themeMode?: ThemeMode) =>
@@ -75,6 +80,24 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.on('tray:minimizeToTrayChanged', wrapped);
     return () => {
       ipcRenderer.removeListener('tray:minimizeToTrayChanged', wrapped);
+    };
+  },
+  onAlwaysOnTopChanged: (listener: (enabled: boolean) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, enabled: boolean) => {
+      listener(Boolean(enabled));
+    };
+    ipcRenderer.on('window:alwaysOnTopChanged', wrapped);
+    return () => {
+      ipcRenderer.removeListener('window:alwaysOnTopChanged', wrapped);
+    };
+  },
+  onTrayAction: (listener: (action: TrayActionPayload) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, action: TrayActionPayload) => {
+      listener(action);
+    };
+    ipcRenderer.on('tray:action', wrapped);
+    return () => {
+      ipcRenderer.removeListener('tray:action', wrapped);
     };
   },
   onOpenUrlInAccount: (listener: (payload: OpenUrlInAccountPayload) => void) => {

@@ -178,6 +178,7 @@ export interface WorkspaceState {
   quietColumnHeaders?: boolean;
   sleepHiddenColumns?: boolean;
   minimizeToTray?: boolean;
+  alwaysOnTop?: boolean;
   /** null/undefined: OFF, -1: 手動解除まで ON, >0: 指定時刻(ms)まで ON */
   dndUntil?: number | null;
   mutedKeywords?: string[];
@@ -188,6 +189,8 @@ export interface WorkspaceState {
   activePresetId?: string;
   urlBookmarks?: UrlBookmark[];
 }
+
+export type TrayActionPayload = 'toggle-dnd' | 'reload-all' | 'open-quick-post';
 
 export interface OpenUrlInAccountPayload {
   accountId: string;
@@ -221,6 +224,8 @@ export interface DesktopBridge {
     url: string;
   }) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
+  setAlwaysOnTop: (enabled: boolean) => Promise<boolean>;
+  setTrayDndState: (active: boolean) => Promise<void>;
   setTrayUnreadBadge: (hasUnread: boolean, count?: number) => Promise<void>;
   setWindowThemeOverlay: (
     resolvedTheme: ResolvedTheme,
@@ -231,6 +236,8 @@ export interface DesktopBridge {
   onAppShortcut: (listener: (action: AppShortcutAction) => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
   onMinimizeToTrayChanged: (listener: (enabled: boolean) => void) => () => void;
+  onAlwaysOnTopChanged: (listener: (enabled: boolean) => void) => () => void;
+  onTrayAction: (listener: (action: TrayActionPayload) => void) => () => void;
   onOpenUrlInAccount: (listener: (payload: OpenUrlInAccountPayload) => void) => () => void;
   onWebViewZoomChanged: (
     listener: (payload: WebViewZoomChangedPayload) => void
