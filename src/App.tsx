@@ -101,6 +101,7 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
+  const [dndClockTick, setDndClockTick] = useState<number>(() => Date.now());
   const { toastState, showToast, dismissToast } = useToast();
   const { isOffline, onlineRecoverSignal } = useNetworkStatus(showToast);
   const {
@@ -151,6 +152,33 @@ export function App() {
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
 
+  const dndUntil = workspace?.dndUntil ?? null;
+  const dndActive =
+    dndUntil === -1 || (typeof dndUntil === 'number' && dndUntil > dndClockTick);
+
+  useEffect(() => {
+    if (typeof dndUntil !== 'number' || dndUntil <= 0) {
+      return;
+    }
+    const now = Date.now();
+    if (dndUntil <= now) {
+      setWorkspace((prev) => (prev ? { ...prev, dndUntil: null } : prev));
+      return;
+    }
+    const expireTimer = window.setTimeout(() => {
+      setDndClockTick(Date.now());
+      setWorkspace((prev) => (prev ? { ...prev, dndUntil: null } : prev));
+      showToast('おやすみモードが終了しました');
+    }, dndUntil - now);
+    const tickTimer = window.setInterval(() => {
+      setDndClockTick(Date.now());
+    }, 30_000);
+    return () => {
+      window.clearTimeout(expireTimer);
+      window.clearInterval(tickTimer);
+    };
+  }, [dndUntil, showToast]);
+
   const {
     columnUnreadMap,
     unreadByAccount,
@@ -165,6 +193,7 @@ export function App() {
   } = useUnreadNotifications({
     workspace,
     latestWorkspaceRef,
+    dndActive,
     onlineRecoverSignal,
     reloadSignal,
     appendNotificationHistory,
@@ -1543,6 +1572,26 @@ export function App() {
           setNotificationHistoryOpen((prev) => !prev)
         }
         onMarkAllRead={handleMarkAllNotificationHistoryRead}
+        dndUntil={dndUntil}
+        dndActive={dndActive}
+        onSetDnd={(mode) => {
+          const now = Date.now();
+          let nextUntil: number | null = null;
+          let toastMsg = 'おやすみモードを解除しました';
+          if (mode === '30m') {
+            nextUntil = now + 30 * 60 * 1000;
+            toastMsg = 'おやすみモードをオンにしました（30分間）';
+          } else if (mode === '60m') {
+            nextUntil = now + 60 * 60 * 1000;
+            toastMsg = 'おやすみモードをオンにしました（1時間）';
+          } else if (mode === 'manual') {
+            nextUntil = -1;
+            toastMsg = 'おやすみモードをオンにしました（手動解除まで）';
+          }
+          setDndClockTick(now);
+          setWorkspace((prev) => (prev ? { ...prev, dndUntil: nextUntil } : prev));
+          showToast(toastMsg);
+        }}
         availableUpdate={updateInfo}
         onOpenUpdateRelease={() => handleOpenUpdateRelease()}
         onOpenSettings={() => setSettingsOpen(true)}

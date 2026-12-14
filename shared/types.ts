@@ -169,6 +169,8 @@ export interface WorkspaceState {
   quietColumnHeaders?: boolean;
   sleepHiddenColumns?: boolean;
   minimizeToTray?: boolean;
+  /** null/undefined: OFF, -1: 手動解除まで ON, >0: 指定時刻(ms)まで ON */
+  dndUntil?: number | null;
   mutedKeywords?: string[];
   notificationPreferences?: NotificationPreferences;
   accounts: AccountProfile[];

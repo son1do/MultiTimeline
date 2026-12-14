@@ -4,6 +4,7 @@ import {
   ArrowUpCircle,
   ArrowUpToLine,
   Bell,
+  BellOff,
   CheckCheck,
   Columns3,
   Keyboard,
@@ -59,6 +60,9 @@ interface TopBarProps {
   isNotificationHistoryOpen: boolean;
   onOpenNotificationHistory: () => void;
   onMarkAllRead: () => void;
+  dndUntil: number | null;
+  dndActive: boolean;
+  onSetDnd: (mode: 'off' | '30m' | '60m' | 'manual') => void;
   availableUpdate: AppUpdateInfo | null;
   onOpenUpdateRelease: () => void;
   onOpenSettings: () => void;
@@ -92,6 +96,9 @@ export function TopBar({
   isNotificationHistoryOpen,
   onOpenNotificationHistory,
   onMarkAllRead,
+  dndUntil,
+  dndActive,
+  onSetDnd,
   availableUpdate,
   onOpenUpdateRelease,
   onOpenSettings,
@@ -115,6 +122,8 @@ export function TopBar({
     y: number;
   } | null>(null);
   const hoverCardTimerRef = useRef<number | null>(null);
+  const [dndMenuOpen, setDndMenuOpen] = useState(false);
+  const dndMenuRef = useRef<HTMLDivElement | null>(null);
   const prevTotalsRef = useRef<Record<string, number>>({});
   const pulseTickRef = useRef<Record<string, number>>({});
   const prevBellUnreadRef = useRef<number | null>(null);
@@ -160,6 +169,42 @@ export function TopBar({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!dndMenuOpen) {
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (dndMenuRef.current && !dndMenuRef.current.contains(event.target as Node)) {
+        setDndMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDndMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [dndMenuOpen]);
+
+  const dndRemainingLabel = (() => {
+    if (!dndActive) {
+      return null;
+    }
+    if (dndUntil === -1) {
+      return '手動';
+    }
+    if (typeof dndUntil === 'number' && dndUntil > 0) {
+      const mins = Math.max(1, Math.ceil((dndUntil - Date.now()) / 60_000));
+      return `${mins}分`;
+    }
+    return null;
+  })();
 
   let totalAccountUnread = 0;
   for (const account of accounts) {
@@ -553,6 +598,85 @@ export function TopBar({
         >
           <CheckCheck size={14} strokeWidth={1.85} />
         </button>
+
+        <div className="dnd-menu-wrap" ref={dndMenuRef}>
+          <button
+            type="button"
+            className={dndActive ? 'dnd-pill-btn' : 'icon-btn'}
+            data-active={dndActive}
+            aria-haspopup="menu"
+            aria-expanded={dndMenuOpen}
+            onClick={() => setDndMenuOpen((prev) => !prev)}
+            title={
+              dndActive
+                ? dndUntil === -1
+                  ? 'おやすみモード ON（手動解除まで通知停止）'
+                  : `おやすみモード ON（残り約 ${dndRemainingLabel}）`
+                : 'おやすみモード（デスクトップ通知を一時停止）'
+            }
+            aria-label="おやすみモード設定"
+          >
+            <BellOff size={13} strokeWidth={1.85} />
+            {dndActive && dndRemainingLabel && (
+              <span className="dnd-pill-label">{dndRemainingLabel}</span>
+            )}
+          </button>
+
+          {dndMenuOpen && (
+            <div className="dnd-popover-menu" role="menu">
+              <div className="dnd-popover-header">おやすみモード（通知停止）</div>
+              <button
+                type="button"
+                className="column-context-item"
+                role="menuitem"
+                onClick={() => {
+                  onSetDnd('30m');
+                  setDndMenuOpen(false);
+                }}
+              >
+                <span>30 分間おやすみ</span>
+              </button>
+              <button
+                type="button"
+                className="column-context-item"
+                role="menuitem"
+                onClick={() => {
+                  onSetDnd('60m');
+                  setDndMenuOpen(false);
+                }}
+              >
+                <span>1 時間おやすみ</span>
+              </button>
+              <button
+                type="button"
+                className="column-context-item"
+                role="menuitem"
+                onClick={() => {
+                  onSetDnd('manual');
+                  setDndMenuOpen(false);
+                }}
+              >
+                <span>手動解除までおやすみ</span>
+              </button>
+              {dndActive && (
+                <>
+                  <div className="column-context-divider" />
+                  <button
+                    type="button"
+                    className="column-context-item"
+                    role="menuitem"
+                    onClick={() => {
+                      onSetDnd('off');
+                      setDndMenuOpen(false);
+                    }}
+                  >
+                    <span>おやすみモードを解除</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         <button
           type="button"

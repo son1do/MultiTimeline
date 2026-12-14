@@ -23,6 +23,7 @@ const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
 interface UseUnreadNotificationsParams {
   workspace: WorkspaceState | null;
   latestWorkspaceRef: React.MutableRefObject<WorkspaceState | null>;
+  dndActive: boolean;
   onlineRecoverSignal: number;
   reloadSignal: number;
   appendNotificationHistory: (batch: NotificationHistoryEntry[]) => void;
@@ -35,11 +36,14 @@ interface UseUnreadNotificationsParams {
 export function useUnreadNotifications({
   workspace,
   latestWorkspaceRef,
+  dndActive,
   onlineRecoverSignal,
   reloadSignal,
   appendNotificationHistory,
   markHistoryAccountKindRead,
 }: UseUnreadNotificationsParams) {
+  const dndActiveRef = useRef(dndActive);
+  dndActiveRef.current = dndActive;
   const [columnUnreadMap, setColumnUnreadMap] = useState<
     Record<string, { accountId: string; counts: UnreadCounts }>
   >({});
@@ -168,7 +172,7 @@ export function useUnreadNotifications({
         silent = notificationPreferences.silentDm;
       }
 
-      if (window.desktop) {
+      if (window.desktop && !dndActiveRef.current) {
         void window.desktop
           .showNotification({
             title,
@@ -220,12 +224,16 @@ export function useUnreadNotifications({
     if (!window.desktop) {
       return;
     }
+    if (dndActive) {
+      void window.desktop.setTrayUnreadBadge(false, 0).catch(() => {});
+      return;
+    }
     let totalUnread = 0;
     for (const counts of Object.values(unreadByAccount)) {
       totalUnread += counts.notifications + counts.dm;
     }
     void window.desktop.setTrayUnreadBadge(totalUnread > 0, totalUnread).catch(() => {});
-  }, [unreadByAccount]);
+  }, [unreadByAccount, dndActive]);
 
   const handleReportUnreadCounts = useCallback(
     (columnId: string, accountId: string, rawCounts: UnreadCounts) => {
@@ -434,7 +442,7 @@ export function useUnreadNotifications({
           : `[${account.name}] ${categoryLabel} ほか ${matched.length} 件`;
       const body = first.summary;
 
-      if (window.desktop) {
+      if (window.desktop && !dndActiveRef.current) {
         void window.desktop
           .showNotification({
             title,
