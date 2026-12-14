@@ -116,14 +116,57 @@ export const GENERIC_READ_UNREAD_COUNTS_SCRIPT = `
     pathname.startsWith('/inbox') ||
     pathname.startsWith('/conversations');
 
+  const parseBadgeCount = (selectors) => {
+    for (const selector of selectors) {
+      const nodes = document.querySelectorAll(selector);
+      for (const el of nodes) {
+        const ariaNodes = [el, ...el.querySelectorAll('[aria-label]')];
+        for (const node of ariaNodes) {
+          const label = node.getAttribute('aria-label') || '';
+          const match = label.match(/(\\d+)\\s*\\+?\\s*(?:件|unread|new|message)/i);
+          if (match) {
+            return Number.parseInt(match[1], 10) || 0;
+          }
+        }
+        const badgeCandidates = el.querySelectorAll('span, div');
+        for (const badge of badgeCandidates) {
+          const text = (badge.textContent || '').trim();
+          if (/^\\d+\\+?$/.test(text)) {
+            return Number.parseInt(text.replace('+', ''), 10) || 0;
+          }
+        }
+      }
+    }
+    return 0;
+  };
+
   let notifications = 0;
   if (!isOnNotifications) {
-    const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
-    if (titleMatch) {
-      notifications = Number.parseInt(titleMatch[1], 10) || 0;
+    notifications = parseBadgeCount([
+      'a[href="/notifications"]',
+      'a[href="/activity"]',
+      'a[href*="/accounts/activity"]',
+      'a[href="/my/notifications"]',
+    ]);
+    if (notifications === 0) {
+      const titleMatch = document.title.match(/^\\((\\d+)\\+?\\)/);
+      if (titleMatch) {
+        notifications = Number.parseInt(titleMatch[1], 10) || 0;
+      }
     }
   }
-  return { notifications, dm: isOnMessages ? 0 : 0 };
+
+  const dm = isOnMessages
+    ? 0
+    : parseBadgeCount([
+        'a[href*="/direct/inbox"]',
+        'a[href*="chat.reddit.com"]',
+        'a[href="/inbox"]',
+        'a[href="/conversations"]',
+        'a[href="/messages"]',
+      ]);
+
+  return { notifications, dm };
 })();
 `;
 

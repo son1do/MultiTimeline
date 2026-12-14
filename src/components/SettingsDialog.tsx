@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink, History, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import type {
   AppUpdateInfo,
@@ -58,6 +58,7 @@ export function SettingsDialog({
   onCheckUpdate,
   onOpenUpdateRelease,
 }: SettingsDialogProps) {
+  const prevOpenRef = useRef(false);
   const [keywordsText, setKeywordsText] = useState('');
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoaded, setAutoStartLoaded] = useState(false);
@@ -78,7 +79,9 @@ export function SettingsDialog({
   };
 
   useEffect(() => {
-    if (!open) {
+    const justOpened = open && !prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (!open || !justOpened) {
       return;
     }
     setKeywordsText(mutedKeywords.join('\n'));

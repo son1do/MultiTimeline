@@ -39,11 +39,17 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
   let workspaceSaveSeq = 0;
   let lastBackupSignature: string | null = null;
   let lastBackupAt = 0;
+  let skipNextAutoBackup = false;
 
   const maybeCreateAutoBackup = async (
     currentWorkspacePath: string,
     nextState: WorkspaceState
   ) => {
+    if (skipNextAutoBackup) {
+      skipNextAutoBackup = false;
+      lastBackupSignature = buildStructureSignature(nextState);
+      return;
+    }
     try {
       const prevRaw = await fs.readFile(currentWorkspacePath, 'utf-8');
       const prevParsed = JSON.parse(prevRaw) as WorkspaceState;
@@ -97,6 +103,7 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
         ctx.setCachedAccounts(parsed.accounts);
         ctx.refreshTrayMenu();
+        skipNextAutoBackup = true;
         return parsed;
       }
       return null;
@@ -255,6 +262,7 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
         ctx.setCachedAccounts(parsed.accounts);
         ctx.refreshTrayMenu();
+        skipNextAutoBackup = true;
         return parsed;
       }
       throw new Error('無効なバックアップJSON形式です');

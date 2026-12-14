@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   AccountProfile,
   ColumnViewKind,
@@ -33,6 +33,7 @@ export function AddColumnDialog({
   onClose,
   onSubmit,
 }: AddColumnDialogProps) {
+  const prevOpenRef = useRef(false);
   const [accountId, setAccountId] = useState<string>('');
   const [viewKind, setViewKind] = useState<ColumnViewKind>('home');
   const [customUrl, setCustomUrl] = useState('https://x.com/home');
@@ -48,23 +49,33 @@ export function AddColumnDialog({
   );
 
   useEffect(() => {
+    const justOpened = open && !prevOpenRef.current;
+    prevOpenRef.current = open;
     if (!open) {
       return;
     }
-    const targetAccount =
-      accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
-    const targetService = getAccountService(targetAccount);
-    if (targetAccount) {
-      setAccountId(targetAccount.id);
-      setReadOnly(targetAccount.defaultReadOnly);
+    if (justOpened) {
+      const targetAccount =
+        accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
+      const targetService = getAccountService(targetAccount);
+      if (targetAccount) {
+        setAccountId(targetAccount.id);
+        setReadOnly(targetAccount.defaultReadOnly);
+      }
+      setViewKind('home');
+      setCustomUrl(
+        getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
+      );
+      setWidth(440);
+      setCompactMode(true);
+      return;
     }
-    setViewKind('home');
-    setCustomUrl(
-      getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
-    );
-    setWidth(440);
-    setCompactMode(true);
-  }, [open, accounts, defaultAccountId]);
+    if (accounts.length > 0 && !accounts.some((a) => a.id === accountId)) {
+      const fallback = accounts[0];
+      setAccountId(fallback.id);
+      setReadOnly(fallback.defaultReadOnly);
+    }
+  }, [open, accounts, defaultAccountId, accountId]);
 
   const handleAccountChange = (nextAccountId: string) => {
     setAccountId(nextAccountId);

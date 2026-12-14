@@ -7,6 +7,7 @@ import type {
   WorkspaceState,
 } from '../../shared/types';
 import {
+  ACCENT_COLORS,
   clampColumnZoom,
   getAccountService,
   getServiceViewPresets,
@@ -93,7 +94,15 @@ export function createPreset(
 }
 
 export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
-  const accounts = Array.isArray(state.accounts) ? state.accounts : [];
+  const accounts = (Array.isArray(state.accounts) ? state.accounts : []).map(
+    (account) => ({
+      ...account,
+      color:
+        account?.color && account.color in ACCENT_COLORS
+          ? account.color
+          : ('cobalt' as AccentColorId),
+    })
+  );
   const validAccountIds = new Set(accounts.map((account) => account.id));
 
   const filterColumns = (cols: unknown): TimelineColumn[] =>
