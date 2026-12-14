@@ -102,11 +102,15 @@ export function getUnifiedSurfaceCss(
         main[role="main"],
         [data-testid="primaryColumn"],
         [data-testid="primaryColumn"] > div,
+        [data-testid="primaryColumn"] .r-kemksi,
+        [data-testid="primaryColumn"] .r-yfoy6g,
+        [data-testid="primaryColumn"] [role="tablist"],
         [style*="background-color: rgb(0, 0, 0)"],
         [style*="background-color: rgb(21, 32, 43)"] {
           background-color: ${bg} !important;
         }
 
+        [data-testid="primaryColumn"] .r-5zmot,
         [style*="background-color: rgba(0, 0, 0"],
         [style*="background-color: rgba(21, 32, 43"] {
           background-color: ${bgGlass} !important;
@@ -125,6 +129,8 @@ export function getUnifiedSurfaceCss(
         main[role="main"],
         [data-testid="primaryColumn"],
         [data-testid="primaryColumn"] > div,
+        [data-testid="primaryColumn"] .r-14lw9ot,
+        [data-testid="primaryColumn"] [role="tablist"],
         [style*="background-color: rgb(255, 255, 255)"] {
           background-color: ${bg} !important;
         }
