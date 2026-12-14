@@ -331,7 +331,7 @@ async function createMainWindow(): Promise<BrowserWindow> {
     y: initialWindowState.y,
     width: initialWindowState.width,
     height: initialWindowState.height,
-    minWidth: 780,
+    minWidth: 380,
     minHeight: 540,
     backgroundColor: getWindowBackgroundColor(initialTheme),
     autoHideMenuBar: true,

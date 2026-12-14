@@ -1044,3 +1044,88 @@
   transition: left 0.08s linear, width 0.08s linear;
 }
 
+/* Narrow window mobile tab mode */
+.narrow-column-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.narrow-column-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.narrow-column-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.narrow-column-tab:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.narrow-column-tab[data-active='true'] {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--tab-accent, var(--focus-ring)) 55%, transparent);
+  background: color-mix(in srgb, var(--tab-accent, var(--focus-ring)) 16%, var(--bg-surface));
+  font-weight: 600;
+}
+
+.narrow-column-tab-label {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.narrow-column-tab-unread {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--focus-ring);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+.deck-viewport[data-narrow-tabs='true'] .deck-stage {
+  overflow-x: hidden;
+}
+
+.deck-viewport[data-narrow-tabs='true'] .timeline-column[data-active='false'] {
+  display: none;
+}
+
+.deck-viewport[data-narrow-tabs='true'] .timeline-column[data-active='true'] {
+  width: 100% !important;
+  flex: 1;
+  min-width: 0;
+  border-right: none;
+}
+
+.deck-viewport[data-narrow-tabs='true'] .column-resize-handle {
+  display: none;
+}
+

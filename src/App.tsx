@@ -42,6 +42,7 @@ import {
   saveWorkspaceState,
 } from './lib/workspaceStorage';
 import { TopBar } from './components/TopBar';
+import { ServiceGlyph } from './components/ServiceGlyph';
 import { TimelineColumnView } from './components/TimelineColumnView';
 import { AddColumnDialog } from './components/AddColumnDialog';
 import { AccountManagerDialog } from './components/AccountManagerDialog';
@@ -105,6 +106,17 @@ export function App() {
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [dndClockTick, setDndClockTick] = useState<number>(() => Date.now());
+  const [isNarrowWindow, setIsNarrowWindow] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth <= 560
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsNarrowWindow(window.innerWidth <= 560);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   const { toastState, showToast, dismissToast } = useToast();
   const { isOffline, onlineRecoverSignal } = useNetworkStatus(showToast);
   const {
@@ -1734,9 +1746,53 @@ export function App() {
         </div>
       )}
 
+      {isNarrowWindow && visibleColumns.length > 1 && (
+        <nav className="narrow-column-tabs" aria-label="カラム切替タブ">
+          {visibleColumns.map((col) => {
+            const acct = accountMap.get(col.accountId);
+            const svc = getAccountService(acct);
+            const accent = acct
+              ? (ACCENT_COLORS[acct.color] ?? ACCENT_COLORS.cobalt)
+              : ACCENT_COLORS.cobalt;
+            const selectedId = visibleColumns.some((c) => c.id === activeColumnId)
+              ? activeColumnId
+              : visibleColumns[0]?.id;
+            const isTabActive = col.id === selectedId;
+            const unread = acct ? unreadByAccount[acct.id] : undefined;
+            const unreadTotal = (unread?.notifications ?? 0) + (unread?.dm ?? 0);
+            return (
+              <button
+                key={col.id}
+                type="button"
+                className="narrow-column-tab"
+                data-active={isTabActive}
+                style={{ '--tab-accent': accent.hex } as React.CSSProperties}
+                onClick={() => setActiveColumnId(col.id)}
+                title={`${acct?.name ?? ''} · ${col.customLabel || col.title}`}
+              >
+                <span
+                  className="color-dot"
+                  style={{ backgroundColor: accent.hex }}
+                />
+                <ServiceGlyph service={svc} size={11} />
+                <span className="narrow-column-tab-label">
+                  {col.customLabel || col.title}
+                </span>
+                {unreadTotal > 0 && (
+                  <span className="narrow-column-tab-unread">
+                    {unreadTotal > 99 ? '99+' : unreadTotal}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       <div
         className="deck-viewport"
         data-url-drop={externalUrlDropActive}
+        data-narrow-tabs={isNarrowWindow && visibleColumns.length > 1}
         onDragOver={(event) => {
           if (draggingColumnId) {
             return;
@@ -1977,7 +2033,13 @@ export function App() {
               totalCount={visibleColumns.length}
               isHidden={isHidden}
               sleepWhenHidden={Boolean(workspace.sleepHiddenColumns)}
-              isActive={activeColumnId === column.id}
+              isActive={
+                isNarrowWindow && visibleColumns.length > 1
+                  ? (visibleColumns.some((c) => c.id === activeColumnId)
+                      ? activeColumnId
+                      : visibleColumns[0]?.id) === column.id
+                  : activeColumnId === column.id
+              }
               isHighlighted={highlightedColumnId === column.id}
               isRemoving={removingColumnIds.includes(column.id)}
               isDragging={draggingColumnId === column.id}
