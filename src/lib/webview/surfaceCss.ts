@@ -111,8 +111,11 @@ export function getUnifiedSurfaceCss(
         }
 
         [data-testid="primaryColumn"] .r-5zmot,
-        [style*="background-color: rgba(0, 0, 0"],
-        [style*="background-color: rgba(21, 32, 43"] {
+        [style*="background-color: rgba(0, 0, 0, 0.6"],
+        [style*="background-color: rgba(0, 0, 0, 0.7"],
+        [style*="background-color: rgba(0, 0, 0, 0.8"],
+        [style*="background-color: rgba(21, 32, 43, 0.7"],
+        [style*="background-color: rgba(21, 32, 43, 0.8"] {
           background-color: ${bgGlass} !important;
         }
 
@@ -135,7 +138,8 @@ export function getUnifiedSurfaceCss(
           background-color: ${bg} !important;
         }
 
-        [style*="background-color: rgba(255, 255, 255"] {
+        [style*="background-color: rgba(255, 255, 255, 0.8"],
+        [style*="background-color: rgba(255, 255, 255, 0.9"] {
           background-color: ${bgGlass} !important;
         }
 
@@ -162,8 +166,8 @@ export function getUnifiedSurfaceCss(
           background-color: ${bg} !important;
         }
 
-        [style*="background-color: rgba(0, 0, 0"],
-        [style*="background-color: rgba(22, 30, 39"] {
+        header[style*="background-color: rgba(0, 0, 0, 0.8"],
+        header[style*="background-color: rgba(22, 30, 39, 0.8"] {
           background-color: ${bgGlass} !important;
         }
 
@@ -184,7 +188,8 @@ export function getUnifiedSurfaceCss(
           background-color: ${bg} !important;
         }
 
-        [style*="background-color: rgba(255, 255, 255"] {
+        header[style*="background-color: rgba(255, 255, 255, 0.8"],
+        header[style*="background-color: rgba(255, 255, 255, 0.9"] {
           background-color: ${bgGlass} !important;
         }
 
