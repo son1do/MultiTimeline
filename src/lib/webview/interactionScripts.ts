@@ -62,13 +62,32 @@ export const TRY_X_SOFT_REFRESH_SCRIPT = `
       continue;
     }
     const rect = el.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0 || rect.top < 0 || rect.top > 360) {
+    if (rect.width === 0 || rect.height === 0 || rect.top < 0 || rect.top > 560) {
       continue;
     }
     const text = (el.textContent || '').replace(/\\s+/g, ' ').trim();
     if (text && newPostsPattern.test(text)) {
       el.click();
       return 'soft-clicked';
+    }
+  }
+
+  if ((location.pathname || '').startsWith('/home')) {
+    const activeTab = primary.querySelector('[role="tablist"] [role="tab"][aria-selected="true"]');
+    if (activeTab instanceof HTMLElement) {
+      const hasPopup = activeTab.getAttribute('aria-haspopup');
+      const rect = activeTab.getBoundingClientRect();
+      if (
+        hasPopup !== 'menu' &&
+        hasPopup !== 'listbox' &&
+        rect.width > 0 &&
+        rect.height > 0 &&
+        rect.top >= 0 &&
+        rect.top <= 240
+      ) {
+        activeTab.click();
+        return 'tab-reclicked';
+      }
     }
   }
 
