@@ -75,21 +75,37 @@ export function decryptWorkspacePayload(
   ) {
     throw new Error('MultiTimeline 暗号化バックアップファイルではありません');
   }
+  const rawKdf = parsed.kdfParams;
+  const isPowerOfTwo = (n: number): boolean =>
+    Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
+  const MAX_SCRYPT_MEMORY_BYTES = 128 * 1024 * 1024;
   const kdfParams: ScryptParams =
-    parsed.kdfParams &&
-    typeof parsed.kdfParams.N === 'number' &&
-    typeof parsed.kdfParams.r === 'number' &&
-    typeof parsed.kdfParams.p === 'number' &&
-    parsed.kdfParams.N >= 1024 &&
-    parsed.kdfParams.N <= 131072
-      ? parsed.kdfParams
+    rawKdf &&
+    typeof rawKdf.N === 'number' &&
+    typeof rawKdf.r === 'number' &&
+    typeof rawKdf.p === 'number' &&
+    isPowerOfTwo(rawKdf.N) &&
+    rawKdf.N >= 1024 &&
+    rawKdf.N <= 131072 &&
+    Number.isInteger(rawKdf.r) &&
+    rawKdf.r >= 1 &&
+    rawKdf.r <= 16 &&
+    Number.isInteger(rawKdf.p) &&
+    rawKdf.p >= 1 &&
+    rawKdf.p <= 16 &&
+    128 * rawKdf.N * rawKdf.r <= MAX_SCRYPT_MEMORY_BYTES
+      ? { N: rawKdf.N, r: rawKdf.r, p: rawKdf.p }
       : DEFAULT_SCRYPT_PARAMS;
   try {
     const salt = Buffer.from(parsed.salt, 'base64');
     const iv = Buffer.from(parsed.iv, 'base64');
     const tag = Buffer.from(parsed.tag, 'base64');
     const ciphertext = Buffer.from(parsed.ciphertext, 'base64');
-    const key = crypto.scryptSync(trimmed, salt, 32, kdfParams);
+    const maxmem = Math.max(
+      32 * 1024 * 1024,
+      128 * kdfParams.N * kdfParams.r + 1024 * 1024
+    );
+    const key = crypto.scryptSync(trimmed, salt, 32, { ...kdfParams, maxmem });
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([

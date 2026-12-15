@@ -26,6 +26,10 @@ export function useAppUpdate(showToast: (message: string) => void) {
             showToast(`最新バージョンです (v${info.currentVersion})`);
           }
         }
+      } catch {
+        if (manual) {
+          showToast('更新確認に失敗しました');
+        }
       } finally {
         setCheckingUpdate(false);
       }

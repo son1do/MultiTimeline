@@ -155,10 +155,13 @@ export async function downloadAndLaunchUpdate(
     return errProgress;
   }
 
-  const safeName = (assetName || 'MultiTimeline-Update.exe').replace(
-    /[^a-zA-Z0-9._-]/g,
-    '_'
-  );
+  const rawSafeName = (assetName || 'MultiTimeline-Update.exe')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^\.+/, '');
+  const safeName =
+    rawSafeName && rawSafeName !== '.' && rawSafeName !== '..'
+      ? rawSafeName
+      : 'MultiTimeline-Update.exe';
   const destPath = path.join(app.getPath('downloads'), safeName);
   const partPath = `${destPath}.part`;
 
@@ -189,6 +192,7 @@ export async function downloadAndLaunchUpdate(
       });
       writer.on('finish', () => resolve());
     });
+    writerDone.catch(() => {});
     let receivedBytes = 0;
     let lastEmitAt = 0;
 
@@ -204,7 +208,28 @@ export async function downloadAndLaunchUpdate(
         if (value) {
           const ok = writer.write(Buffer.from(value));
           if (!ok) {
-            await new Promise<void>((resolve) => writer.once('drain', resolve));
+            await new Promise<void>((resolve, reject) => {
+              const cleanup = () => {
+                writer.off('drain', onDrain);
+                writer.off('error', onError);
+                writer.off('close', onClose);
+              };
+              const onDrain = () => {
+                cleanup();
+                resolve();
+              };
+              const onError = (err: Error) => {
+                cleanup();
+                reject(err);
+              };
+              const onClose = () => {
+                cleanup();
+                reject(writerError ?? new Error('Write stream closed unexpectedly'));
+              };
+              writer.once('drain', onDrain);
+              writer.once('error', onError);
+              writer.once('close', onClose);
+            });
           }
           receivedBytes += value.byteLength;
           const now = Date.now();
@@ -226,9 +251,19 @@ export async function downloadAndLaunchUpdate(
       await writerDone;
       await fs.promises.rename(partPath, destPath);
     } catch (err) {
+      await reader.cancel().catch(() => {});
       writer.destroy();
       await fs.promises.unlink(partPath).catch(() => {});
       throw err;
+    }
+
+    if (/portable/i.test(safeName)) {
+      shell.showItemInFolder(destPath);
+    } else {
+      const openError = await shell.openPath(destPath);
+      if (openError) {
+        throw new Error(openError);
+      }
     }
 
     const readyProgress: UpdateDownloadProgress = {
@@ -239,12 +274,6 @@ export async function downloadAndLaunchUpdate(
       filePath: destPath,
     };
     onProgress(readyProgress);
-
-    if (/portable/i.test(safeName)) {
-      shell.showItemInFolder(destPath);
-    } else {
-      await shell.openPath(destPath);
-    }
     return readyProgress;
   } catch (err) {
     const errProgress: UpdateDownloadProgress = {

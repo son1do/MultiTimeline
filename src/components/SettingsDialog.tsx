@@ -152,15 +152,30 @@ export function SettingsDialog({
       totalBytes: 0,
       percent: 0,
     });
-    const result = await window.desktop.downloadAndInstallUpdate(
-      updateInfo.downloadUrl,
-      updateInfo.assetName
-    );
-    setUpdateProgress(result);
-    if (result.status === 'ready') {
-      setStatusMessage('アップデーターのダウンロードが完了し、起動しました');
-    } else if (result.error) {
-      setStatusMessage(result.error);
+    try {
+      const result = await window.desktop.downloadAndInstallUpdate(
+        updateInfo.downloadUrl,
+        updateInfo.assetName
+      );
+      setUpdateProgress(result);
+      if (result.status === 'ready') {
+        setStatusMessage('アップデーターのダウンロードが完了し、起動しました');
+      } else if (result.error) {
+        setStatusMessage(result.error);
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? `ダウンロードに失敗しました (${error.message})`
+          : 'ダウンロードに失敗しました';
+      setUpdateProgress({
+        status: 'error',
+        receivedBytes: 0,
+        totalBytes: 0,
+        percent: 0,
+        error: message,
+      });
+      setStatusMessage(message);
     }
   };
 
