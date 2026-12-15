@@ -740,7 +740,9 @@ ipcMain.handle('app:reloadWebContents', (_event, webContentsId: number): boolean
   return true;
 });
 
-app.setAppUserModelId(APP_USER_MODEL_ID);
+if (!process.env.PORTABLE_EXECUTABLE_FILE) {
+  app.setAppUserModelId(APP_USER_MODEL_ID);
+}
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
