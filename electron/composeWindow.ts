@@ -18,6 +18,7 @@ export interface OpenAccountLoginWindowContext {
   resolvedTheme: ResolvedTheme;
   isSafeExternalUrl: (rawUrl: string) => boolean;
   resolveBuildAssetPath: (fileName: string) => string;
+  getCleanChromeUserAgent: (rawUa: string) => string;
 }
 
 export async function openAccountLoginWindow(
@@ -53,11 +54,41 @@ export async function openAccountLoginWindow(
     },
   });
 
-  await loginWindow.loadURL(params.url);
+  const cleanUa = ctx.getCleanChromeUserAgent(loginWindow.webContents.getUserAgent());
+  loginWindow.webContents.setUserAgent(cleanUa);
+  loginWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!ctx.isSafeExternalUrl(url)) {
+      return { action: 'deny' };
+    }
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        autoHideMenuBar: true,
+        webPreferences: {
+          partition: params.partition,
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      },
+    };
+  });
 
-  await new Promise<void>((resolve) => {
+  const closedPromise = new Promise<void>((resolve) => {
     loginWindow.once('closed', () => resolve());
   });
+
+  try {
+    await loginWindow.loadURL(params.url);
+  } catch (error) {
+    if (!loginWindow.isDestroyed()) {
+      throw error;
+    }
+    return;
+  }
+
+  if (!loginWindow.isDestroyed()) {
+    await closedPromise;
+  }
 }
 
 export interface QuickPostWindowParams {

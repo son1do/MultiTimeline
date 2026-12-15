@@ -62,12 +62,12 @@ export function loadWindowState(): WindowState {
       ? screen.getDisplayMatching({
           x: Math.round(parsed.x as number),
           y: Math.round(parsed.y as number),
-          width: Math.max(780, rawWidth),
+          width: Math.max(380, rawWidth),
           height: Math.max(540, rawHeight),
         }).workArea
       : screen.getPrimaryDisplay().workArea;
 
-    const width = Math.max(780, Math.min(rawWidth, targetWorkArea.width));
+    const width = Math.max(380, Math.min(rawWidth, targetWorkArea.width));
     const height = Math.max(540, Math.min(rawHeight, targetWorkArea.height));
     const isMaximized = Boolean(parsed.isMaximized);
 

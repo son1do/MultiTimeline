@@ -201,6 +201,7 @@ async function saveImageWithDialog(
   rawImageUrl: string,
   serviceHint: ServiceKind | null
 ): Promise<void> {
+  const targetSession = contents.session;
   const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const prefix = getImageFilePrefix(serviceHint);
@@ -215,12 +216,18 @@ async function saveImageWithDialog(
   if (saveResult.canceled || !saveResult.filePath) {
     return;
   }
-  const response = await contents.session.fetch(origUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image (${response.status})`);
+  const candidates = origUrl !== rawImageUrl ? [origUrl, rawImageUrl] : [rawImageUrl];
+  let lastStatus = 0;
+  for (const candidateUrl of candidates) {
+    const response = await targetSession.fetch(candidateUrl);
+    if (response.ok) {
+      const arrayBuffer = await response.arrayBuffer();
+      await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
+      return;
+    }
+    lastStatus = response.status;
   }
-  const arrayBuffer = await response.arrayBuffer();
-  await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
+  throw new Error(`Failed to fetch image (${lastStatus})`);
 }
 
 export interface WebviewContextMenuOptions {
@@ -361,11 +368,19 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
     {
       label: '戻る',
       enabled: contents.navigationHistory.canGoBack(),
-      click: () => contents.navigationHistory.goBack(),
+      click: () => {
+        if (!contents.isDestroyed()) {
+          contents.navigationHistory.goBack();
+        }
+      },
     },
     {
       label: '再読み込み',
-      click: () => contents.reload(),
+      click: () => {
+        if (!contents.isDestroyed()) {
+          contents.reload();
+        }
+      },
     }
   );
 

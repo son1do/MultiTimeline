@@ -86,7 +86,7 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (!input.shift && key === 'f') {
     return { type: 'find-in-column' };
   }
-  if (!input.shift && (key === '/' || key === '?')) {
+  if ((!input.shift && key === '/') || key === '?') {
     return { type: 'open-shortcuts-help' };
   }
   if (!input.shift && /^[1-9]$/.test(key)) {
@@ -411,6 +411,13 @@ async function createMainWindow(): Promise<BrowserWindow> {
     return { action: 'deny' };
   });
 
+  primaryWindow = mainWindow;
+  mainWindow.on('closed', () => {
+    if (primaryWindow === mainWindow) {
+      primaryWindow = null;
+    }
+  });
+
   const isDevArg = process.argv.includes('--dev');
   const devUrl =
     process.env.VITE_DEV_SERVER_URL ??
@@ -421,13 +428,6 @@ async function createMainWindow(): Promise<BrowserWindow> {
     const indexPath = path.join(__dirname, '..', '..', 'dist', 'index.html');
     await mainWindow.loadFile(indexPath);
   }
-
-  primaryWindow = mainWindow;
-  mainWindow.on('closed', () => {
-    if (primaryWindow === mainWindow) {
-      primaryWindow = null;
-    }
-  });
 
   return mainWindow;
 }
@@ -551,6 +551,7 @@ ipcMain.handle(
       resolvedTheme: currentResolvedTheme,
       isSafeExternalUrl,
       resolveBuildAssetPath,
+      getCleanChromeUserAgent,
     })
 );
 
