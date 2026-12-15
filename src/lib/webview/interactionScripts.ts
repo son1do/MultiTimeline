@@ -416,7 +416,7 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
           svc === 'x'
             ? Boolean(target.closest('a[href*="/photo/"], [data-testid="tweetPhoto"]'))
             : svc === 'bluesky'
-              ? Boolean(target.closest('[data-testid="feedItem"] img, [data-testid="postThreadItem"] img'))
+              ? Boolean(target.closest('[data-testid^="feedItem-"] img, [data-testid^="postThreadItem-"] img'))
               : false;
         if (!isPhotoTrigger) {
           return;

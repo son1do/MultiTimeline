@@ -606,12 +606,15 @@ export function TimelineColumnView({
         if (
           parsed.pathname.startsWith('/notifications') ||
           parsed.pathname.startsWith('/activity') ||
-          parsed.pathname.startsWith('/my/notifications')
+          parsed.pathname.startsWith('/my/notifications') ||
+          parsed.pathname.startsWith('/accounts/activity')
         ) {
           markReadRef.current(account.id, 'notifications');
         } else if (
           parsed.pathname.startsWith('/messages') ||
-          parsed.pathname.startsWith('/conversations')
+          parsed.pathname.startsWith('/conversations') ||
+          parsed.pathname.startsWith('/direct/inbox') ||
+          parsed.pathname.startsWith('/inbox')
         ) {
           markReadRef.current(account.id, 'dm');
         }
@@ -936,18 +939,22 @@ export function TimelineColumnView({
     }
   }, [onlineRecoverSignal, isElectronRuntime]);
 
+  const autoRefreshSecRef = useRef(column.autoRefreshSec);
+  autoRefreshSecRef.current = column.autoRefreshSec;
+
   useEffect(() => {
     if (reloadSignal === 0) {
       return;
     }
     setLoadError(null);
     setIsSurfaceReady(false);
-    if (column.autoRefreshSec > 0) {
-      nextAutoRefreshAtRef.current = Date.now() + column.autoRefreshSec * 1000;
-      setAutoRefreshRemainingSec(column.autoRefreshSec);
+    const refreshSec = autoRefreshSecRef.current;
+    if (refreshSec > 0) {
+      nextAutoRefreshAtRef.current = Date.now() + refreshSec * 1000;
+      setAutoRefreshRemainingSec(refreshSec);
     }
     webviewRef.current?.reload();
-  }, [reloadSignal, column.autoRefreshSec]);
+  }, [reloadSignal]);
 
   const runSafeAutoRefresh = () => {
     if (
@@ -1114,7 +1121,13 @@ export function TimelineColumnView({
     }
   };
 
+  const isColumnDragEvent = (event: React.DragEvent<HTMLElement>): boolean =>
+    Array.from(event.dataTransfer.types).includes('application/x-multitimeline-column');
+
   const handleSectionDragOver = (event: React.DragEvent<HTMLElement>) => {
+    if (!isColumnDragEvent(event)) {
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     const rect = event.currentTarget.getBoundingClientRect();
@@ -1124,6 +1137,9 @@ export function TimelineColumnView({
   };
 
   const handleSectionDrop = (event: React.DragEvent<HTMLElement>) => {
+    if (!isColumnDragEvent(event)) {
+      return;
+    }
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
     const edge: 'left' | 'right' =
@@ -1329,6 +1345,7 @@ export function TimelineColumnView({
             draggable
             onDragStart={(event) => {
               event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('application/x-multitimeline-column', column.id);
               event.dataTransfer.setData('text/plain', column.id);
               onDragStartColumn(column.id);
             }}

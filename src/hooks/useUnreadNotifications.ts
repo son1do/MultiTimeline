@@ -302,7 +302,6 @@ export function useUnreadNotifications({
           effectiveNotifications = 0;
         } else {
           effectiveNotifications = stabilizedRaw.notifications - nextNotifBaseline;
-          nextNotifBaseline = 0;
         }
       }
 
@@ -314,7 +313,6 @@ export function useUnreadNotifications({
           effectiveDm = 0;
         } else {
           effectiveDm = stabilizedRaw.dm - nextDmBaseline;
-          nextDmBaseline = 0;
         }
       }
 

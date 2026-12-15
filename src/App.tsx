@@ -373,25 +373,28 @@ export function App() {
     });
     const unsubscribeOpenInAccount = window.desktop?.onOpenUrlInAccount(
       ({ accountId, url }) => {
-        let createdColumnId: string | null = null;
+        const current = latestWorkspaceRef.current;
+        const targetAccount = current?.accounts.find((a) => a.id === accountId);
+        if (!targetAccount) {
+          return;
+        }
+        const nextColumn = createColumn({
+          account: targetAccount,
+          viewKind: 'custom',
+          url,
+          width: 440,
+          readOnly: targetAccount.defaultReadOnly,
+          compactMode: true,
+        });
+        const createdColumnId = nextColumn.id;
+
         setWorkspace((prev) => {
           if (!prev) {
             return prev;
           }
-          const targetAccount = prev.accounts.find((a) => a.id === accountId);
-          if (!targetAccount) {
+          if (!prev.accounts.some((a) => a.id === accountId)) {
             return prev;
           }
-          const nextColumn = createColumn({
-            account: targetAccount,
-            viewKind: 'custom',
-            url,
-            width: 440,
-            readOnly: targetAccount.defaultReadOnly,
-            compactMode: true,
-          });
-          createdColumnId = nextColumn.id;
-
           const activePreset = (prev.presets ?? []).find(
             (p) => p.id === prev.activePresetId
           );
@@ -409,9 +412,6 @@ export function App() {
         });
 
         window.requestAnimationFrame(() => {
-          if (!createdColumnId) {
-            return;
-          }
           setActiveColumnId(createdColumnId);
           const el = document.querySelector(`[data-column-id="${createdColumnId}"]`);
           el?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
@@ -2082,6 +2082,7 @@ export function App() {
               isRemoving={removingColumnIds.includes(column.id)}
               isDragging={draggingColumnId === column.id}
               dropEdge={
+                Boolean(draggingColumnId) &&
                 dropTarget &&
                 dropTarget.columnId === column.id &&
                 draggingColumnId !== column.id
@@ -2114,13 +2115,16 @@ export function App() {
                 }));
               }}
               onDragStartColumn={setDraggingColumnId}
-              onDragOverColumn={(columnId, edge) =>
+              onDragOverColumn={(columnId, edge) => {
+                if (!draggingColumnId) {
+                  return;
+                }
                 setDropTarget((prev) =>
                   prev && prev.columnId === columnId && prev.edge === edge
                     ? prev
                     : { columnId, edge }
-                )
-              }
+                );
+              }}
               onDropColumn={(targetId, edge) => {
                 if (draggingColumnId) {
                   handleReorderColumn(draggingColumnId, targetId, edge);
@@ -2276,18 +2280,15 @@ export function App() {
         onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
         onToggleQuietColumnHeaders={handleToggleQuietColumnHeaders}
         onToggleSleepHiddenColumns={() => {
-          setWorkspace((prev) => {
-            if (!prev) {
-              return prev;
-            }
-            const next = !prev.sleepHiddenColumns;
-            showToast(
-              next
-                ? '非表示カラムの省メモリ休止をオンにしました'
-                : '非表示カラムの省メモリ休止をオフにしました'
-            );
-            return { ...prev, sleepHiddenColumns: next };
-          });
+          const next = !Boolean(workspace.sleepHiddenColumns);
+          setWorkspace((prev) =>
+            prev ? { ...prev, sleepHiddenColumns: next } : prev
+          );
+          showToast(
+            next
+              ? '非表示カラムの省メモリ休止をオンにしました'
+              : '非表示カラムの省メモリ休止をオフにしました'
+          );
         }}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}

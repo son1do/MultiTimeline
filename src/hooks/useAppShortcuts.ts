@@ -87,7 +87,7 @@ export function useAppShortcuts(executeShortcut: (action: AppShortcutAction) => 
         return;
       }
 
-      if (!event.shiftKey && (key === '/' || key === '?')) {
+      if ((!event.shiftKey && key === '/') || key === '?') {
         event.preventDefault();
         dispatchDeduped({ type: 'open-shortcuts-help' });
         return;
