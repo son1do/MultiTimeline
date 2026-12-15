@@ -96,6 +96,9 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
 }
 
 function resolveBuildAssetPath(fileName: string): string {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'assets', fileName);
+  }
   return path.join(__dirname, '..', '..', 'build', fileName);
 }
 

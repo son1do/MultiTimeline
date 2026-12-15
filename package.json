@@ -24,11 +24,19 @@
     },
     "files": [
       "dist/**/*",
-      "dist-electron/**/*",
-      "build/icon.ico",
-      "build/icon.png",
-      "build/tray-icon.png",
-      "build/tray-icon-unread.png"
+      "dist-electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "assets",
+        "filter": [
+          "icon.ico",
+          "icon.png",
+          "tray-icon.png",
+          "tray-icon-unread.png"
+        ]
+      }
     ],
     "win": {
       "icon": "build/icon.ico",
