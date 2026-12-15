@@ -321,9 +321,7 @@ async function createMainWindow(): Promise<BrowserWindow> {
   };
   let saveStateTimer: NodeJS.Timeout | null = null;
 
-  const windowIconPath = resolveBuildAssetPath(
-    process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-  );
+  const windowIconPath = resolveBuildAssetPath('icon.png');
   const windowIcon = nativeImage.createFromPath(windowIconPath);
 
   const mainWindow = new BrowserWindow({
