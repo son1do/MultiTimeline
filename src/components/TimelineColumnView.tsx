@@ -1714,7 +1714,7 @@ export function TimelineColumnView({
               data-reflowing={isExpandReflowing}
               src={initialUrlRef.current}
               partition={account.partition}
-              allowpopups={true}
+              {...({ allowpopups: 'true' } as Record<string, unknown>)}
               webpreferences="contextIsolation=yes"
             />
             <div

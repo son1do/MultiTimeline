@@ -285,6 +285,103 @@ function isAllowedPopupUrl(rawUrl: string): boolean {
   }
 }
 
+const EXTERNAL_REDIRECTOR_HOSTS = new Set([
+  't.co',
+  'l.instagram.com',
+  'l.threads.net',
+  'l.threads.com',
+  'l.facebook.com',
+  'lm.facebook.com',
+  'out.reddit.com',
+  't.umblr.com',
+]);
+
+const IN_APP_NAVIGATION_DOMAIN_SUFFIXES = [
+  'x.com',
+  'twitter.com',
+  'bsky.app',
+  'bsky.social',
+  'threads.net',
+  'threads.com',
+  'instagram.com',
+  'facebook.com',
+  'meta.com',
+  'mastodon.social',
+  'misskey.io',
+  'reddit.com',
+  'redd.it',
+  'tumblr.com',
+  'txmblr.com',
+  'accounts.google.com',
+  'appleid.apple.com',
+  'challenges.cloudflare.com',
+  'arkoselabs.com',
+  'funcaptcha.com',
+  'hcaptcha.com',
+  'recaptcha.net',
+  'gstatic.com',
+];
+
+function hostMatchesDomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+function shouldOpenNavigationExternally(
+  currentUrl: string,
+  targetUrl: string
+): boolean {
+  if (!isSafeExternalUrl(targetUrl)) {
+    return false;
+  }
+  try {
+    const target = new URL(targetUrl);
+    const targetHost = target.hostname.toLowerCase();
+
+    if (EXTERNAL_REDIRECTOR_HOSTS.has(targetHost)) {
+      return true;
+    }
+
+    if (currentUrl) {
+      try {
+        const currentHost = new URL(currentUrl).hostname.toLowerCase();
+        if (
+          currentHost === targetHost ||
+          hostMatchesDomain(targetHost, currentHost.replace(/^www\./, '')) ||
+          hostMatchesDomain(currentHost, targetHost.replace(/^www\./, ''))
+        ) {
+          return false;
+        }
+      } catch {
+        // Ignore invalid current URL
+      }
+    }
+
+    if (
+      IN_APP_NAVIGATION_DOMAIN_SUFFIXES.some((domain) =>
+        hostMatchesDomain(targetHost, domain)
+      )
+    ) {
+      return false;
+    }
+
+    for (const account of cachedAccounts) {
+      const svc = getAccountService(account);
+      if (svc === 'mastodon' || svc === 'misskey') {
+        const originHost = new URL(
+          normalizeInstanceOrigin(svc, account.instanceUrl)
+        ).hostname.toLowerCase();
+        if (hostMatchesDomain(targetHost, originHost)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isSafeExternalUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
@@ -468,6 +565,13 @@ app.on('web-contents-created', (_event, contents) => {
       primaryWindow,
       isSafeExternalUrl,
     });
+  });
+
+  contents.on('will-navigate', (navEvent, targetUrl) => {
+    if (shouldOpenNavigationExternally(contents.getURL(), targetUrl)) {
+      navEvent.preventDefault();
+      void shell.openExternal(targetUrl);
+    }
   });
 
   contents.setWindowOpenHandler(({ url }) => {
