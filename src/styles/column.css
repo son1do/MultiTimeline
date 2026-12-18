@@ -231,6 +231,13 @@
   pointer-events: none;
 }
 
+.timeline-column-placeholder {
+  flex-shrink: 0;
+  height: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
 .timeline-column[data-expanded='true'] {
   position: fixed;
   inset: var(--topbar-height) 0 0 0;
@@ -1114,7 +1121,8 @@
   overflow-x: hidden;
 }
 
-.deck-viewport[data-narrow-tabs='true'] .timeline-column[data-active='false'] {
+.deck-viewport[data-narrow-tabs='true'] .timeline-column[data-active='false'],
+.deck-viewport[data-narrow-tabs='true'] .timeline-column-placeholder {
   display: none;
 }
 

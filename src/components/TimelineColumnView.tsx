@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpToLine,
@@ -219,6 +219,7 @@ export function TimelineColumnView({
   const [dismissedAutoExpand, setDismissedAutoExpand] = useState(false);
   const [isExpandReflowing, setIsExpandReflowing] = useState(false);
   const prevExpandedRef = useRef<boolean | null>(null);
+  const savedStageScrollLeftRef = useRef<number | null>(null);
   const [dotPopover, setDotPopover] = useState<{ x: number; y: number } | null>(null);
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
@@ -1256,6 +1257,21 @@ export function TimelineColumnView({
     }
   }, [autoExpanded, dismissedAutoExpand]);
 
+  useLayoutEffect(() => {
+    const stage = sectionRef.current?.closest('.deck-stage') as HTMLElement | null;
+    if (!stage) {
+      return;
+    }
+    if (isExpanded) {
+      if (savedStageScrollLeftRef.current === null) {
+        savedStageScrollLeftRef.current = stage.scrollLeft;
+      }
+    } else if (savedStageScrollLeftRef.current !== null) {
+      stage.scrollLeft = savedStageScrollLeftRef.current;
+      savedStageScrollLeftRef.current = null;
+    }
+  }, [isExpanded]);
+
   useEffect(() => {
     if (prevExpandedRef.current === null) {
       prevExpandedRef.current = isExpanded;
@@ -1306,7 +1322,15 @@ export function TimelineColumnView({
   };
 
   return (
-    <section
+    <>
+      {isExpanded && !isHidden && (
+        <div
+          className="timeline-column-placeholder"
+          style={{ width: `${column.width}px` }}
+          aria-hidden="true"
+        />
+      )}
+      <section
       ref={sectionRef}
       className="timeline-column"
       style={
@@ -1869,6 +1893,7 @@ export function TimelineColumnView({
           y={dotPopover.y}
         />
       )}
-    </section>
+      </section>
+    </>
   );
 }
