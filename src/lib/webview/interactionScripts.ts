@@ -356,6 +356,127 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
     }
   };
 
+  const findPostContainer = (node) => {
+    if (!node || typeof node.closest !== 'function') {
+      return null;
+    }
+    return node.closest(
+      'article[data-testid="tweet"], [data-testid^="feedItem-"], [data-testid^="postThreadItem-"], article'
+    );
+  };
+
+  const extractPostAnchorHref = (postEl) => {
+    if (!postEl || typeof postEl.querySelector !== 'function') {
+      return '';
+    }
+    const link = postEl.querySelector('a[href*="/status/"], a[href*="/post/"]');
+    return link ? link.getAttribute('href') || '' : '';
+  };
+
+  const captureScrollAnchor = (triggerTarget) => {
+    const scrollY =
+      typeof window.scrollY === 'number'
+        ? window.scrollY
+        : (document.scrollingElement && document.scrollingElement.scrollTop) || 0;
+    let postEl = findPostContainer(triggerTarget);
+    if (!postEl) {
+      const candidates = document.querySelectorAll(
+        'article[data-testid="tweet"], [data-testid^="feedItem-"], [data-testid^="postThreadItem-"], article'
+      );
+      for (const el of candidates) {
+        const rect = el.getBoundingClientRect();
+        if (rect.height > 0 && rect.bottom > 40 && rect.top < window.innerHeight) {
+          postEl = el;
+          break;
+        }
+      }
+    }
+    const anchorHref = extractPostAnchorHref(postEl);
+    const anchorTop = postEl ? postEl.getBoundingClientRect().top : null;
+    window.__mtSavedLightboxScroll = {
+      scrollY,
+      anchorHref,
+      anchorTop,
+    };
+  };
+
+  const cancelPendingRestore = () => {
+    const timers = window.__mtLightboxRestoreTimers;
+    if (Array.isArray(timers)) {
+      for (const id of timers) {
+        window.clearTimeout(id);
+      }
+    }
+    window.__mtLightboxRestoreTimers = [];
+  };
+
+  const applySavedScrollAnchor = () => {
+    const saved = window.__mtSavedLightboxScroll;
+    if (!saved || window.__mtLastLightboxOpen === true) {
+      return false;
+    }
+    if (saved.anchorHref && typeof saved.anchorTop === 'number') {
+      const links = document.querySelectorAll('a[href*="/status/"], a[href*="/post/"]');
+      for (const link of links) {
+        if (link.getAttribute('href') === saved.anchorHref) {
+          const postEl = findPostContainer(link);
+          if (postEl) {
+            const rect = postEl.getBoundingClientRect();
+            if (rect.height > 0) {
+              const delta = rect.top - saved.anchorTop;
+              if (Math.abs(delta) > 4) {
+                window.scrollBy({ top: delta, behavior: 'instant' });
+              }
+              return true;
+            }
+          }
+        }
+      }
+    }
+    const currentY =
+      typeof window.scrollY === 'number'
+        ? window.scrollY
+        : (document.scrollingElement && document.scrollingElement.scrollTop) || 0;
+    if (Math.abs(currentY - saved.scrollY) > 4) {
+      window.scrollTo({ top: saved.scrollY, behavior: 'instant' });
+    }
+    return false;
+  };
+
+  const scheduleScrollRestore = () => {
+    cancelPendingRestore();
+    if (!window.__mtSavedLightboxScroll) {
+      return;
+    }
+    let userScrolled = false;
+    const stopRestore = () => {
+      userScrolled = true;
+      cancelPendingRestore();
+      window.removeEventListener('wheel', stopRestore, true);
+      window.removeEventListener('touchstart', stopRestore, true);
+      window.removeEventListener('keydown', stopRestore, true);
+    };
+    window.addEventListener('wheel', stopRestore, { capture: true, passive: true });
+    window.addEventListener('touchstart', stopRestore, { capture: true, passive: true });
+    window.addEventListener('keydown', stopRestore, { capture: true, passive: true });
+
+    const delays = [60, 160, 320];
+    window.__mtLightboxRestoreTimers = delays.map((delay, idx) =>
+      window.setTimeout(() => {
+        if (userScrolled || window.__mtLastLightboxOpen === true) {
+          return;
+        }
+        applySavedScrollAnchor();
+        if (idx === delays.length - 1) {
+          window.__mtSavedLightboxScroll = null;
+          window.removeEventListener('wheel', stopRestore, true);
+          window.removeEventListener('touchstart', stopRestore, true);
+          window.removeEventListener('keydown', stopRestore, true);
+        }
+      }, delay)
+    );
+  };
+
   const emitIfChanged = (force = false) => {
     const next = detectLightboxOpen();
     if (
@@ -372,8 +493,15 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
     if (window.__mtLastLightboxOpen === next) {
       return;
     }
+    const prev = window.__mtLastLightboxOpen;
+    if (next && !window.__mtSavedLightboxScroll) {
+      captureScrollAnchor(null);
+    }
     window.__mtLastLightboxOpen = next;
     console.debug(next ? '__MT_MEDIA_LIGHTBOX__:1' : '__MT_MEDIA_LIGHTBOX__:0');
+    if (prev === true && !next) {
+      scheduleScrollRestore();
+    }
   };
 
   if (!window.__mtLightboxObserverInstalled) {
@@ -422,6 +550,8 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
           return;
         }
         if (window.__mtLastLightboxOpen !== true) {
+          captureScrollAnchor(target);
+          cancelPendingRestore();
           window.__mtLastLightboxOpen = true;
           window.__mtPreExpandHoldUntil = Date.now() + 550;
           console.debug('__MT_MEDIA_LIGHTBOX__:1');
