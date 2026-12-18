@@ -408,6 +408,11 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
       }
     }
     window.__mtLightboxRestoreTimers = [];
+    if (typeof window.__mtCleanupLightboxRestore === 'function') {
+      const cleanup = window.__mtCleanupLightboxRestore;
+      window.__mtCleanupLightboxRestore = null;
+      cleanup();
+    }
   };
 
   const applySavedScrollAnchor = () => {
@@ -449,13 +454,17 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
       return;
     }
     let userScrolled = false;
-    const stopRestore = () => {
-      userScrolled = true;
-      cancelPendingRestore();
+    const cleanupListeners = () => {
       window.removeEventListener('wheel', stopRestore, true);
       window.removeEventListener('touchstart', stopRestore, true);
       window.removeEventListener('keydown', stopRestore, true);
     };
+    const stopRestore = () => {
+      userScrolled = true;
+      window.__mtSavedLightboxScroll = null;
+      cancelPendingRestore();
+    };
+    window.__mtCleanupLightboxRestore = cleanupListeners;
     window.addEventListener('wheel', stopRestore, { capture: true, passive: true });
     window.addEventListener('touchstart', stopRestore, { capture: true, passive: true });
     window.addEventListener('keydown', stopRestore, { capture: true, passive: true });
@@ -469,9 +478,7 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
         applySavedScrollAnchor();
         if (idx === delays.length - 1) {
           window.__mtSavedLightboxScroll = null;
-          window.removeEventListener('wheel', stopRestore, true);
-          window.removeEventListener('touchstart', stopRestore, true);
-          window.removeEventListener('keydown', stopRestore, true);
+          cancelPendingRestore();
         }
       }, delay)
     );

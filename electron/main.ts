@@ -249,42 +249,6 @@ function getCleanChromeUserAgent(rawUa: string): string {
     .replace(/\smulti-timeline\/[\d.]+/gi, '');
 }
 
-function isAllowedPopupUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return false;
-    }
-    if (ALLOWED_POPUP_HOSTS.has(parsed.hostname)) {
-      return true;
-    }
-    for (const account of cachedAccounts) {
-      const svc = getAccountService(account);
-      if (svc === 'mastodon' || svc === 'misskey') {
-        const originHost = new URL(
-          normalizeInstanceOrigin(svc, account.instanceUrl)
-        ).hostname;
-        if (parsed.hostname === originHost) {
-          return true;
-        }
-      }
-    }
-    return (
-      parsed.hostname.endsWith('.x.com') ||
-      parsed.hostname.endsWith('.twitter.com') ||
-      parsed.hostname.endsWith('.bsky.app') ||
-      parsed.hostname.endsWith('.bsky.social') ||
-      parsed.hostname.endsWith('.threads.net') ||
-      parsed.hostname.endsWith('.threads.com') ||
-      parsed.hostname.endsWith('.instagram.com') ||
-      parsed.hostname.endsWith('.reddit.com') ||
-      parsed.hostname.endsWith('.tumblr.com')
-    );
-  } catch {
-    return false;
-  }
-}
-
 const EXTERNAL_REDIRECTOR_HOSTS = new Set([
   't.co',
   'l.instagram.com',
@@ -295,6 +259,46 @@ const EXTERNAL_REDIRECTOR_HOSTS = new Set([
   'out.reddit.com',
   't.umblr.com',
 ]);
+
+function isAllowedPopupUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    if (EXTERNAL_REDIRECTOR_HOSTS.has(hostname)) {
+      return false;
+    }
+    if (ALLOWED_POPUP_HOSTS.has(hostname)) {
+      return true;
+    }
+    for (const account of cachedAccounts) {
+      const svc = getAccountService(account);
+      if (svc === 'mastodon' || svc === 'misskey') {
+        const originHost = new URL(
+          normalizeInstanceOrigin(svc, account.instanceUrl)
+        ).hostname.toLowerCase();
+        if (hostname === originHost) {
+          return true;
+        }
+      }
+    }
+    return (
+      hostname.endsWith('.x.com') ||
+      hostname.endsWith('.twitter.com') ||
+      hostname.endsWith('.bsky.app') ||
+      hostname.endsWith('.bsky.social') ||
+      hostname.endsWith('.threads.net') ||
+      hostname.endsWith('.threads.com') ||
+      hostname.endsWith('.instagram.com') ||
+      hostname.endsWith('.reddit.com') ||
+      hostname.endsWith('.tumblr.com')
+    );
+  } catch {
+    return false;
+  }
+}
 
 const IN_APP_NAVIGATION_DOMAIN_SUFFIXES = [
   'x.com',
