@@ -223,6 +223,12 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
     VALID_SOUND_PRESETS.has(rawNotifPrefs.soundPreset as NotificationSoundPreset)
       ? (rawNotifPrefs.soundPreset as NotificationSoundPreset)
       : 'default';
+  const alertSoundPreset: NotificationSoundPreset =
+    rawNotifPrefs &&
+    typeof rawNotifPrefs.alertSoundPreset === 'string' &&
+    VALID_SOUND_PRESETS.has(rawNotifPrefs.alertSoundPreset as NotificationSoundPreset)
+      ? (rawNotifPrefs.alertSoundPreset as NotificationSoundPreset)
+      : 'chime';
   const notificationPreferences = rawNotifPrefs
     ? {
         categories: {
@@ -232,6 +238,7 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
         silentNotifications: Boolean(rawNotifPrefs.silentNotifications),
         silentDm: Boolean(rawNotifPrefs.silentDm),
         soundPreset,
+        alertSoundPreset,
       }
     : undefined;
 

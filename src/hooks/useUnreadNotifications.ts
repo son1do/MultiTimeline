@@ -99,6 +99,7 @@ export function useUnreadNotifications({
       silentNotifications: Boolean(raw.silentNotifications),
       silentDm: Boolean(raw.silentDm),
       soundPreset: raw.soundPreset ?? 'default',
+      alertSoundPreset: raw.alertSoundPreset ?? 'chime',
     };
   }, [workspace?.notificationPreferences]);
 
