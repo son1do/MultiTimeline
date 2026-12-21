@@ -185,16 +185,57 @@ export async function downloadAndLaunchUpdate(
     const reader = response.body.getReader();
     const writer = fs.createWriteStream(partPath);
     let writerError: Error | null = null;
-    const writerDone = new Promise<void>((resolve, reject) => {
+    const writerClosed = new Promise<void>((resolve, reject) => {
       writer.on('error', (err) => {
         writerError = err;
         reject(err);
       });
-      writer.on('finish', () => resolve());
+      writer.on('close', () => {
+        if (writerError) {
+          reject(writerError);
+        } else {
+          resolve();
+        }
+      });
     });
-    writerDone.catch(() => {});
+    writerClosed.catch(() => {});
     let receivedBytes = 0;
     let lastEmitAt = 0;
+    let finalDestPath = destPath;
+
+    const renameWithRetry = async (src: string, target: string): Promise<string> => {
+      const delays = [150, 350, 700, 1200];
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+        try {
+          await fs.promises.rename(src, target);
+          return target;
+        } catch (err) {
+          lastErr = err;
+          const code = (err as NodeJS.ErrnoException)?.code;
+          if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') {
+            throw err;
+          }
+          if (attempt < delays.length) {
+            await new Promise((r) => setTimeout(r, delays[attempt]));
+          }
+        }
+      }
+
+      // If existing destination is locked on Windows, fall back to a unique filename
+      const ext = path.extname(target);
+      const base = target.slice(0, target.length - ext.length);
+      for (let suffix = 1; suffix <= 5; suffix += 1) {
+        const altPath = `${base}-${suffix}${ext}`;
+        try {
+          await fs.promises.rename(src, altPath);
+          return altPath;
+        } catch {
+          // Try next suffix
+        }
+      }
+      throw lastErr;
+    };
 
     try {
       for (;;) {
@@ -248,8 +289,8 @@ export async function downloadAndLaunchUpdate(
         }
       }
       writer.end();
-      await writerDone;
-      await fs.promises.rename(partPath, destPath);
+      await writerClosed;
+      finalDestPath = await renameWithRetry(partPath, destPath);
     } catch (err) {
       await reader.cancel().catch(() => {});
       writer.destroy();
@@ -258,9 +299,9 @@ export async function downloadAndLaunchUpdate(
     }
 
     if (/portable/i.test(safeName)) {
-      shell.showItemInFolder(destPath);
+      shell.showItemInFolder(finalDestPath);
     } else {
-      const openError = await shell.openPath(destPath);
+      const openError = await shell.openPath(finalDestPath);
       if (openError) {
         throw new Error(openError);
       }
@@ -271,7 +312,7 @@ export async function downloadAndLaunchUpdate(
       receivedBytes,
       totalBytes: totalBytes || receivedBytes,
       percent: 100,
-      filePath: destPath,
+      filePath: finalDestPath,
     };
     onProgress(readyProgress);
     return readyProgress;

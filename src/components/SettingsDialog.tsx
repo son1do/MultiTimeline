@@ -181,7 +181,7 @@ export function SettingsDialog({
       if (result.status === 'ready') {
         setStatusMessage('アップデーターのダウンロードが完了し、起動しました');
       } else if (result.error) {
-        setStatusMessage(result.error);
+        setStatusMessage(null);
       }
     } catch (error) {
       const message =
@@ -195,7 +195,7 @@ export function SettingsDialog({
         percent: 0,
         error: message,
       });
-      setStatusMessage(message);
+      setStatusMessage(null);
     }
   };
 
