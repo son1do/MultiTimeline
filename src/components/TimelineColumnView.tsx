@@ -98,6 +98,7 @@ interface TimelineColumnViewProps {
   isOffline: boolean;
   scrollTopSignal: number;
   findOpenSignal: number;
+  historyNavSignal?: { seq: number; direction: 'back' | 'forward' };
   onFocusColumn: (columnId: string) => void;
   onUpdateColumn: (columnId: string, patch: Partial<TimelineColumn>) => void;
   onDuplicateColumn: (columnId: string) => void;
@@ -151,6 +152,7 @@ export function TimelineColumnView({
   isOffline,
   scrollTopSignal,
   findOpenSignal,
+  historyNavSignal,
   onFocusColumn,
   onUpdateColumn,
   onDuplicateColumn,
@@ -1259,6 +1261,25 @@ export function TimelineColumnView({
       findInputRef.current?.select();
     });
   }, [findOpenSignal]);
+
+  useEffect(() => {
+    if (!historyNavSignal || !isElectronRuntime || shouldSuspendWebview) {
+      return;
+    }
+    const webview = webviewRef.current;
+    if (!webview) {
+      return;
+    }
+    try {
+      if (historyNavSignal.direction === 'back' && webview.canGoBack()) {
+        webview.goBack();
+      } else if (historyNavSignal.direction === 'forward' && webview.canGoForward()) {
+        webview.goForward();
+      }
+    } catch {
+      // Ignore transient navigation errors
+    }
+  }, [historyNavSignal, isElectronRuntime, shouldSuspendWebview]);
 
   useEffect(() => {
     if (!headerMenu) {

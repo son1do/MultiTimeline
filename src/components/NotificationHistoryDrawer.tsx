@@ -103,8 +103,10 @@ export function NotificationHistoryDrawer({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [hideRead, setHideRead] = useState<boolean>(false);
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
+  const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -183,31 +185,17 @@ export function NotificationHistoryDrawer({
 
   useEffect(() => {
     if (!open) {
+      setFocusedIndex(-1);
       return;
     }
     setNowTick(Date.now());
     const timer = window.setInterval(() => {
       setNowTick(Date.now());
     }, 30_000);
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        if (
-          document.activeElement === searchInputRef.current &&
-          searchInputRef.current?.value
-        ) {
-          setSearchQuery('');
-          return;
-        }
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const unreadCount = useMemo(
     () => entries.reduce((sum, entry) => sum + (entry.read ? 0 : 1), 0),
@@ -257,6 +245,89 @@ export function NotificationHistoryDrawer({
         : filteredEntries,
     [filteredEntries, hideRead, filterKind]
   );
+
+  useEffect(() => {
+    if (focusedIndex >= visibleEntries.length) {
+      setFocusedIndex(visibleEntries.length > 0 ? visibleEntries.length - 1 : -1);
+    }
+  }, [visibleEntries.length, focusedIndex]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const inInput =
+        activeEl === searchInputRef.current ||
+        activeEl?.tagName === 'INPUT' ||
+        activeEl?.tagName === 'SELECT' ||
+        activeEl?.tagName === 'TEXTAREA';
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (activeEl === searchInputRef.current && searchInputRef.current?.value) {
+          setSearchQuery('');
+          return;
+        }
+        onClose();
+        return;
+      }
+
+      if (event.key === 'ArrowDown' && visibleEntries.length > 0) {
+        event.preventDefault();
+        setFocusedIndex((prev) => {
+          const next = prev < visibleEntries.length - 1 ? prev + 1 : 0;
+          window.requestAnimationFrame(() => {
+            listRef.current
+              ?.querySelector(`[data-notif-idx="${next}"]`)
+              ?.scrollIntoView({ block: 'nearest' });
+          });
+          return next;
+        });
+        return;
+      }
+
+      if (event.key === 'ArrowUp' && visibleEntries.length > 0) {
+        event.preventDefault();
+        setFocusedIndex((prev) => {
+          const next = prev > 0 ? prev - 1 : visibleEntries.length - 1;
+          window.requestAnimationFrame(() => {
+            listRef.current
+              ?.querySelector(`[data-notif-idx="${next}"]`)
+              ?.scrollIntoView({ block: 'nearest' });
+          });
+          return next;
+        });
+        return;
+      }
+
+      if (event.key === 'Enter' && !inInput && focusedIndex >= 0) {
+        const entry = visibleEntries[focusedIndex];
+        if (entry) {
+          event.preventDefault();
+          onSelectEntry(entry);
+        }
+        return;
+      }
+
+      if (
+        !inInput &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'r' &&
+        unreadCount > 0
+      ) {
+        event.preventDefault();
+        onMarkAllRead();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, visibleEntries, focusedIndex, unreadCount, onClose, onSelectEntry, onMarkAllRead]);
 
   if (!open) {
     return null;
@@ -470,7 +541,7 @@ export function NotificationHistoryDrawer({
           )}
         </div>
 
-        <div className="notif-drawer-list">
+        <div ref={listRef} className="notif-drawer-list">
           {visibleEntries.length === 0 ? (
             <div className="notif-drawer-empty">
               <svg
@@ -554,7 +625,10 @@ export function NotificationHistoryDrawer({
                     type="button"
                     className="notif-history-item"
                     data-unread={!entry.read}
+                    data-kbd-focused={idx === focusedIndex}
+                    data-notif-idx={idx}
                     style={{ '--notif-accent': accent.hex } as React.CSSProperties}
+                    onMouseEnter={() => setFocusedIndex(idx)}
                     onClick={() => onSelectEntry(entry)}
                   >
                     <div className="notif-history-item-top">

@@ -502,3 +502,9 @@
   color: var(--text-secondary);
   margin-bottom: 4px;
 }
+
+
+.notif-history-item[data-kbd-focused='true'] {
+  background: var(--bg-active);
+  box-shadow: inset 2px 0 0 var(--notif-accent, var(--focus-ring));
+}

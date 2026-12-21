@@ -63,10 +63,28 @@ let isAppQuitting = false;
 let cachedAccounts: AccountProfile[] = [];
 
 function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
-  if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) {
+  if (input.type !== 'keyDown') {
     return null;
   }
   const key = input.key.toLowerCase();
+  if (input.alt && !(input.control || input.meta) && !input.shift) {
+    if (key === 'arrowleft') {
+      return { type: 'history-back' };
+    }
+    if (key === 'arrowright') {
+      return { type: 'history-forward' };
+    }
+    return null;
+  }
+  if (!(input.control || input.meta) || input.alt) {
+    return null;
+  }
+  if (input.shift && key === 'arrowleft') {
+    return { type: 'move-column', direction: -1 };
+  }
+  if (input.shift && key === 'arrowright') {
+    return { type: 'move-column', direction: 1 };
+  }
   if (!input.shift && key === 'r') {
     return { type: 'reload-all' };
   }
@@ -440,6 +458,7 @@ async function createMainWindow(): Promise<BrowserWindow> {
     height: initialWindowState.height,
     minWidth: 380,
     minHeight: 540,
+    show: false,
     backgroundColor: getWindowBackgroundColor(initialTheme),
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
@@ -506,9 +525,22 @@ async function createMainWindow(): Promise<BrowserWindow> {
     }
   });
 
-  if (initialWindowState.isMaximized) {
-    mainWindow.maximize();
-  }
+  let windowShown = false;
+  const revealMainWindow = () => {
+    if (windowShown || mainWindow.isDestroyed()) {
+      return;
+    }
+    windowShown = true;
+    if (initialWindowState.isMaximized) {
+      mainWindow.maximize();
+    }
+    mainWindow.show();
+  };
+  mainWindow.once('ready-to-show', revealMainWindow);
+  const revealFallbackTimer = setTimeout(revealMainWindow, 2500);
+  mainWindow.once('closed', () => {
+    clearTimeout(revealFallbackTimer);
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) {

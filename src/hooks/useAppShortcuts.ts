@@ -2,9 +2,13 @@ import { useEffect, useRef } from 'react';
 import type { AppShortcutAction } from '../../shared/types';
 
 function getShortcutActionKey(action: AppShortcutAction): string {
-  return action.type === 'focus-column'
-    ? `${action.type}:${action.index}`
-    : action.type;
+  if (action.type === 'focus-column') {
+    return `${action.type}:${action.index}`;
+  }
+  if (action.type === 'move-column') {
+    return `${action.type}:${action.direction}`;
+  }
+  return action.type;
 }
 
 export function useAppShortcuts(executeShortcut: (action: AppShortcutAction) => void) {
@@ -22,10 +26,6 @@ export function useAppShortcuts(executeShortcut: (action: AppShortcutAction) => 
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
-        return;
-      }
-
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -38,6 +38,33 @@ export function useAppShortcuts(executeShortcut: (action: AppShortcutAction) => 
       }
 
       const key = event.key.toLowerCase();
+
+      if (event.altKey && !(event.ctrlKey || event.metaKey) && !event.shiftKey) {
+        if (key === 'arrowleft') {
+          event.preventDefault();
+          dispatchDeduped({ type: 'history-back' });
+        } else if (key === 'arrowright') {
+          event.preventDefault();
+          dispatchDeduped({ type: 'history-forward' });
+        }
+        return;
+      }
+
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+      }
+
+      if (event.shiftKey && key === 'arrowleft') {
+        event.preventDefault();
+        dispatchDeduped({ type: 'move-column', direction: -1 });
+        return;
+      }
+
+      if (event.shiftKey && key === 'arrowright') {
+        event.preventDefault();
+        dispatchDeduped({ type: 'move-column', direction: 1 });
+        return;
+      }
 
       if (!event.shiftKey && key === 'r') {
         event.preventDefault();

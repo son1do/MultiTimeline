@@ -137,6 +137,9 @@ export type AppShortcutAction =
   | { type: 'open-shortcuts-help' }
   | { type: 'toggle-notification-history' }
   | { type: 'find-in-column' }
+  | { type: 'move-column'; direction: -1 | 1 }
+  | { type: 'history-back' }
+  | { type: 'history-forward' }
   | { type: 'focus-column'; index: number };
 
 export const MIN_COLUMN_ZOOM = 0.75;

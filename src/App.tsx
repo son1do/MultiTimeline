@@ -162,6 +162,9 @@ export function App() {
   const [findSignalByColumn, setFindSignalByColumn] = useState<Record<string, number>>(
     {}
   );
+  const [historyNavByColumn, setHistoryNavByColumn] = useState<
+    Record<string, { seq: number; direction: 'back' | 'forward' }>
+  >({});
   const [isAnyResizing, setIsAnyResizing] = useState(false);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
   const [highlightedColumnId, setHighlightedColumnId] = useState<string | null>(null);
@@ -612,6 +615,50 @@ export function App() {
                   )
                 : prev
             );
+          }
+          break;
+        }
+        case 'move-column': {
+          const targetCol =
+            visibleColumns.find((col) => col.id === activeColumnId) ??
+            visibleColumns[0];
+          if (targetCol) {
+            setWorkspace((prev) => {
+              if (!prev) {
+                return prev;
+              }
+              const idx = prev.columns.findIndex((c) => c.id === targetCol.id);
+              const nextIdx = idx + action.direction;
+              if (idx < 0 || nextIdx < 0 || nextIdx >= prev.columns.length) {
+                return prev;
+              }
+              const nextCols = [...prev.columns];
+              const [moved] = nextCols.splice(idx, 1);
+              nextCols.splice(nextIdx, 0, moved);
+              return withUpdatedColumns(prev, nextCols);
+            });
+            window.requestAnimationFrame(() => {
+              document
+                .querySelector(`[data-column-id="${targetCol.id}"]`)
+                ?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+            });
+          }
+          break;
+        }
+        case 'history-back':
+        case 'history-forward': {
+          const targetCol =
+            visibleColumns.find((col) => col.id === activeColumnId) ??
+            visibleColumns[0];
+          if (targetCol) {
+            const direction = action.type === 'history-back' ? 'back' : 'forward';
+            setHistoryNavByColumn((prev) => ({
+              ...prev,
+              [targetCol.id]: {
+                seq: (prev[targetCol.id]?.seq ?? 0) + 1,
+                direction,
+              },
+            }));
           }
           break;
         }
@@ -2272,6 +2319,7 @@ export function App() {
               isOffline={isOffline}
               scrollTopSignal={scrollTopSignal}
               findOpenSignal={findSignalByColumn[column.id] ?? 0}
+              historyNavSignal={historyNavByColumn[column.id]}
               onFocusColumn={setActiveColumnId}
               onUpdateColumn={handleUpdateColumn}
               onDuplicateColumn={handleDuplicateColumn}
