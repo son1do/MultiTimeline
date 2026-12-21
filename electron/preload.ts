@@ -6,6 +6,7 @@ import type {
   MediaGalleryPayload,
   NotificationClickPayload,
   OpenUrlInAccountPayload,
+  ReadLaterAddPayload,
   ResolvedTheme,
   ServiceKind,
   ThemeMode,
@@ -152,6 +153,18 @@ const desktopBridge: DesktopBridge = {
     ipcRenderer.on('media:openGallery', wrapped);
     return () => {
       ipcRenderer.removeListener('media:openGallery', wrapped);
+    };
+  },
+  onAddReadLaterItem: (listener: (payload: ReadLaterAddPayload) => void) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: ReadLaterAddPayload
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on('readLater:add', wrapped);
+    return () => {
+      ipcRenderer.removeListener('readLater:add', wrapped);
     };
   },
   saveImageFromUrl: (

@@ -399,6 +399,67 @@ async function copyPostAsMarkdownQuote(
   }
 }
 
+async function sendPostToReadLater(
+  contents: Electron.WebContents,
+  primaryWindow: BrowserWindow | null,
+  x: number,
+  y: number,
+  fallbackUrl: string,
+  serviceHint: ServiceKind | null
+): Promise<void> {
+  if (!primaryWindow || primaryWindow.isDestroyed()) {
+    return;
+  }
+  let targetUrl = fallbackUrl;
+  let snippet = '';
+  if (!contents.isDestroyed()) {
+    try {
+      const extracted = (await contents.executeJavaScript(
+        `(() => {
+          const el = document.elementFromPoint(${Math.round(x)}, ${Math.round(y)});
+          const post = el && typeof el.closest === 'function'
+            ? el.closest('article[data-testid="tweet"], [data-testid^="feedItem-"], [data-testid^="postThreadItem-"], article, .status__wrapper, shreddit-post')
+            : null;
+          if (!post) return null;
+          const bodyNodes = post.querySelectorAll('[data-testid="tweetText"], [data-testid="postText"], .status__content, [slot="text-body"], p');
+          const text = (bodyNodes.length > 0
+            ? Array.from(bodyNodes).map((n) => n.textContent || '').join(' ')
+            : post.textContent || ''
+          ).replace(/\\s+/g, ' ').trim();
+          const link = post.querySelector('a[href*="/status/"], a[href*="/post/"], a[href*="/comments/"], time')?.closest('a')
+            || post.querySelector('a[href*="/status/"], a[href*="/post/"]');
+          const href = link && link instanceof HTMLAnchorElement ? link.href : '';
+          return { text, href };
+        })();`
+      )) as { text?: string; href?: string } | null;
+      if (extracted?.href) {
+        targetUrl = extracted.href;
+      }
+      if (extracted?.text) {
+        snippet = extracted.text.slice(0, 140);
+      }
+    } catch {
+      // Fallback to URL only
+    }
+  }
+  const cleanUrl = stripTrackingParams(targetUrl);
+  let title = snippet.slice(0, 48) || cleanUrl;
+  try {
+    if (!snippet) {
+      const parsed = new URL(cleanUrl);
+      title = `${parsed.hostname}${parsed.pathname}`.slice(0, 48);
+    }
+  } catch {
+    // Keep cleanUrl
+  }
+  primaryWindow.webContents.send('readLater:add', {
+    url: cleanUrl,
+    title,
+    snippet: snippet || undefined,
+    service: serviceHint,
+  });
+}
+
 export function popupWebviewContextMenu(options: WebviewContextMenuOptions): void {
   const { contents, params, accounts, primaryWindow, isSafeExternalUrl } = options;
   const menuItems: Electron.MenuItemConstructorOptions[] = [];
@@ -530,7 +591,25 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
 
   if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
     const cleanPageUrl = stripTrackingParams(params.pageURL);
+    const readLaterUrl =
+      params.linkURL && isSafeExternalUrl(params.linkURL)
+        ? params.linkURL
+        : params.pageURL;
+    const readLaterService = detectServiceFromUrl(readLaterUrl, accounts);
     menuItems.push(
+      {
+        label: 'あとで読むに保存',
+        click: () => {
+          void sendPostToReadLater(
+            contents,
+            primaryWindow,
+            params.x,
+            params.y,
+            readLaterUrl,
+            readLaterService
+          );
+        },
+      },
       {
         label: 'このポストを Markdown 引用でコピー',
         click: () => {

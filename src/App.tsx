@@ -19,6 +19,7 @@ import type {
   MediaGalleryPayload,
   NotificationHistoryEntry,
   NotificationPreferences,
+  ReadLaterItem,
   ResolvedTheme,
   ServiceKind,
   ThemeMode,
@@ -82,6 +83,11 @@ const NotificationHistoryDrawer = lazy(() =>
     default: m.NotificationHistoryDrawer,
   }))
 );
+const ReadLaterDrawer = lazy(() =>
+  import('./components/ReadLaterDrawer').then((m) => ({
+    default: m.ReadLaterDrawer,
+  }))
+);
 import { useToast } from './hooks/useToast';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -138,6 +144,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
+  const [readLaterOpen, setReadLaterOpen] = useState(false);
   const [mediaGallery, setMediaGallery] = useState<MediaGalleryPayload | null>(null);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [dndClockTick, setDndClockTick] = useState<number>(() => Date.now());
@@ -692,6 +699,33 @@ export function App() {
         setMediaGallery(payload);
       }
     });
+    const unsubscribeReadLater = window.desktop?.onAddReadLaterItem((payload) => {
+      if (!payload?.url) {
+        return;
+      }
+      setWorkspace((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const existing = prev.readLaterItems ?? [];
+        if (existing.some((item) => item.url === payload.url)) {
+          return prev;
+        }
+        const nextItem: ReadLaterItem = {
+          id: createId('rl'),
+          url: payload.url,
+          title: payload.title || payload.url,
+          snippet: payload.snippet,
+          service: payload.service ?? null,
+          savedAt: Date.now(),
+        };
+        return {
+          ...prev,
+          readLaterItems: [nextItem, ...existing].slice(0, 200),
+        };
+      });
+      showToast('「あとで読む」に保存しました');
+    });
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
       unsubscribeResume?.();
@@ -701,6 +735,7 @@ export function App() {
       unsubscribeOpenInAccount?.();
       unsubscribeNotificationClick?.();
       unsubscribeMediaGallery?.();
+      unsubscribeReadLater?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -2162,6 +2197,9 @@ export function App() {
         onOpenAccountManager={() => setAccountManagerOpen(true)}
         notificationHistoryUnreadCount={notificationHistoryUnreadCount}
         isNotificationHistoryOpen={notificationHistoryOpen}
+        readLaterCount={(workspace.readLaterItems ?? []).length}
+        readLaterOpen={readLaterOpen}
+        onToggleReadLater={() => setReadLaterOpen((prev) => !prev)}
         onOpenNotificationHistory={() =>
           setNotificationHistoryOpen((prev) => !prev)
         }
@@ -3073,6 +3111,100 @@ export function App() {
         onSelectEntry={handleSelectNotificationHistoryEntry}
         onMarkAllRead={handleMarkAllNotificationHistoryRead}
         onClearHistory={handleClearNotificationHistory}
+      />
+      )}
+
+      {readLaterOpen && (
+      <ReadLaterDrawer
+        open={readLaterOpen}
+        items={workspace.readLaterItems ?? []}
+        onClose={() => setReadLaterOpen(false)}
+        onAddManual={(url, note) => {
+          const matchedAcc = findMatchingAccountForUrl(url, workspace.accounts);
+          const nextItem: ReadLaterItem = {
+            id: createId('rl'),
+            url,
+            title: extractPageHintFromUrl(url) || url,
+            note: note || undefined,
+            service: matchedAcc ? getAccountService(matchedAcc) : null,
+            savedAt: Date.now(),
+          };
+          setWorkspace((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  readLaterItems: [nextItem, ...(prev.readLaterItems ?? [])].slice(0, 200),
+                }
+              : prev
+          );
+          showToast('「あとで読む」へ追加しました');
+        }}
+        onUpdateNote={(id, note) => {
+          setWorkspace((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  readLaterItems: (prev.readLaterItems ?? []).map((item) =>
+                    item.id === id ? { ...item, note } : item
+                  ),
+                }
+              : prev
+          );
+        }}
+        onRemoveItem={(id) => {
+          setWorkspace((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  readLaterItems: (prev.readLaterItems ?? []).filter(
+                    (item) => item.id !== id
+                  ),
+                }
+              : prev
+          );
+        }}
+        onOpenInColumn={(item) => {
+          const matched = findMatchingAccountForUrl(item.url, workspace.accounts);
+          if (!matched) {
+            if (window.desktop) {
+              void window.desktop.openExternal(item.url);
+            } else {
+              window.open(item.url, '_blank', 'noopener,noreferrer');
+            }
+            return;
+          }
+          const nextCol = createColumn({
+            account: matched,
+            viewKind: 'custom',
+            url: item.url,
+            width: 440,
+            readOnly: matched.defaultReadOnly,
+            compactMode: true,
+          });
+          setWorkspace((prev) =>
+            prev ? withUpdatedColumns(prev, [...prev.columns, nextCol]) : prev
+          );
+          setReadLaterOpen(false);
+          window.requestAnimationFrame(() => {
+            setActiveColumnId(nextCol.id);
+            document
+              .querySelector(`[data-column-id="${nextCol.id}"]`)
+              ?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+          });
+        }}
+        onOpenExternal={(url) => {
+          if (window.desktop) {
+            void window.desktop.openExternal(url);
+          } else {
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
+        }}
+        onCopyUrl={(url) => {
+          void navigator.clipboard
+            .writeText(url)
+            .then(() => showToast('URL をコピーしました'))
+            .catch(() => {});
+        }}
       />
       )}
 

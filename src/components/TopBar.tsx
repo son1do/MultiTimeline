@@ -4,6 +4,7 @@ import {
   ArrowUpToLine,
   Bell,
   BellOff,
+  Bookmark,
   CheckCheck,
   Columns3,
   Keyboard,
@@ -59,6 +60,9 @@ interface TopBarProps {
   onOpenAccountManager: () => void;
   notificationHistoryUnreadCount: number;
   isNotificationHistoryOpen: boolean;
+  readLaterCount: number;
+  readLaterOpen: boolean;
+  onToggleReadLater: () => void;
   onOpenNotificationHistory: () => void;
   onMarkAllRead: () => void;
   dndUntil: number | null;
@@ -95,6 +99,9 @@ export function TopBar({
   onOpenAccountManager,
   notificationHistoryUnreadCount,
   isNotificationHistoryOpen,
+  readLaterCount,
+  readLaterOpen,
+  onToggleReadLater,
   onOpenNotificationHistory,
   onMarkAllRead,
   dndUntil,
@@ -566,6 +573,26 @@ export function TopBar({
           aria-label="トレイ常駐モード切替"
         >
           <ArrowDownToLine size={14} strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn icon-btn-with-badge"
+          data-active={readLaterOpen}
+          onClick={onToggleReadLater}
+          title={
+            readLaterCount > 0
+              ? `あとで読む（${readLaterCount} 件保存中）`
+              : 'あとで読むクリッピングを開く'
+          }
+          aria-label="あとで読むクリッピングを開閉"
+        >
+          <Bookmark size={14} strokeWidth={1.75} />
+          {readLaterCount > 0 && (
+            <span className="icon-btn-badge">
+              {readLaterCount > 99 ? '99+' : readLaterCount}
+            </span>
+          )}
         </button>
 
         <button

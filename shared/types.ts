@@ -194,6 +194,23 @@ export interface DndSchedule {
   endTime: string;
 }
 
+export interface ReadLaterItem {
+  id: string;
+  url: string;
+  title: string;
+  snippet?: string;
+  note?: string;
+  service?: ServiceKind | null;
+  savedAt: number;
+}
+
+export interface ReadLaterAddPayload {
+  url: string;
+  title: string;
+  snippet?: string;
+  service?: ServiceKind | null;
+}
+
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
@@ -217,6 +234,7 @@ export interface WorkspaceState {
   presets?: WorkspacePreset[];
   activePresetId?: string;
   urlBookmarks?: UrlBookmark[];
+  readLaterItems?: ReadLaterItem[];
 }
 
 export type TrayActionPayload =
@@ -285,6 +303,9 @@ export interface DesktopBridge {
   ) => () => void;
   onOpenMediaGallery: (
     listener: (payload: MediaGalleryPayload) => void
+  ) => () => void;
+  onAddReadLaterItem: (
+    listener: (payload: ReadLaterAddPayload) => void
   ) => () => void;
   saveImageFromUrl: (
     url: string,
