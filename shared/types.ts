@@ -80,6 +80,7 @@ export interface NotificationPreferences {
   silentNotifications: boolean;
   silentDm: boolean;
   soundPreset?: NotificationSoundPreset;
+  alertSoundPreset?: NotificationSoundPreset;
 }
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
@@ -167,6 +168,7 @@ export interface TimelineColumn {
   compactMode: boolean;
   muted?: boolean;
   cleanMode?: boolean;
+  mediaOnly?: boolean;
   zoomFactor?: number;
   autoRefreshSec: AutoRefreshInterval;
 }

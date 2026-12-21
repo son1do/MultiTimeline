@@ -42,6 +42,7 @@ interface ColumnSettingsPanelProps {
   onChangeCustomLabel: (nextLabel: string) => void;
   onChangeAutoRefresh: (sec: AutoRefreshInterval) => void;
   onToggleCleanMode: (checked: boolean) => void;
+  onToggleMediaOnly: (checked: boolean) => void;
   onChangeZoom: (nextZoom: number) => void;
   onMove: (direction: -1 | 1) => void;
   onOpenExternal: () => void;
@@ -69,6 +70,7 @@ export function ColumnSettingsPanel({
   onChangeCustomLabel,
   onChangeAutoRefresh,
   onToggleCleanMode,
+  onToggleMediaOnly,
   onChangeZoom,
   onMove,
   onOpenExternal,
@@ -238,6 +240,18 @@ export function ColumnSettingsPanel({
                 onChange={(e) => onToggleCleanMode(e.target.checked)}
               />
               <span>クリーン表示（広告・ミュートワード非表示）</span>
+            </label>
+          </div>
+
+          <div className="column-settings-row">
+            <label className="checkbox-row" style={{ fontSize: '11.5px' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(column.mediaOnly)}
+                tabIndex={open ? 0 : -1}
+                onChange={(e) => onToggleMediaOnly(e.target.checked)}
+              />
+              <span>メディアのみ抽出（画像・動画付きポストのみ表示）</span>
             </label>
           </div>
 

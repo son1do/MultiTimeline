@@ -235,6 +235,7 @@ export function TimelineColumnView({
   const readOnlyRef = useRef(column.readOnly);
   const mutedRef = useRef(Boolean(column.muted));
   const cleanModeRef = useRef(Boolean(column.cleanMode));
+  const mediaOnlyRef = useRef(Boolean(column.mediaOnly));
   const mutedKeywordsRef = useRef(mutedKeywords);
   const alertKeywordsRef = useRef(alertKeywords);
   const onKeywordAlertRef = useRef(onKeywordAlert);
@@ -253,6 +254,7 @@ export function TimelineColumnView({
   readOnlyRef.current = column.readOnly;
   mutedRef.current = Boolean(column.muted);
   cleanModeRef.current = Boolean(column.cleanMode);
+  mediaOnlyRef.current = Boolean(column.mediaOnly);
   mutedKeywordsRef.current = mutedKeywords;
   alertKeywordsRef.current = alertKeywords;
   onKeywordAlertRef.current = onKeywordAlert;
@@ -506,7 +508,8 @@ export function TimelineColumnView({
             mutedKeywordsRef.current,
             service,
             alertKeywordsRef.current,
-            accent.hex
+            accent.hex,
+            mediaOnlyRef.current
           )
         );
       } catch {
@@ -1072,11 +1075,12 @@ export function TimelineColumnView({
           mutedKeywords,
           service,
           alertKeywords,
-          accent.hex
+          accent.hex,
+          Boolean(column.mediaOnly)
         )
       )
       .catch(() => {});
-  }, [column.cleanMode, mutedKeywords, alertKeywords, accent.hex, service, isElectronRuntime]);
+  }, [column.cleanMode, column.mediaOnly, mutedKeywords, alertKeywords, accent.hex, service, isElectronRuntime]);
 
   useEffect(() => {
     if (onlineRecoverSignal === 0 || !isElectronRuntime || !loadErrorRef.current) {
@@ -2039,6 +2043,7 @@ export function TimelineColumnView({
           onUpdateColumn(column.id, { autoRefreshSec })
         }
         onToggleCleanMode={(cleanMode) => onUpdateColumn(column.id, { cleanMode })}
+        onToggleMediaOnly={(mediaOnly) => onUpdateColumn(column.id, { mediaOnly })}
         onChangeZoom={applyZoomFactor}
         onMove={(dir) => onMoveColumn(column.id, dir)}
         onOpenExternal={handleOpenExternal}

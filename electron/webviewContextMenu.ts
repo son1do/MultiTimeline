@@ -350,6 +350,55 @@ export interface WebviewContextMenuOptions {
   isSafeExternalUrl: (rawUrl: string) => boolean;
 }
 
+async function copyPostAsMarkdownQuote(
+  contents: Electron.WebContents,
+  x: number,
+  y: number,
+  fallbackUrl: string
+): Promise<void> {
+  if (contents.isDestroyed()) {
+    return;
+  }
+  try {
+    const extracted = (await contents.executeJavaScript(
+      `(() => {
+        const el = document.elementFromPoint(${Math.round(x)}, ${Math.round(y)});
+        const post = el && typeof el.closest === 'function'
+          ? el.closest('article[data-testid="tweet"], [data-testid^="feedItem-"], [data-testid^="postThreadItem-"], article, .status__wrapper, shreddit-post')
+          : null;
+        if (!post) return null;
+        const bodyNodes = post.querySelectorAll('[data-testid="tweetText"], [data-testid="postText"], .status__content, [slot="text-body"], p');
+        const text = (bodyNodes.length > 0
+          ? Array.from(bodyNodes).map((n) => n.textContent || '').join('\\n')
+          : post.textContent || ''
+        ).replace(/\\n{3,}/g, '\\n\\n').trim();
+        const link = post.querySelector('a[href*="/status/"], a[href*="/post/"], a[href*="/comments/"], time')?.closest('a')
+          || post.querySelector('a[href*="/status/"], a[href*="/post/"]');
+        const href = link && link instanceof HTMLAnchorElement ? link.href : '';
+        return { text, href };
+      })();`
+    )) as { text?: string; href?: string } | null;
+    const rawUrl = extracted?.href || fallbackUrl;
+    const cleanUrl = rawUrl ? stripTrackingParams(rawUrl) : '';
+    const body = (extracted?.text ?? '').trim();
+    if (!body && !cleanUrl) {
+      return;
+    }
+    const quotedBody = body
+      ? body
+          .split(/\r?\n/)
+          .map((line) => `> ${line}`)
+          .join('\n')
+      : '';
+    const markdown = [quotedBody, cleanUrl ? `> — ${cleanUrl}` : '']
+      .filter(Boolean)
+      .join('\n');
+    clipboard.writeText(markdown);
+  } catch {
+    // Ignore transient extraction failure
+  }
+}
+
 export function popupWebviewContextMenu(options: WebviewContextMenuOptions): void {
   const { contents, params, accounts, primaryWindow, isSafeExternalUrl } = options;
   const menuItems: Electron.MenuItemConstructorOptions[] = [];
@@ -481,13 +530,21 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
 
   if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
     const cleanPageUrl = stripTrackingParams(params.pageURL);
-    menuItems.push({
-      label:
-        cleanPageUrl !== params.pageURL
-          ? 'ページ URL をコピー（クリーン URL）'
-          : 'ページ URL をコピー',
-      click: () => clipboard.writeText(cleanPageUrl),
-    });
+    menuItems.push(
+      {
+        label: 'このポストを Markdown 引用でコピー',
+        click: () => {
+          void copyPostAsMarkdownQuote(contents, params.x, params.y, params.pageURL);
+        },
+      },
+      {
+        label:
+          cleanPageUrl !== params.pageURL
+            ? 'ページ URL をコピー（クリーン URL）'
+            : 'ページ URL をコピー',
+        click: () => clipboard.writeText(cleanPageUrl),
+      }
+    );
   }
 
   menuItems.push(

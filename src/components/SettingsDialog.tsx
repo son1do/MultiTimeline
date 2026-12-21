@@ -1163,6 +1163,57 @@ export function SettingsDialog({
                 {isAlertKeywordsDirty ? 'アラートを保存*' : 'アラートを保存'}
               </button>
             </div>
+            <hr className="pref-card-divider" />
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">キーワード検知時の専用アラート音</span>
+                <span className="field-hint">
+                  通常の通知音とは別に、キーワード検知時だけの効果音を選べます。
+                </span>
+              </div>
+              <div className="pref-actions-inline">
+                <select
+                  className="select-input"
+                  value={notificationPreferences.alertSoundPreset ?? 'chime'}
+                  aria-label="キーワード検知時の専用アラート音"
+                  onChange={(e) => {
+                    const preset = e.target.value as NotificationSoundPreset;
+                    onUpdateNotificationPreferences({
+                      ...notificationPreferences,
+                      alertSoundPreset: preset,
+                    });
+                  }}
+                >
+                  <option value="default">OS 標準音</option>
+                  <option value="chime">チャイム（穏やか）</option>
+                  <option value="pop">ポップ（軽快）</option>
+                  <option value="bell">ベル（クリア）</option>
+                  <option value="none">無音</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={notificationPreferences.alertSoundPreset === 'none'}
+                  onClick={() => {
+                    const preset = notificationPreferences.alertSoundPreset ?? 'chime';
+                    if (preset === 'default') {
+                      void window.desktop
+                        ?.showNotification({
+                          title: 'キーワードアラート音テスト',
+                          body: 'OS 標準音でキーワード検知を通知します',
+                          silent: false,
+                        })
+                        .catch(() => {});
+                      return;
+                    }
+                    playNotificationSound(preset);
+                  }}
+                >
+                  <Volume2 size={12} strokeWidth={1.8} />
+                  <span>試聴</span>
+                </button>
+              </div>
+            </div>
           </div>
         </section>
         )}

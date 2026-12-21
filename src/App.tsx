@@ -88,6 +88,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useNotificationHistory } from './hooks/useNotificationHistory';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import { useUnreadNotifications } from './hooks/useUnreadNotifications';
+import { playNotificationSound } from './lib/notificationSound';
 import {
   areSameNormalizedUrl,
   extractDroppedUrl,
@@ -2664,12 +2665,21 @@ export function App() {
                 if (dndActive) {
                   return;
                 }
+                const alertSound = notificationPreferences.alertSoundPreset ?? 'chime';
+                const useCustomSound =
+                  alertSound !== 'default' && alertSound !== 'none';
+                if (useCustomSound && !notificationPreferences.silentNotifications) {
+                  playNotificationSound(alertSound);
+                }
                 if (window.desktop) {
                   void window.desktop
                     .showNotification({
                       title,
                       body,
-                      silent: notificationPreferences.silentNotifications,
+                      silent:
+                        notificationPreferences.silentNotifications ||
+                        alertSound === 'none' ||
+                        useCustomSound,
                       accountId: alertAcc.id,
                       kind: 'notifications',
                     })

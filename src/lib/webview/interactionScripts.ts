@@ -256,7 +256,8 @@ export function buildCleanFilterScript(
   keywords: string[],
   service: ServiceKind = 'x',
   alertKeywords: string[] = [],
-  accentHex = '#60a5fa'
+  accentHex = '#60a5fa',
+  mediaOnly = false
 ): string {
   const normalizedKeywords = keywords
     .map((k) => k.trim().toLowerCase())
@@ -264,7 +265,7 @@ export function buildCleanFilterScript(
   const normalizedAlerts = alertKeywords
     .map((k) => k.trim())
     .filter((k) => k.length > 0);
-  const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}#${normalizedAlerts.map((k) => k.toLowerCase()).join('|')}:${accentHex}`;
+  const sig = `${service}:${enabled ? '1' : '0'}:${mediaOnly ? 'm1' : 'm0'}:${normalizedKeywords.join('|')}#${normalizedAlerts.map((k) => k.toLowerCase()).join('|')}:${accentHex}`;
   const cellSelector =
     service === 'x'
       ? '[data-testid="cellInnerDiv"]'
@@ -300,6 +301,7 @@ export function buildCleanFilterScript(
 (() => {
   window.__mtCleanFilterConfig = {
     enabled: ${enabled ? 'true' : 'false'},
+    mediaOnly: ${mediaOnly ? 'true' : 'false'},
     keywords: ${JSON.stringify(normalizedKeywords)},
     alerts: ${JSON.stringify(normalizedAlerts)},
     accentHex: ${JSON.stringify(accentHex)},
@@ -369,6 +371,32 @@ export function buildCleanFilterScript(
               break;
             }
           }
+        }
+      }
+
+      if (!shouldHide && cfg.mediaOnly) {
+        const hasExplicitMedia = Boolean(
+          cell.querySelector(
+            '[data-testid="tweetPhoto"], [data-testid="videoPlayer"], [data-testid="videoComponent"], video, picture img'
+          )
+        );
+        let hasLargeImg = hasExplicitMedia;
+        if (!hasLargeImg) {
+          const imgs = cell.querySelectorAll('img');
+          for (const img of imgs) {
+            const src = img.currentSrc || img.src || '';
+            if (/profile_images|avatar|emoji|twemoji/i.test(src)) {
+              continue;
+            }
+            const rect = img.getBoundingClientRect();
+            if (rect.width >= 96 && rect.height >= 72) {
+              hasLargeImg = true;
+              break;
+            }
+          }
+        }
+        if (!hasLargeImg) {
+          shouldHide = true;
         }
       }
 
