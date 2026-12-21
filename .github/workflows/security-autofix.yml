@@ -1,0 +1,206 @@
+name: Security Auto-Fix (Gemini)
+
+on:
+  workflow_run:
+    workflows: ["CodeQL Security Analysis"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      include_medium_low:
+        description: "Medium / Low のセキュリティアラートも内容を見て安全修正対象に含める"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  security-events: read
+
+concurrency:
+  group: security-autofix-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  security-autofix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Fork 経由のシークレット参照や無限ループ (autofix/*) を厳格に遮断
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' &&
+       !startsWith(github.event.workflow_run.head_branch, 'autofix/'))
+    steps:
+      - name: Check GEMINI_API_KEY secret
+        id: check_secret
+        env:
+          HAS_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::notice::GEMINI_API_KEY secret is not configured; skipping Security Auto-Fix."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check existing open Security Auto-Fix PR
+        id: check_dup
+        if: steps.check_secret.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXISTING_URL="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "head:autofix/security-" --json url --jq '.[0].url // empty')"
+          if [ -n "$EXISTING_URL" ]; then
+            echo "::notice::An open Security Auto-Fix PR already exists ($EXISTING_URL); skipping duplicate run."
+            echo "### ⏭️ Security Auto-Fix スキップ（重複 PR 防止）" >> "$GITHUB_STEP_SUMMARY"
+            echo "既存の未マージセキュリティ自動修正 PR があるため新規作成を見送りました: ${EXISTING_URL}" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check_secret.outputs.enabled == 'true' && steps.check_dup.outputs.skip == 'false'
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        if: steps.check_secret.outputs.enabled == 'true' && steps.check_dup.outputs.skip == 'false'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.check_secret.outputs.enabled == 'true' && steps.check_dup.outputs.skip == 'false'
+        run: npm ci
+
+      - name: Ensure @google/genai is available
+        if: steps.check_secret.outputs.enabled == 'true' && steps.check_dup.outputs.skip == 'false'
+        run: |
+          if ! node -e "import('@google/genai')" 2>/dev/null; then
+            npm install --no-save --no-audit --no-fund @google/genai@latest
+          fi
+
+      - name: Run Gemini Security Auto-Fix & full verification
+        id: autofix
+        continue-on-error: true
+        if: steps.check_secret.outputs.enabled == 'true' && steps.check_dup.outputs.skip == 'false'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: main
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_AUTOFIX_MODEL || 'gemini-4-hydrogen' }}
+          PACKAGE_MANAGER: npm
+          INCLUDE_MEDIUM_LOW: ${{ inputs.include_medium_low != '' && inputs.include_medium_low || 'true' }}
+        run: node scripts/security-autofix.mjs
+
+      - name: Create security autofix branch, Pull Request, and request review
+        id: pr
+        if: steps.autofix.outputs.fixed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_MSG: ${{ steps.autofix.outputs.commit_message }}
+          FIX_REASON: ${{ steps.autofix.outputs.reason }}
+          FIXED_ALERTS: ${{ steps.autofix.outputs.fixed_alerts }}
+          SKIPPED_ALERTS: ${{ steps.autofix.outputs.skipped_alerts }}
+          TOUCHED_FILES: ${{ steps.autofix.outputs.touched_files }}
+          VERIFIED_STEPS: ${{ steps.autofix.outputs.verified_steps }}
+          CUSTOM_REVIEWER: ${{ vars.AUTOFIX_REVIEWER }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_OWNER_TYPE: ${{ github.event.repository.owner.type }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          BRANCH="autofix/security-${GITHUB_RUN_ID}"
+          git config user.name "security-autofix[bot]"
+          git config user.email "security-autofix@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "$COMMIT_MSG"
+          git push -u origin "$BRANCH"
+
+          REVIEWER="$CUSTOM_REVIEWER"
+          if [ -z "$REVIEWER" ]; then
+            if [ "$REPO_OWNER_TYPE" != "Organization" ] && [ -n "$REPO_OWNER" ]; then
+              REVIEWER="$REPO_OWNER"
+            elif [[ "$ACTOR" != *"[bot]"* ]]; then
+              REVIEWER="$ACTOR"
+            fi
+          fi
+
+          gh label create "security-autofix" --color "D93F0B" --description "Automated CodeQL security repair PR" 2>/dev/null || true
+
+          REVIEWER_ARGS=()
+          if [ -n "$REVIEWER" ]; then
+            IFS=',' read -ra REVIEWERS <<< "$REVIEWER"
+            for r in "${REVIEWERS[@]}"; do
+              r_trimmed="$(echo "$r" | xargs)"
+              if [ -n "$r_trimmed" ]; then
+                REVIEWER_ARGS+=(--reviewer "$r_trimmed")
+              fi
+            done
+          fi
+
+          PR_BODY="$(printf '%s\n' \
+            '## 🔐 Gemini CodeQL Security Auto-Fix' \
+            '' \
+            'CodeQL のオープンなセキュリティアラート（Critical / High 優先、および安全に修正可能な Medium / Low）を自動解析・修正し、全検証ステップを通過したため PR を作成しました。' \
+            '' \
+            "### 修正概要" \
+            "${FIX_REASON}" \
+            '' \
+            "### 修正対象アラート" \
+            "${FIXED_ALERTS:-なし}" \
+            '' \
+            "### 見送り（実害なし・誤検知・手動判断推奨）" \
+            "${SKIPPED_ALERTS:-なし}" \
+            '' \
+            "### 変更ファイル" \
+            "${TOUCHED_FILES}" \
+            '' \
+            "### 通過した検証ステップ" \
+            "${VERIFIED_STEPS}" \
+            '' \
+            "### 実行ログ" \
+            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}")"
+
+          PR_URL="$(gh pr create \
+            --base "main" \
+            --head "$BRANCH" \
+            --title "security(autofix): ${COMMIT_MSG}" \
+            --label "security-autofix" \
+            "${REVIEWER_ARGS[@]}" \
+            --body "$PR_BODY")"
+
+          if [ "${#REVIEWER_ARGS[@]}" -gt 0 ]; then
+            for r in "${REVIEWERS[@]}"; do
+              r_trimmed="$(echo "$r" | xargs)"
+              if [ -n "$r_trimmed" ]; then
+                gh pr edit "$PR_URL" --add-reviewer "$r_trimmed" 2>/dev/null || true
+              fi
+            done
+          fi
+
+          echo "url=$PR_URL" >> "$GITHUB_OUTPUT"
+          echo "### ✅ Security Auto-Fix PR を作成しました" >> "$GITHUB_STEP_SUMMARY"
+          echo "- PR: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 修正概要: ${FIX_REASON}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify Discord on Security Auto-Fix PR
+        if: steps.pr.outputs.url != '' && secrets.DISCORD_CI_WEBHOOK_URL != ''
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          FIX_REASON: ${{ steps.autofix.outputs.reason }}
+        run: |
+          PAYLOAD="$(jq -n \
+            --arg repo "$GITHUB_REPOSITORY" \
+            --arg url "$PR_URL" \
+            --arg reason "$FIX_REASON" \
+            '{content: ("🔐 **" + $repo + "** の CodeQL セキュリティ自動修正 PR を作成しました\n理由: " + $reason + "\nPR: " + $url)}')"
+          curl -fsSL -X POST -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK" || true
