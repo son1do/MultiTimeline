@@ -484,12 +484,15 @@ async function sendPostToReadLater(
   x: number,
   y: number,
   fallbackUrl: string,
-  serviceHint: ServiceKind | null
+  serviceHint: ServiceKind | null,
+  preferExplicitLink: boolean,
+  accounts: AccountProfile[]
 ): Promise<void> {
   if (!primaryWindow || primaryWindow.isDestroyed()) {
     return;
   }
   let targetUrl = fallbackUrl;
+  let resolvedService = serviceHint;
   let snippet = '';
   if (!contents.isDestroyed()) {
     try {
@@ -511,8 +514,9 @@ async function sendPostToReadLater(
           return { text, href };
         })();`
       )) as { text?: string; href?: string } | null;
-      if (extracted?.href) {
+      if (!preferExplicitLink && extracted?.href && isAllowedImageHttpUrl(extracted.href)) {
         targetUrl = extracted.href;
+        resolvedService = detectServiceFromUrl(targetUrl, accounts);
       }
       if (extracted?.text) {
         snippet = extracted.text.slice(0, 140);
@@ -535,7 +539,7 @@ async function sendPostToReadLater(
     url: cleanUrl,
     title,
     snippet: snippet || undefined,
-    service: serviceHint,
+    service: resolvedService,
   });
 }
 
@@ -670,10 +674,8 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
 
   if (params.pageURL && isSafeExternalUrl(params.pageURL)) {
     const cleanPageUrl = stripTrackingParams(params.pageURL);
-    const readLaterUrl =
-      params.linkURL && isSafeExternalUrl(params.linkURL)
-        ? params.linkURL
-        : params.pageURL;
+    const hasExplicitLink = Boolean(params.linkURL && isSafeExternalUrl(params.linkURL));
+    const readLaterUrl = hasExplicitLink ? params.linkURL : params.pageURL;
     const readLaterService = detectServiceFromUrl(readLaterUrl, accounts);
     menuItems.push(
       {
@@ -685,7 +687,9 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
             params.x,
             params.y,
             readLaterUrl,
-            readLaterService
+            readLaterService,
+            hasExplicitLink,
+            accounts
           );
         },
       },

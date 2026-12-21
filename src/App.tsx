@@ -33,6 +33,7 @@ import {
   getServiceSearchUrl,
   normalizeInstanceOrigin,
   SERVICE_META,
+  stripTrackingParams,
   THEME_META,
 } from '../shared/types';
 import {
@@ -508,6 +509,73 @@ export function App() {
     void window.desktop?.setTrayDndState(dndActive).catch(() => {});
   }, [dndActive]);
 
+  const addReadLaterItem = (payload: {
+    url: string;
+    title?: string;
+    snippet?: string;
+    note?: string;
+    service?: ServiceKind | null;
+  }) => {
+    const rawUrl = payload.url.trim();
+    let cleanUrl = rawUrl;
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        showToast('http / https の URL のみ保存できます', undefined, 'warning');
+        return;
+      }
+      cleanUrl = stripTrackingParams(parsed.toString());
+    } catch {
+      showToast('有効な URL を入力してください', undefined, 'warning');
+      return;
+    }
+
+    const current = latestWorkspaceRef.current;
+    const existing = current?.readLaterItems ?? [];
+    if (existing.some((item) => areSameNormalizedUrl(item.url, cleanUrl))) {
+      showToast('すでに「あとで読む」に保存済みです');
+      return;
+    }
+
+    const matchedAcc = current
+      ? findMatchingAccountForUrl(cleanUrl, current.accounts)
+      : null;
+    const resolvedService =
+      payload.service !== undefined
+        ? payload.service
+        : matchedAcc
+          ? getAccountService(matchedAcc)
+          : null;
+
+    const nextItem: ReadLaterItem = {
+      id: createId('rl'),
+      url: cleanUrl,
+      title: payload.title?.trim() || extractPageHintFromUrl(cleanUrl) || cleanUrl,
+      ...(payload.snippet ? { snippet: payload.snippet } : {}),
+      ...(payload.note ? { note: payload.note } : {}),
+      service: resolvedService,
+      savedAt: Date.now(),
+    };
+
+    setWorkspace((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const prevItems = prev.readLaterItems ?? [];
+      if (prevItems.some((item) => areSameNormalizedUrl(item.url, cleanUrl))) {
+        return prev;
+      }
+      return {
+        ...prev,
+        readLaterItems: [nextItem, ...prevItems].slice(0, 200),
+      };
+    });
+    showToast('「あとで読む」に保存しました');
+  };
+
+  const addReadLaterItemRef = useRef(addReadLaterItem);
+  addReadLaterItemRef.current = addReadLaterItem;
+
   useEffect(() => {
     if (!workspace) {
       return;
@@ -589,12 +657,40 @@ export function App() {
           if (!prev) {
             return prev;
           }
-          const isCurrentlyActive =
+          const isManualActive =
             prev.dndUntil === -1 ||
             (typeof prev.dndUntil === 'number' && prev.dndUntil > now);
+          if (isManualActive) {
+            return { ...prev, dndUntil: null };
+          }
+          if (prev.dndSchedule?.enabled) {
+            const parseMin = (hhmm: string): number | null => {
+              const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+              if (!m) return null;
+              const h = Number(m[1]);
+              const min = Number(m[2]);
+              return h >= 0 && h <= 23 && min >= 0 && min <= 59 ? h * 60 + min : null;
+            };
+            const s = parseMin(prev.dndSchedule.startTime);
+            const e = parseMin(prev.dndSchedule.endTime);
+            const dt = new Date(now);
+            const cur = dt.getHours() * 60 + dt.getMinutes();
+            const inWindow =
+              s !== null &&
+              e !== null &&
+              s !== e &&
+              (s < e ? cur >= s && cur < e : cur >= s || cur < e);
+            if (inWindow) {
+              return {
+                ...prev,
+                dndUntil: null,
+                dndSchedule: { ...prev.dndSchedule, enabled: false },
+              };
+            }
+          }
           return {
             ...prev,
-            dndUntil: isCurrentlyActive ? null : -1,
+            dndUntil: -1,
           };
         });
       }
@@ -703,28 +799,7 @@ export function App() {
       if (!payload?.url) {
         return;
       }
-      setWorkspace((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const existing = prev.readLaterItems ?? [];
-        if (existing.some((item) => item.url === payload.url)) {
-          return prev;
-        }
-        const nextItem: ReadLaterItem = {
-          id: createId('rl'),
-          url: payload.url,
-          title: payload.title || payload.url,
-          snippet: payload.snippet,
-          service: payload.service ?? null,
-          savedAt: Date.now(),
-        };
-        return {
-          ...prev,
-          readLaterItems: [nextItem, ...existing].slice(0, 200),
-        };
-      });
-      showToast('「あとで読む」に保存しました');
+      addReadLaterItemRef.current(payload);
     });
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
@@ -2761,28 +2836,11 @@ export function App() {
                 }
               }}
               onSaveReadLater={(item) => {
-                setWorkspace((prev) => {
-                  if (!prev) {
-                    return prev;
-                  }
-                  const existing = prev.readLaterItems ?? [];
-                  if (existing.some((x) => x.url === item.url)) {
-                    return prev;
-                  }
-                  const nextItem: ReadLaterItem = {
-                    id: createId('rl'),
-                    url: item.url,
-                    title: item.title,
-                    snippet: item.snippet,
-                    service: null,
-                    savedAt: Date.now(),
-                  };
-                  return {
-                    ...prev,
-                    readLaterItems: [nextItem, ...existing].slice(0, 200),
-                  };
+                addReadLaterItem({
+                  url: item.url,
+                  title: item.title,
+                  snippet: item.snippet,
                 });
-                showToast('「あとで読む」に保存しました');
               }}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) => {
@@ -3180,24 +3238,11 @@ export function App() {
         items={workspace.readLaterItems ?? []}
         onClose={() => setReadLaterOpen(false)}
         onAddManual={(url, note) => {
-          const matchedAcc = findMatchingAccountForUrl(url, workspace.accounts);
-          const nextItem: ReadLaterItem = {
-            id: createId('rl'),
+          addReadLaterItem({
             url,
             title: extractPageHintFromUrl(url) || url,
             note: note || undefined,
-            service: matchedAcc ? getAccountService(matchedAcc) : null,
-            savedAt: Date.now(),
-          };
-          setWorkspace((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  readLaterItems: [nextItem, ...(prev.readLaterItems ?? [])].slice(0, 200),
-                }
-              : prev
-          );
-          showToast('「あとで読む」へ追加しました');
+          });
         }}
         onUpdateNote={(id, note) => {
           setWorkspace((prev) =>
@@ -3241,9 +3286,21 @@ export function App() {
             readOnly: matched.defaultReadOnly,
             compactMode: true,
           });
-          setWorkspace((prev) =>
-            prev ? withUpdatedColumns(prev, [...prev.columns, nextCol]) : prev
-          );
+          setWorkspace((prev) => {
+            if (!prev) {
+              return prev;
+            }
+            const currentHidden =
+              (prev.presets ?? []).find((p) => p.id === prev.activePresetId)
+                ?.hiddenAccountIds ?? [];
+            const unhidden = currentHidden.includes(matched.id)
+              ? withUpdatedHiddenAccounts(
+                  prev,
+                  currentHidden.filter((id) => id !== matched.id)
+                )
+              : prev;
+            return withUpdatedColumns(unhidden, [...unhidden.columns, nextCol]);
+          });
           setReadLaterOpen(false);
           window.requestAnimationFrame(() => {
             setActiveColumnId(nextCol.id);

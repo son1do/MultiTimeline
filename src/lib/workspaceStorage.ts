@@ -242,12 +242,46 @@ export function normalizeWorkspaceState(state: WorkspaceState): WorkspaceState {
       }
     : undefined;
 
+  const readLaterItems = Array.isArray(state.readLaterItems)
+    ? state.readLaterItems
+        .filter(
+          (item): item is NonNullable<WorkspaceState['readLaterItems']>[number] =>
+            Boolean(item && typeof item.url === 'string' && item.url.trim())
+        )
+        .map((item) => {
+          const service =
+            typeof item.service === 'string' &&
+            Object.prototype.hasOwnProperty.call(SERVICE_META, item.service)
+              ? (item.service as ServiceKind)
+              : null;
+          return {
+            id: typeof item.id === 'string' && item.id ? item.id : createId('rl'),
+            url: item.url.trim(),
+            title:
+              typeof item.title === 'string' && item.title.trim()
+                ? item.title.trim()
+                : item.url.trim(),
+            ...(typeof item.snippet === 'string' && item.snippet
+              ? { snippet: item.snippet }
+              : {}),
+            ...(typeof item.note === 'string' && item.note ? { note: item.note } : {}),
+            service,
+            savedAt:
+              typeof item.savedAt === 'number' && Number.isFinite(item.savedAt)
+                ? item.savedAt
+                : Date.now(),
+          };
+        })
+        .slice(0, 200)
+    : undefined;
+
   return {
     ...state,
     webviewFontPreset,
     alwaysOnTop: Boolean(state.alwaysOnTop),
     dndUntil,
     ...(notificationPreferences ? { notificationPreferences } : {}),
+    ...(readLaterItems ? { readLaterItems } : { readLaterItems: [] }),
     accounts,
     presets,
     activePresetId: activePreset.id,

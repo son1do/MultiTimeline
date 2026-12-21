@@ -270,7 +270,7 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         const confirm = await dialog.showMessageBox({
           type: 'question',
           title: '暗号化バックアップのインポート確認',
-          message: 'このバックアップを現在のワークスペースへ適用しますか？',
+          message: 'この暗号化バックアップを現在のワークスペースへ適用しますか？',
           detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
           buttons: ['インポートして適用', 'キャンセル'],
           defaultId: 0,
@@ -402,10 +402,10 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       ) {
         const confirm = await dialog.showMessageBox({
           type: 'question',
-          title: '暗号化バックアップのインポート確認',
-          message: 'このバックアップを現在のワークスペースへ適用しますか？',
+          title: '自動バックアップの復元確認',
+          message: 'この自動バックアップを現在のワークスペースへ復元しますか？',
           detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
-          buttons: ['インポートして適用', 'キャンセル'],
+          buttons: ['復元して適用', 'キャンセル'],
           defaultId: 0,
           cancelId: 1,
         });
