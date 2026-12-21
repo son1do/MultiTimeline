@@ -786,11 +786,6 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
 
 export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
 (() => {
-  if (window.__mtXViewCountInstalled) {
-    return;
-  }
-  window.__mtXViewCountInstalled = true;
-
   const parseViewCountText = (raw) => {
     if (!raw) return 0;
     const text = String(raw).replace(/[,\\s]/g, '').trim();
@@ -803,6 +798,8 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
     if (k) return Math.round(Number(k[1]) * 1000);
     const m = /^([0-9]+(?:\\.[0-9]+)?)M$/i.exec(text);
     if (m) return Math.round(Number(m[1]) * 1000000);
+    const b = /^([0-9]+(?:\\.[0-9]+)?)B$/i.exec(text);
+    if (b) return Math.round(Number(b[1]) * 1000000000);
     const num = Number(text);
     return Number.isFinite(num) && num > 0 ? num : 0;
   };
@@ -820,23 +817,55 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
     return String(count);
   };
 
-  const extractViewsFromReactFiber = (article) => {
+  const extractViewsFromAriaLabel = (label) => {
+    if (!label) return 0;
+    const jp = /([0-9][0-9.,]*\\s*(?:万|億|K|M)?)\\s*件?の表示/i.exec(label);
+    if (jp) return parseViewCountText(jp[1]);
+    const en = /([0-9][0-9.,]*\\s*(?:K|M|B)?)\\s*views?/i.exec(label);
+    if (en) return parseViewCountText(en[1]);
+    return 0;
+  };
+
+  const pickViewsFromObject = (obj) => {
+    if (!obj || typeof obj !== 'object') return 0;
+    const directCandidates = [
+      obj.views && (obj.views.count ?? obj.views.viewCount),
+      obj.ext_views && (obj.ext_views.count ?? obj.ext_views.viewCount),
+      obj.viewCount,
+    ];
+    for (const raw of directCandidates) {
+      if (raw !== undefined && raw !== null) {
+        const parsed = typeof raw === 'number' ? raw : parseViewCountText(String(raw));
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return parsed;
+        }
+      }
+    }
+    return 0;
+  };
+
+  const extractViewsFromReactFiber = (el) => {
     try {
-      const key = Object.keys(article).find((k) => k.startsWith('__reactFiber$'));
+      const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
       if (!key) return 0;
-      let node = article[key];
+      let node = el[key];
       let hops = 0;
-      while (node && hops < 12) {
+      while (node && hops < 25) {
         const props = node.memoizedProps || node.pendingProps;
-        const tweet = props && (props.tweet || (props.entry && props.entry.tweet));
-        const rawCount =
-          tweet &&
-          tweet.views &&
-          (tweet.views.count ?? tweet.views.viewCount);
-        if (rawCount !== undefined && rawCount !== null) {
-          const parsed = Number(rawCount);
-          if (Number.isFinite(parsed) && parsed > 0) {
-            return parsed;
+        if (props && typeof props === 'object') {
+          const candidates = [
+            props,
+            props.tweet,
+            props.focalTweet,
+            props.tweetResult,
+            props.result,
+            props.entry && props.entry.tweet,
+            props.entry && props.entry.content && props.entry.content.itemContent && props.entry.content.itemContent.tweet_results && props.entry.content.itemContent.tweet_results.result,
+            props.item && props.item.itemContent && props.item.itemContent.tweet_results && props.item.itemContent.tweet_results.result,
+          ];
+          for (const cand of candidates) {
+            const count = pickViewsFromObject(cand);
+            if (count > 0) return count;
           }
         }
         node = node.return;
@@ -860,47 +889,96 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
     }
   };
 
+  const createViewsBadge = (count) => {
+    const badge = document.createElement('span');
+    badge.setAttribute('data-mt-views-badge', '1');
+    badge.title = count.toLocaleString() + ' 件の表示';
+    badge.style.display = 'inline-flex';
+    badge.style.alignItems = 'center';
+    badge.style.gap = '3px';
+    badge.style.fontSize = '12px';
+    badge.style.lineHeight = '1';
+    badge.style.color = 'rgb(113, 118, 123)';
+    badge.style.whiteSpace = 'nowrap';
+    badge.style.marginLeft = '4px';
+    badge.style.fontVariantNumeric = 'tabular-nums';
+    badge.style.flexShrink = '0';
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.fill = 'currentColor';
+    svg.style.flexShrink = '0';
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute(
+      'd',
+      'M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z'
+    );
+    svg.appendChild(path);
+
+    const text = document.createElement('span');
+    text.textContent = formatCompactViews(count);
+    badge.appendChild(svg);
+    badge.appendChild(text);
+
+    styleViralNode(badge, count);
+    return badge;
+  };
+
   const enhanceTweets = () => {
     const articles = document.querySelectorAll('article[data-testid="tweet"]');
     for (const article of articles) {
       if (article.getAttribute('data-mt-views-done') === '1') {
         continue;
       }
-      const group = article.querySelector('[role="group"]');
+      const groups = article.querySelectorAll('[role="group"]');
+      const group = groups.length > 0 ? groups[groups.length - 1] : null;
       if (!group) {
         continue;
       }
-      const analyticsLink = group.querySelector('a[href$="/analytics"]');
+
+      const analyticsLink = group.querySelector('a[href*="/analytics"]');
       if (analyticsLink instanceof HTMLElement) {
-        const count = parseViewCountText(analyticsLink.textContent || '');
-        if (count >= 10000) {
-          styleViralNode(analyticsLink, count);
+        const rect = analyticsLink.getBoundingClientRect();
+        const count =
+          parseViewCountText(analyticsLink.textContent || '') ||
+          extractViewsFromAriaLabel(analyticsLink.getAttribute('aria-label') || '');
+        if (rect.width > 0 && rect.height > 0 && count > 0) {
+          if (count >= 10000) {
+            styleViralNode(analyticsLink, count);
+          }
+          article.setAttribute('data-mt-views-done', '1');
+          continue;
         }
-        article.setAttribute('data-mt-views-done', '1');
-        continue;
       }
 
       if (!group.querySelector('[data-mt-views-badge="1"]')) {
-        const fiberCount = extractViewsFromReactFiber(article);
-        if (fiberCount > 0) {
-          const badge = document.createElement('span');
-          badge.setAttribute('data-mt-views-badge', '1');
-          badge.textContent = formatCompactViews(fiberCount) + ' views';
-          badge.style.display = 'inline-flex';
-          badge.style.alignItems = 'center';
-          badge.style.fontSize = '11px';
-          badge.style.lineHeight = '1';
-          badge.style.opacity = '0.78';
-          badge.style.whiteSpace = 'nowrap';
-          badge.style.marginLeft = '4px';
-          badge.style.fontVariantNumeric = 'tabular-nums';
-          styleViralNode(badge, fiberCount);
-          group.appendChild(badge);
+        const count =
+          extractViewsFromAriaLabel(group.getAttribute('aria-label') || '') ||
+          (analyticsLink instanceof HTMLElement
+            ? parseViewCountText(analyticsLink.textContent || '') ||
+              extractViewsFromAriaLabel(analyticsLink.getAttribute('aria-label') || '')
+            : 0) ||
+          extractViewsFromReactFiber(article) ||
+          extractViewsFromReactFiber(group);
+
+        if (count > 0) {
+          const badge = createViewsBadge(count);
+          const shareBtn = group.querySelector('[data-testid="bookmark"], [aria-label*="共有"], [aria-label*="Share"]');
+          const shareContainer = shareBtn && shareBtn.closest('[role="group"] > div');
+          if (shareContainer && shareContainer.parentElement === group) {
+            group.insertBefore(badge, shareContainer);
+          } else {
+            group.appendChild(badge);
+          }
           article.setAttribute('data-mt-views-done', '1');
         } else {
           const tries = Number(article.getAttribute('data-mt-views-tries') || '0') + 1;
           article.setAttribute('data-mt-views-tries', String(tries));
-          if (tries >= 3) {
+          if (tries >= 5) {
             article.setAttribute('data-mt-views-done', '1');
           }
         }
@@ -910,18 +988,24 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
     }
   };
 
-  let timer = null;
-  const schedule = () => {
-    if (timer !== null) return;
-    timer = window.setTimeout(() => {
-      timer = null;
-      enhanceTweets();
-    }, 260);
-  };
-  const observer = new MutationObserver(schedule);
-  if (document.body) {
+  window.__mtRunXViewCountEnhancer = enhanceTweets;
+
+  if (!window.__mtXViewCountObserver && document.body) {
+    let timer = null;
+    const schedule = () => {
+      if (timer !== null) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (typeof window.__mtRunXViewCountEnhancer === 'function') {
+          window.__mtRunXViewCountEnhancer();
+        }
+      }, 240);
+    };
+    const observer = new MutationObserver(schedule);
     observer.observe(document.body, { childList: true, subtree: true });
+    window.__mtXViewCountObserver = observer;
   }
+
   enhanceTweets();
 })();
 `;
