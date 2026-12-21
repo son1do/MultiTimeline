@@ -102,35 +102,12 @@ import {
   extractPageHintFromUrl,
   findMatchingAccountForUrl,
 } from './lib/columnUrlHelpers';
-
-function withUpdatedColumns(
-  prev: WorkspaceState,
-  nextColumns: TimelineColumn[]
-): WorkspaceState {
-  const presets = prev.presets ?? [];
-  const activeId = prev.activePresetId;
-  return {
-    ...prev,
-    columns: nextColumns,
-    presets: presets.map((preset) =>
-      preset.id === activeId ? { ...preset, columns: nextColumns } : preset
-    ),
-  };
-}
-
-function withUpdatedHiddenAccounts(
-  prev: WorkspaceState,
-  nextHiddenIds: string[]
-): WorkspaceState {
-  const presets = prev.presets ?? [];
-  const activeId = prev.activePresetId;
-  return {
-    ...prev,
-    presets: presets.map((preset) =>
-      preset.id === activeId ? { ...preset, hiddenAccountIds: nextHiddenIds } : preset
-    ),
-  };
-}
+import {
+  isTimeInDndSchedule,
+  openExternalUrl,
+  withUpdatedColumns,
+  withUpdatedHiddenAccounts,
+} from './lib/workspaceMutations';
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
@@ -249,34 +226,7 @@ export function App() {
 
   const dndUntil = workspace?.dndUntil ?? null;
   const dndSchedule = workspace?.dndSchedule;
-  const isInScheduledDnd = (() => {
-    if (!dndSchedule?.enabled) {
-      return false;
-    }
-    const parseMinutes = (hhmm: string): number | null => {
-      const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
-      if (!m) {
-        return null;
-      }
-      const h = Number(m[1]);
-      const min = Number(m[2]);
-      if (h < 0 || h > 23 || min < 0 || min > 59) {
-        return null;
-      }
-      return h * 60 + min;
-    };
-    const startMin = parseMinutes(dndSchedule.startTime);
-    const endMin = parseMinutes(dndSchedule.endTime);
-    if (startMin === null || endMin === null || startMin === endMin) {
-      return false;
-    }
-    const nowDate = new Date(dndClockTick);
-    const currentMin = nowDate.getHours() * 60 + nowDate.getMinutes();
-    if (startMin < endMin) {
-      return currentMin >= startMin && currentMin < endMin;
-    }
-    return currentMin >= startMin || currentMin < endMin;
-  })();
+  const isInScheduledDnd = isTimeInDndSchedule(dndSchedule, dndClockTick);
 
   const dndActive =
     dndUntil === -1 ||
@@ -663,30 +613,12 @@ export function App() {
           if (isManualActive) {
             return { ...prev, dndUntil: null };
           }
-          if (prev.dndSchedule?.enabled) {
-            const parseMin = (hhmm: string): number | null => {
-              const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
-              if (!m) return null;
-              const h = Number(m[1]);
-              const min = Number(m[2]);
-              return h >= 0 && h <= 23 && min >= 0 && min <= 59 ? h * 60 + min : null;
+          if (isTimeInDndSchedule(prev.dndSchedule, now)) {
+            return {
+              ...prev,
+              dndUntil: null,
+              dndSchedule: { ...prev.dndSchedule!, enabled: false },
             };
-            const s = parseMin(prev.dndSchedule.startTime);
-            const e = parseMin(prev.dndSchedule.endTime);
-            const dt = new Date(now);
-            const cur = dt.getHours() * 60 + dt.getMinutes();
-            const inWindow =
-              s !== null &&
-              e !== null &&
-              s !== e &&
-              (s < e ? cur >= s && cur < e : cur >= s || cur < e);
-            if (inWindow) {
-              return {
-                ...prev,
-                dndUntil: null,
-                dndSchedule: { ...prev.dndSchedule, enabled: false },
-              };
-            }
           }
           return {
             ...prev,
@@ -3271,11 +3203,7 @@ export function App() {
         onOpenInColumn={(item) => {
           const matched = findMatchingAccountForUrl(item.url, workspace.accounts);
           if (!matched) {
-            if (window.desktop) {
-              void window.desktop.openExternal(item.url);
-            } else {
-              window.open(item.url, '_blank', 'noopener,noreferrer');
-            }
+            openExternalUrl(item.url);
             return;
           }
           const nextCol = createColumn({
@@ -3309,13 +3237,7 @@ export function App() {
               ?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
           });
         }}
-        onOpenExternal={(url) => {
-          if (window.desktop) {
-            void window.desktop.openExternal(url);
-          } else {
-            window.open(url, '_blank', 'noopener,noreferrer');
-          }
-        }}
+        onOpenExternal={openExternalUrl}
         onCopyUrl={(url) => {
           void navigator.clipboard
             .writeText(url)
