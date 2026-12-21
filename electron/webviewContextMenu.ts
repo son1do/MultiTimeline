@@ -196,11 +196,66 @@ async function copyImageToClipboard(
   }
 }
 
+const MAX_IMAGE_SAVE_BYTES = 50 * 1024 * 1024;
+
+function isAllowedImageHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isSupportedImageBuffer(buf: Buffer): boolean {
+  if (buf.length < 4) {
+    return false;
+  }
+  // JPEG
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return true;
+  }
+  // PNG
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return true;
+  }
+  // GIF
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
+    return true;
+  }
+  // WebP (RIFF....WEBP)
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return true;
+  }
+  // AVIF / HEIF (....ftyp)
+  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+    return true;
+  }
+  // BMP / ICO
+  if ((buf[0] === 0x42 && buf[1] === 0x4d) || (buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01 && buf[3] === 0x00)) {
+    return true;
+  }
+  return false;
+}
+
 export async function saveImageUrlWithDialog(
   rawImageUrl: string,
   serviceHint: ServiceKind | null,
   fetcher: (url: string) => Promise<Response> = (url) => fetch(url)
 ): Promise<boolean> {
+  if (!isAllowedImageHttpUrl(rawImageUrl)) {
+    throw new Error('Invalid image URL protocol');
+  }
   const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const prefix = getImageFilePrefix(serviceHint);
@@ -218,10 +273,34 @@ export async function saveImageUrlWithDialog(
   const candidates = origUrl !== rawImageUrl ? [origUrl, rawImageUrl] : [rawImageUrl];
   let lastStatus = 0;
   for (const candidateUrl of candidates) {
+    if (!isAllowedImageHttpUrl(candidateUrl)) {
+      continue;
+    }
     const response = await fetcher(candidateUrl);
     if (response.ok) {
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      if (
+        contentType &&
+        !contentType.startsWith('image/') &&
+        !contentType.startsWith('application/octet-stream')
+      ) {
+        lastStatus = 415;
+        continue;
+      }
+      const contentLength = Number(response.headers.get('content-length') ?? '0');
+      if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_SAVE_BYTES) {
+        throw new Error('Image exceeds maximum allowed size (50 MB)');
+      }
       const arrayBuffer = await response.arrayBuffer();
-      await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
+      if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > MAX_IMAGE_SAVE_BYTES) {
+        throw new Error('Image size is invalid or exceeds 50 MB');
+      }
+      const imageBytes = Buffer.from(arrayBuffer);
+      if (!isSupportedImageBuffer(imageBytes)) {
+        lastStatus = 415;
+        continue;
+      }
+      await fs.writeFile(saveResult.filePath, imageBytes);
       return true;
     }
     lastStatus = response.status;
