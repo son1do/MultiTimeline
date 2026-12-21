@@ -1,21 +1,37 @@
 import type { RssFeedItem, RssFeedResult } from '../shared/types';
 
+const XML_ENTITY_MAP: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
 function decodeXmlEntities(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_m, dec) => {
-      const code = Number(dec);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
-      const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-    });
+    .replace(
+      /&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-fA-F]+));/g,
+      (match, named?: string, dec?: string, hex?: string) => {
+        if (named) {
+          return XML_ENTITY_MAP[named] ?? match;
+        }
+        if (dec) {
+          const code = Number(dec);
+          return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+            ? String.fromCodePoint(code)
+            : match;
+        }
+        if (hex) {
+          const code = Number.parseInt(hex, 16);
+          return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+            ? String.fromCodePoint(code)
+            : match;
+        }
+        return match;
+      }
+    );
 }
 
 function stripHtmlTags(raw: string): string {

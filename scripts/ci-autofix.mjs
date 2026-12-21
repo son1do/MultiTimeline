@@ -308,22 +308,34 @@ function applyPlanEdits(fileEdits, { allowPackageJson }) {
       return { ok: false, error: `禁止または不正なパスが指定されました: ${edit?.path}`, touched };
     }
     const abs = path.resolve(process.cwd(), edit.path);
-    if (!fs.existsSync(abs)) {
-      return { ok: false, error: `対象ファイルが存在しません: ${edit.path}`, touched };
+    let fd;
+    try {
+      fd = fs.openSync(abs, "r+");
+    } catch (err) {
+      if (err && err.code === "ENOENT") {
+        return { ok: false, error: `対象ファイルが存在しません: ${edit.path}`, touched };
+      }
+      throw err;
     }
-    const cur = fs.readFileSync(abs, "utf8");
-    if (!edit.target || !cur.includes(edit.target)) {
-      return { ok: false, error: `target がファイル内に見つかりません: ${edit.path}`, touched };
+    try {
+      const cur = fs.readFileSync(fd, "utf8");
+      if (!edit.target || !cur.includes(edit.target)) {
+        return { ok: false, error: `target がファイル内に見つかりません: ${edit.path}`, touched };
+      }
+      const nextText = cur.replace(edit.target, String(edit.replacement ?? ""));
+      if (edit.path === "package.json" && !isSafePackageJsonChange(cur, nextText)) {
+        return {
+          ok: false,
+          error: "package.json の禁止フィールド変更または新規パッケージ追加を検出しました。",
+          touched,
+        };
+      }
+      const buf = Buffer.from(nextText, "utf8");
+      fs.ftruncateSync(fd, 0);
+      fs.writeSync(fd, buf, 0, buf.length, 0);
+    } finally {
+      fs.closeSync(fd);
     }
-    const nextText = cur.replace(edit.target, String(edit.replacement ?? ""));
-    if (edit.path === "package.json" && !isSafePackageJsonChange(cur, nextText)) {
-      return {
-        ok: false,
-        error: "package.json の禁止フィールド変更または新規パッケージ追加を検出しました。",
-        touched,
-      };
-    }
-    fs.writeFileSync(abs, nextText, "utf8");
     if (!touched.includes(edit.path)) touched.push(edit.path);
   }
   return { ok: true, error: "", touched };

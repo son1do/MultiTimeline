@@ -38,7 +38,9 @@ const VALID_SOUND_PRESETS = new Set<NotificationSoundPreset>([
 const LOCAL_STORAGE_KEY = 'multitimeline.workspace.v1';
 
 export function createId(prefix: string): string {
-  const random = Math.random().toString(36).slice(2, 8);
+  const bytes = new Uint8Array(6);
+  globalThis.crypto.getRandomValues(bytes);
+  const random = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   const stamp = Date.now().toString(36).slice(-4);
   return `${prefix}_${stamp}${random}`;
 }

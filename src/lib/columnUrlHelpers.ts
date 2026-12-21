@@ -134,7 +134,13 @@ export function extractPageHintFromUrl(rawUrl: string): string | null {
       return null;
     }
 
-    if (!parsed.hostname.endsWith('x.com') && !parsed.hostname.endsWith('twitter.com')) {
+    const host = parsed.hostname.toLowerCase();
+    const isXHost =
+      host === 'x.com' ||
+      host.endsWith('.x.com') ||
+      host === 'twitter.com' ||
+      host.endsWith('.twitter.com');
+    if (!isXHost) {
       return parsed.hostname;
     }
     if (pathname === '/search') {
