@@ -1,5 +1,7 @@
 /* Top Bar */
 .topbar {
+  position: relative;
+  z-index: 55;
   height: var(--topbar-height);
   flex-shrink: 0;
   display: flex;
@@ -315,13 +317,15 @@
   border-color: rgba(75, 131, 240, 0.6);
 }
 
-:root[data-theme='light'] .account-unread-badge {
+:root[data-theme='light'] .account-unread-badge,
+:root[data-theme='paper'] .account-unread-badge {
   border-color: rgba(47, 102, 208, 0.32);
   background: rgba(47, 102, 208, 0.1);
   color: #2654b0;
 }
 
-:root[data-theme='light'] .account-unread-badge:hover {
+:root[data-theme='light'] .account-unread-badge:hover,
+:root[data-theme='paper'] .account-unread-badge:hover {
   background: rgba(47, 102, 208, 0.2);
   border-color: rgba(47, 102, 208, 0.5);
 }

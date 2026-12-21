@@ -259,9 +259,10 @@
 
 .notif-drawer-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   padding: 5px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
@@ -273,6 +274,8 @@
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .notif-collapse-read-btn {
@@ -286,6 +289,7 @@
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 10.5px;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
@@ -528,6 +532,7 @@
 .read-later-add-form {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: 6px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border-subtle);
@@ -542,6 +547,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.read-later-add-row .notif-drawer-search-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .read-later-item {
@@ -580,6 +590,7 @@
   font-size: 12.5px;
   font-weight: 600;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
   line-height: 1.4;
 }
@@ -597,6 +608,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .read-later-note-input {

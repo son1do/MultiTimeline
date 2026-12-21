@@ -444,6 +444,7 @@ label.multi-select-row {
 
 .settings-backup-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 2px;
@@ -617,9 +618,6 @@ label.multi-select-row {
 .status-toast[data-visible='true'] {
   opacity: 1;
   transform: translateY(0);
-}
-
-.status-toast[data-visible='true'][data-interactive='true'] {
   pointer-events: auto;
 }
 
@@ -751,19 +749,22 @@ label.multi-select-row {
   color: #82aef8;
 }
 
-:root[data-theme='light'] .service-badge[data-service='bluesky'] {
+:root[data-theme='light'] .service-badge[data-service='bluesky'],
+:root[data-theme='paper'] .service-badge[data-service='bluesky'] {
   border-color: rgba(47, 102, 208, 0.36);
   background: rgba(47, 102, 208, 0.1);
   color: #2654b0;
 }
 
-:root[data-theme='light'] .service-badge[data-service='threads'] {
+:root[data-theme='light'] .service-badge[data-service='threads'],
+:root[data-theme='paper'] .service-badge[data-service='threads'] {
   border-color: rgba(82, 88, 102, 0.36);
   background: rgba(82, 88, 102, 0.1);
   color: #3f4552;
 }
 
-:root[data-theme='light'] .service-badge[data-service='mastodon'] {
+:root[data-theme='light'] .service-badge[data-service='mastodon'],
+:root[data-theme='paper'] .service-badge[data-service='mastodon'] {
   border-color: rgba(114, 72, 160, 0.36);
   background: rgba(114, 72, 160, 0.1);
   color: #663c96;
@@ -979,8 +980,8 @@ label.multi-select-row {
 
 .settings-shell {
   display: flex;
-  min-height: 360px;
-  max-height: calc(100vh - 160px);
+  min-height: min(360px, calc(100vh - 210px));
+  max-height: calc(100vh - 210px);
   background: var(--bg-surface);
 }
 
@@ -1037,6 +1038,7 @@ label.multi-select-row {
 .settings-content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   max-height: none;
 }
 
