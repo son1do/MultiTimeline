@@ -36,8 +36,9 @@ export function useColumnResize({
 
     const startX = event.clientX;
     const startWidth = currentWidth;
-    const columnRect = event.currentTarget.parentElement?.getBoundingClientRect();
+    const parentEl = event.currentTarget.parentElement;
     const updateHudY = (clientY: number) => {
+      const columnRect = parentEl?.getBoundingClientRect();
       if (!columnRect) {
         return;
       }

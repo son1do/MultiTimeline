@@ -77,14 +77,20 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       const dir = getBackupsDir();
       await fs.mkdir(dir, { recursive: true });
       const backupFileName = `workspace-${now}.json`;
-      await fs.writeFile(path.join(dir, backupFileName), prevRaw, 'utf-8');
+      const backupPath = path.join(dir, backupFileName);
+      const backupTmpPath = `${backupPath}.${process.pid}.tmp`;
+      await fs.writeFile(backupTmpPath, prevRaw, 'utf-8');
+      await fs.rename(backupTmpPath, backupPath);
       lastBackupSignature = prevSig;
       lastBackupAt = now;
 
       const entries = (await fs.readdir(dir))
         .filter((name) => BACKUP_FILE_PATTERN.test(name))
-        .sort()
-        .reverse();
+        .sort((a, b) => {
+          const tsA = Number(a.match(BACKUP_FILE_PATTERN)?.[1] ?? 0);
+          const tsB = Number(b.match(BACKUP_FILE_PATTERN)?.[1] ?? 0);
+          return tsB - tsA;
+        });
       const stale = entries.slice(MAX_AUTO_BACKUPS);
       await Promise.all(
         stale.map((name) => fs.unlink(path.join(dir, name)).catch(() => {}))
@@ -94,26 +100,70 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
     }
   };
 
-  ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
-    try {
-      const raw = await fs.readFile(ctx.getWorkspacePath(), 'utf-8');
-      const parsed = JSON.parse(raw) as WorkspaceState;
-      if (
-        parsed &&
+  const isValidWorkspaceState = (value: unknown): value is WorkspaceState => {
+    const parsed = value as WorkspaceState | null;
+    return Boolean(
+      parsed &&
         parsed.version === 1 &&
         Array.isArray(parsed.accounts) &&
         Array.isArray(parsed.columns)
-      ) {
-        ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
-        ctx.setCachedAccounts(parsed.accounts);
-        ctx.refreshTrayMenu();
-        skipNextAutoBackup = true;
-        return parsed;
+    );
+  };
+
+  const tryLoadLatestValidBackup = async (): Promise<WorkspaceState | null> => {
+    try {
+      const dir = getBackupsDir();
+      const entries = (await fs.readdir(dir))
+        .filter((name) => BACKUP_FILE_PATTERN.test(name))
+        .sort((a, b) => {
+          const tsA = Number(a.match(BACKUP_FILE_PATTERN)?.[1] ?? 0);
+          const tsB = Number(b.match(BACKUP_FILE_PATTERN)?.[1] ?? 0);
+          return tsB - tsA;
+        });
+      for (const name of entries) {
+        try {
+          const raw = await fs.readFile(path.join(dir, name), 'utf-8');
+          const parsed = JSON.parse(raw) as unknown;
+          if (isValidWorkspaceState(parsed)) {
+            return parsed;
+          }
+        } catch {
+          // Try older backup
+        }
       }
       return null;
     } catch {
       return null;
     }
+  };
+
+  ipcMain.handle('workspace:load', async (): Promise<WorkspaceState | null> => {
+    let loaded: WorkspaceState | null = null;
+    let fileExists = true;
+    try {
+      const raw = await fs.readFile(ctx.getWorkspacePath(), 'utf-8');
+      const parsed = JSON.parse(raw) as unknown;
+      if (isValidWorkspaceState(parsed)) {
+        loaded = parsed;
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        fileExists = false;
+      }
+    }
+
+    if (!loaded && fileExists) {
+      loaded = await tryLoadLatestValidBackup();
+    }
+
+    if (loaded) {
+      ctx.setMinimizeToTray(Boolean(loaded.minimizeToTray));
+      ctx.setCachedAccounts(loaded.accounts);
+      ctx.refreshTrayMenu();
+      skipNextAutoBackup = true;
+      return loaded;
+    }
+    return null;
   });
 
   ipcMain.handle('workspace:save', async (_event, state: WorkspaceState): Promise<void> => {

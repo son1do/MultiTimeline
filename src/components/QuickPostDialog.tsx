@@ -11,9 +11,37 @@ import {
 import { ServiceGlyph } from './ServiceGlyph';
 import { ModalDialog } from './ModalDialog';
 
+const QUICK_POST_DRAFT_KEY = 'multitimeline:quick-post-draft';
+const QUICK_POST_ACCOUNTS_KEY = 'multitimeline:quick-post-accounts';
+
+function loadStoredDraft(): string {
+  try {
+    return window.localStorage.getItem(QUICK_POST_DRAFT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function loadStoredSelectedIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(QUICK_POST_ACCOUNTS_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 interface QuickPostDialogProps {
   open: boolean;
   accounts: AccountProfile[];
+  initialDraft?: string | null;
+  onClearInitialDraft?: () => void;
   onClose: () => void;
   onLaunchCompose: (payload: { accounts: AccountProfile[]; text: string }) => void;
 }
@@ -21,13 +49,43 @@ interface QuickPostDialogProps {
 export function QuickPostDialog({
   open,
   accounts,
+  initialDraft,
+  onClearInitialDraft,
   onClose,
   onLaunchCompose,
 }: QuickPostDialogProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const prevOpenRef = useRef(false);
-  const [draftText, setDraftText] = useState('');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [draftText, setDraftText] = useState<string>(() => loadStoredDraft());
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    loadStoredSelectedIds()
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(QUICK_POST_DRAFT_KEY, draftText);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [draftText]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        QUICK_POST_ACCOUNTS_KEY,
+        JSON.stringify(selectedIds)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [selectedIds]);
+
+  useEffect(() => {
+    if (open && initialDraft) {
+      setDraftText((prev) => (prev ? `${prev}\n${initialDraft}` : initialDraft));
+      onClearInitialDraft?.();
+    }
+  }, [open, initialDraft, onClearInitialDraft]);
 
   useEffect(() => {
     const justOpened = open && !prevOpenRef.current;
@@ -97,6 +155,9 @@ export function QuickPostDialog({
               value={draftText}
               onChange={(e) => setDraftText(e.target.value)}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                  return;
+                }
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                   e.preventDefault();
                   if (selectedAccounts.length > 0) {

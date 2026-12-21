@@ -51,8 +51,8 @@ Windows 向けのビルド済み実行ファイルは [GitHub Releases（最新�
 
 ## 技術スタック
 
-- Electron 42
-- React 19 + TypeScript 5
+- Electron 45
+- React 19 + TypeScript 7
 - Vite 8
 - Lucide React
 
