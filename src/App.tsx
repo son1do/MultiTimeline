@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -46,15 +46,42 @@ import {
 import { TopBar } from './components/TopBar';
 import { ServiceGlyph } from './components/ServiceGlyph';
 import { TimelineColumnView } from './components/TimelineColumnView';
-import { AddColumnDialog } from './components/AddColumnDialog';
-import { AccountManagerDialog } from './components/AccountManagerDialog';
-import { PresetManagerDialog } from './components/PresetManagerDialog';
-import { QuickPostDialog } from './components/QuickPostDialog';
-import { MediaGalleryOverlay } from './components/MediaGalleryOverlay';
-import { CrossSearchDialog } from './components/CrossSearchDialog';
-import { SettingsDialog } from './components/SettingsDialog';
-import { ShortcutsDialog } from './components/ShortcutsDialog';
-import { NotificationHistoryDrawer } from './components/NotificationHistoryDrawer';
+
+const AddColumnDialog = lazy(() =>
+  import('./components/AddColumnDialog').then((m) => ({ default: m.AddColumnDialog }))
+);
+const AccountManagerDialog = lazy(() =>
+  import('./components/AccountManagerDialog').then((m) => ({
+    default: m.AccountManagerDialog,
+  }))
+);
+const PresetManagerDialog = lazy(() =>
+  import('./components/PresetManagerDialog').then((m) => ({
+    default: m.PresetManagerDialog,
+  }))
+);
+const QuickPostDialog = lazy(() =>
+  import('./components/QuickPostDialog').then((m) => ({ default: m.QuickPostDialog }))
+);
+const MediaGalleryOverlay = lazy(() =>
+  import('./components/MediaGalleryOverlay').then((m) => ({
+    default: m.MediaGalleryOverlay,
+  }))
+);
+const CrossSearchDialog = lazy(() =>
+  import('./components/CrossSearchDialog').then((m) => ({ default: m.CrossSearchDialog }))
+);
+const SettingsDialog = lazy(() =>
+  import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog }))
+);
+const ShortcutsDialog = lazy(() =>
+  import('./components/ShortcutsDialog').then((m) => ({ default: m.ShortcutsDialog }))
+);
+const NotificationHistoryDrawer = lazy(() =>
+  import('./components/NotificationHistoryDrawer').then((m) => ({
+    default: m.NotificationHistoryDrawer,
+  }))
+);
 import { useToast } from './hooks/useToast';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -783,6 +810,7 @@ export function App() {
           const allPresets = workspace?.presets ?? [];
           const targetPreset = allPresets[action.index];
           if (targetPreset && targetPreset.id !== workspace?.activePresetId) {
+            extendNotifyWarmup(6000);
             setWorkspace((prev) =>
               prev
                 ? {
@@ -792,6 +820,7 @@ export function App() {
                   }
                 : prev
             );
+            setActiveColumnId(targetPreset.columns[0]?.id ?? null);
             showToast(`プリセット「${targetPreset.name}」に切り替えました`);
           }
           break;
@@ -819,6 +848,7 @@ export function App() {
       settingsOpen,
       shortcutsOpen,
       mediaGallery,
+      extendNotifyWarmup,
       notificationHistoryOpen,
     ]
   );
@@ -1442,10 +1472,10 @@ export function App() {
     }
   };
 
-  const handleDeleteAccount = (accountId: string) => {
+  const handleDeleteAccount = async (accountId: string) => {
     const target = accountMap.get(accountId);
     if (workspace) {
-      void saveWorkspaceState(workspace).catch(() => {});
+      await saveWorkspaceState(workspace).catch(() => {});
     }
     if (target && window.desktop) {
       void window.desktop.clearAccountSession(target.partition).catch(() => {});
@@ -2699,6 +2729,8 @@ export function App() {
 
       {isAnyResizing && <div className="resize-overlay-shield" />}
 
+      <Suspense fallback={null}>
+      {addColumnOpen && (
       <AddColumnDialog
         open={addColumnOpen}
         accounts={workspace.accounts}
@@ -2710,7 +2742,9 @@ export function App() {
         onRemoveBookmark={handleRemoveUrlBookmark}
         onSubmit={handleAddColumn}
       />
+      )}
 
+      {accountManagerOpen && (
       <AccountManagerDialog
         open={accountManagerOpen}
         accounts={workspace.accounts}
@@ -2723,9 +2757,11 @@ export function App() {
         onMoveAccount={handleMoveAccount}
         onOpenLoginWindow={(acc) => handleOpenAccountLoginWindow(acc)}
         onResetSession={handleResetSession}
-        onDeleteAccount={handleDeleteAccount}
+        onDeleteAccount={(id) => void handleDeleteAccount(id)}
       />
+      )}
 
+      {presetManagerOpen && (
       <PresetManagerDialog
         open={presetManagerOpen}
         presets={presets}
@@ -2753,7 +2789,9 @@ export function App() {
         }}
         onDeletePreset={handleDeletePreset}
       />
+      )}
 
+      {quickPostOpen && (
       <QuickPostDialog
         open={quickPostOpen}
         accounts={workspace.accounts}
@@ -2762,14 +2800,18 @@ export function App() {
         onClose={() => setQuickPostOpen(false)}
         onLaunchCompose={handleLaunchCompose}
       />
+      )}
 
+      {crossSearchOpen && (
       <CrossSearchDialog
         open={crossSearchOpen}
         accounts={workspace.accounts}
         onClose={() => setCrossSearchOpen(false)}
         onSubmit={handleCrossSearchSubmit}
       />
+      )}
 
+      {settingsOpen && (
       <SettingsDialog
         open={settingsOpen}
         theme={workspace.theme}
@@ -2920,12 +2962,16 @@ export function App() {
         onCheckUpdate={() => handleCheckUpdate(true)}
         onOpenUpdateRelease={handleOpenUpdateRelease}
       />
+      )}
 
+      {shortcutsOpen && (
       <ShortcutsDialog
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
+      )}
 
+      {notificationHistoryOpen && (
       <NotificationHistoryDrawer
         open={notificationHistoryOpen}
         entries={notificationHistory}
@@ -2935,12 +2981,16 @@ export function App() {
         onMarkAllRead={handleMarkAllNotificationHistoryRead}
         onClearHistory={handleClearNotificationHistory}
       />
+      )}
 
+      {mediaGallery && (
       <MediaGalleryOverlay
         gallery={mediaGallery}
         onClose={() => setMediaGallery(null)}
         onNotify={(message) => showToast(message)}
       />
+      )}
+      </Suspense>
 
       <div
         className="status-toast"

@@ -284,6 +284,14 @@ export function TimelineColumnView({
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
   const [keywordAlertPill, setKeywordAlertPill] = useState<string | null>(null);
   const keywordAlertPillTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (keywordAlertPillTimerRef.current !== null) {
+        window.clearTimeout(keywordAlertPillTimerRef.current);
+        keywordAlertPillTimerRef.current = null;
+      }
+    };
+  }, []);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [findMatchCase, setFindMatchCase] = useState(false);
@@ -1081,6 +1089,7 @@ export function TimelineColumnView({
         return;
       }
       setLoadError(null);
+      autoRefreshBackoffRef.current = 1;
       try {
         webview.reload();
       } catch {

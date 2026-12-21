@@ -868,9 +868,17 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
           badge.style.fontVariantNumeric = 'tabular-nums';
           styleViralNode(badge, fiberCount);
           group.appendChild(badge);
+          article.setAttribute('data-mt-views-done', '1');
+        } else {
+          const tries = Number(article.getAttribute('data-mt-views-tries') || '0') + 1;
+          article.setAttribute('data-mt-views-tries', String(tries));
+          if (tries >= 3) {
+            article.setAttribute('data-mt-views-done', '1');
+          }
         }
+      } else {
+        article.setAttribute('data-mt-views-done', '1');
       }
-      article.setAttribute('data-mt-views-done', '1');
     }
   };
 
