@@ -32,6 +32,8 @@ export {
 export {
   CAN_SAFE_AUTO_REFRESH_SCRIPT,
   TRY_X_SOFT_REFRESH_SCRIPT,
+  TRY_BLUESKY_SOFT_REFRESH_SCRIPT,
+  TRY_FEDIVERSE_SOFT_REFRESH_SCRIPT,
   buildReadOnlyKeyGuardScript,
   buildCleanFilterScript,
   buildMediaLightboxWatchScript,

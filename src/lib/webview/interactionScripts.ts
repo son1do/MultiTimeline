@@ -95,6 +95,73 @@ export const TRY_X_SOFT_REFRESH_SCRIPT = `
 })();
 `;
 
+export const TRY_BLUESKY_SOFT_REFRESH_SCRIPT = `
+(() => {
+  const loadBtn = document.querySelector('[data-testid="loadLatestBtn"]');
+  if (loadBtn instanceof HTMLElement) {
+    const rect = loadBtn.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      loadBtn.click();
+      return 'soft-clicked';
+    }
+  }
+
+  const pattern =
+    /^(?:load\\s+new\\s+posts?|new\\s+posts?|新しい投稿(?:を読み込む)?|新着投稿)$/i;
+  const buttons = document.querySelectorAll('button, [role="button"]');
+  for (const el of buttons) {
+    if (!(el instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0 || rect.top < 0 || rect.top > 520) {
+      continue;
+    }
+    const text = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (text && pattern.test(text)) {
+      el.click();
+      return 'soft-clicked';
+    }
+  }
+
+  if (location.pathname === '/' || location.pathname.startsWith('/home')) {
+    const activeTab = document.querySelector('[role="tablist"] [role="tab"][aria-selected="true"]');
+    if (activeTab instanceof HTMLElement) {
+      const rect = activeTab.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top <= 240) {
+        activeTab.click();
+        return 'tab-reclicked';
+      }
+    }
+  }
+
+  return 'noop';
+})();
+`;
+
+export const TRY_FEDIVERSE_SOFT_REFRESH_SCRIPT = `
+(() => {
+  const pattern =
+    /^(?:show\\s+\\d+\\s+new\\s+(?:posts?|items?|notes?)|show\\s+new\\s+(?:posts?|notes?)|load\\s+new(?:er)?|新しい(?:投稿|ノート)を表示|新着(?:の投稿|ノート)?(?:を表示)?|\\d+\\s*件の新着)$/i;
+  const buttons = document.querySelectorAll('button, [role="button"], .load-more');
+  for (const el of buttons) {
+    if (!(el instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0 || rect.top < 0 || rect.top > 480) {
+      continue;
+    }
+    const text = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (text && pattern.test(text)) {
+      el.click();
+      return 'soft-clicked';
+    }
+  }
+  return 'noop';
+})();
+`;
+
 export function buildReadOnlyKeyGuardScript(
   enabled: boolean,
   service: ServiceKind = 'x'

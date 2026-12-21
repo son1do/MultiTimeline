@@ -54,6 +54,8 @@ import {
   getWebViewFontCss,
   READ_NOTIFICATION_ITEMS_SCRIPT,
   SCROLL_TO_TOP_SCRIPT,
+  TRY_BLUESKY_SOFT_REFRESH_SCRIPT,
+  TRY_FEDIVERSE_SOFT_REFRESH_SCRIPT,
   TRY_X_SOFT_REFRESH_SCRIPT,
 } from '../lib/webviewScripts';
 import { ServiceGlyph } from './ServiceGlyph';
@@ -267,8 +269,34 @@ export function TimelineColumnView({
   }
   prevDmRef.current = unreadCounts.dm;
 
+  const [viewportPriorityReady, setViewportPriorityReady] = useState(false);
+
+  useEffect(() => {
+    if (staggerReady || viewportPriorityReady || isHidden) {
+      return;
+    }
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setViewportPriorityReady(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(section);
+    return () => {
+      observer.disconnect();
+    };
+  }, [staggerReady, viewportPriorityReady, isHidden]);
+
   const isElectronRuntime = Boolean(window.desktop);
-  const shouldSuspendWebview = (isHidden && sleepWhenHidden) || !staggerReady;
+  const effectiveStaggerReady = staggerReady || viewportPriorityReady;
+  const shouldSuspendWebview = (isHidden && sleepWhenHidden) || !effectiveStaggerReady;
   const isHiddenRef = useRef(isHidden);
   const isOfflineRef = useRef(isOffline);
   const shouldSuspendRef = useRef(shouldSuspendWebview);
@@ -980,6 +1008,19 @@ export function TimelineColumnView({
         }
         if (service === 'x') {
           return webview.executeJavaScript(TRY_X_SOFT_REFRESH_SCRIPT);
+        }
+        if (service === 'bluesky') {
+          return webview.executeJavaScript(TRY_BLUESKY_SOFT_REFRESH_SCRIPT);
+        }
+        if (service === 'mastodon' || service === 'misskey') {
+          return webview
+            .executeJavaScript(TRY_FEDIVERSE_SOFT_REFRESH_SCRIPT)
+            .then((result) => {
+              if (result === 'noop') {
+                webview.reload();
+              }
+              return result;
+            });
         }
         webview.reload();
         return undefined;
