@@ -156,6 +156,20 @@ export function clampColumnZoom(value?: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+export interface RssFeedItem {
+  title: string;
+  link: string;
+  publishedAt?: string;
+  summary?: string;
+}
+
+export interface RssFeedResult {
+  feedTitle: string;
+  items: RssFeedItem[];
+  fetchedAt: number;
+  error?: string;
+}
+
 export interface TimelineColumn {
   id: string;
   accountId: string;
@@ -163,6 +177,7 @@ export interface TimelineColumn {
   customLabel?: string;
   viewKind: ColumnViewKind;
   url: string;
+  rssFeedUrl?: string;
   width: number;
   readOnly: boolean;
   compactMode: boolean;
@@ -316,6 +331,7 @@ export interface DesktopBridge {
     url: string,
     webContentsId?: number | null
   ) => Promise<boolean>;
+  fetchRssFeed: (url: string) => Promise<RssFeedResult>;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
   downloadAndInstallUpdate: (
     downloadUrl: string,

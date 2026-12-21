@@ -50,6 +50,7 @@ import {
   type QuickPostWindowParams,
 } from './composeWindow';
 import { registerWorkspaceIpc } from './workspaceIpc';
+import { fetchRssFeedFromUrl } from './rssFetcher';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
 const APP_USER_MODEL_ID = 'com.multitimeline.app';
@@ -779,6 +780,11 @@ ipcMain.handle(
         : (targetUrl: string) => fetch(targetUrl);
     return copyImageUrlToClipboard(url, fetcher);
   }
+);
+
+ipcMain.handle(
+  'rss:fetch',
+  async (_event, url: string) => fetchRssFeedFromUrl(url)
 );
 
 ipcMain.handle(

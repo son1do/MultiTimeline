@@ -174,6 +174,7 @@ const desktopBridge: DesktopBridge = {
   ) => ipcRenderer.invoke('media:saveImage', url, service ?? null, webContentsId ?? null),
   copyImageFromUrl: (url: string, webContentsId?: number | null) =>
     ipcRenderer.invoke('media:copyImage', url, webContentsId ?? null),
+  fetchRssFeed: (url: string) => ipcRenderer.invoke('rss:fetch', url),
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   downloadAndInstallUpdate: (downloadUrl: string, assetName?: string) =>
     ipcRenderer.invoke('app:downloadAndInstallUpdate', downloadUrl, assetName),

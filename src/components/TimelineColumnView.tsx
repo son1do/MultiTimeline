@@ -65,6 +65,7 @@ import { AccountHoverPopover } from './AccountHoverPopover';
 import { ColumnFindBar } from './ColumnFindBar';
 import { ColumnHeaderMenu } from './ColumnHeaderMenu';
 import { ColumnSettingsPanel } from './ColumnSettingsPanel';
+import { RssFeedView } from './RssFeedView';
 import {
   areSameNormalizedUrl,
   AUTO_REFRESH_OPTIONS,
@@ -167,6 +168,7 @@ interface TimelineColumnViewProps {
     keyword: string;
     snippet: string;
   }) => void;
+  onSaveReadLater?: (payload: { url: string; title: string; snippet?: string }) => void;
   onDragStartColumn: (columnId: string) => void;
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
   onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
@@ -215,6 +217,7 @@ export function TimelineColumnView({
   onExtendNotifyWarmup,
   onReportLoadTiming,
   onKeywordAlert,
+  onSaveReadLater,
   onDragStartColumn,
   onDragOverColumn,
   onDropColumn,
@@ -378,8 +381,10 @@ export function TimelineColumnView({
   }, [staggerReady, viewportPriorityReady, isHidden]);
 
   const isElectronRuntime = Boolean(window.desktop);
+  const isRssColumn = Boolean(column.rssFeedUrl);
   const effectiveStaggerReady = staggerReady || viewportPriorityReady;
-  const shouldSuspendWebview = (isHidden && sleepWhenHidden) || !effectiveStaggerReady;
+  const shouldSuspendWebview =
+    isRssColumn || (isHidden && sleepWhenHidden) || !effectiveStaggerReady;
   const isHiddenRef = useRef(isHidden);
   const isOfflineRef = useRef(isOffline);
   const shouldSuspendRef = useRef(shouldSuspendWebview);
@@ -2051,7 +2056,14 @@ export function TimelineColumnView({
       />
 
       <div className="webview-frame">
-        {isElectronRuntime ? (
+        {column.rssFeedUrl ? (
+          <RssFeedView
+            feedUrl={column.rssFeedUrl}
+            reloadSignal={reloadSignal}
+            autoRefreshSec={column.autoRefreshSec}
+            onSaveReadLater={onSaveReadLater}
+          />
+        ) : isElectronRuntime ? (
           shouldSuspendWebview ? null : (
           <>
             <webview

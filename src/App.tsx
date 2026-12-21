@@ -1371,6 +1371,7 @@ export function App() {
     accountId: string;
     viewKind: ColumnViewKind;
     customUrl: string;
+    rssFeedUrl?: string;
     customLabel?: string;
     width: number;
     readOnly: boolean;
@@ -1380,7 +1381,7 @@ export function App() {
     if (!account) {
       return;
     }
-    const nextColumn = createColumn({
+    const baseColumn = createColumn({
       account,
       viewKind: payload.viewKind,
       customLabel: payload.customLabel,
@@ -1389,6 +1390,14 @@ export function App() {
       readOnly: payload.readOnly,
       compactMode: payload.compactMode,
     });
+    const nextColumn: TimelineColumn = payload.rssFeedUrl
+      ? {
+          ...baseColumn,
+          title: 'RSS',
+          url: payload.rssFeedUrl,
+          rssFeedUrl: payload.rssFeedUrl,
+        }
+      : baseColumn;
     setWorkspace((prev) =>
       prev ? withUpdatedColumns(prev, [...prev.columns, nextColumn]) : prev
     );
@@ -2723,6 +2732,30 @@ export function App() {
                     })
                     .catch(() => {});
                 }
+              }}
+              onSaveReadLater={(item) => {
+                setWorkspace((prev) => {
+                  if (!prev) {
+                    return prev;
+                  }
+                  const existing = prev.readLaterItems ?? [];
+                  if (existing.some((x) => x.url === item.url)) {
+                    return prev;
+                  }
+                  const nextItem: ReadLaterItem = {
+                    id: createId('rl'),
+                    url: item.url,
+                    title: item.title,
+                    snippet: item.snippet,
+                    service: null,
+                    savedAt: Date.now(),
+                  };
+                  return {
+                    ...prev,
+                    readLaterItems: [nextItem, ...existing].slice(0, 200),
+                  };
+                });
+                showToast('「あとで読む」に保存しました');
               }}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) => {

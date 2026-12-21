@@ -26,6 +26,7 @@ interface AddColumnDialogProps {
     accountId: string;
     viewKind: ColumnViewKind;
     customUrl: string;
+    rssFeedUrl?: string;
     customLabel?: string;
     width: number;
     readOnly: boolean;
@@ -46,6 +47,7 @@ export function AddColumnDialog({
   const [accountId, setAccountId] = useState<string>('');
   const [viewKind, setViewKind] = useState<ColumnViewKind>('home');
   const [customUrl, setCustomUrl] = useState('https://x.com/home');
+  const [isRssFeed, setIsRssFeed] = useState(false);
   const [customLabel, setCustomLabel] = useState('');
   const [width, setWidth] = useState(440);
   const [readOnly, setReadOnly] = useState(false);
@@ -76,6 +78,7 @@ export function AddColumnDialog({
       setCustomUrl(
         getServiceViewPresets(targetService, targetAccount?.instanceUrl).home.defaultUrl
       );
+      setIsRssFeed(false);
       setCustomLabel('');
       setWidth(440);
       setCompactMode(true);
@@ -118,6 +121,7 @@ export function AddColumnDialog({
       accountId,
       viewKind,
       customUrl: viewKind === 'custom' ? customUrl : servicePresets[viewKind].defaultUrl,
+      rssFeedUrl: viewKind === 'custom' && isRssFeed ? customUrl.trim() : undefined,
       customLabel: customLabel.trim() || undefined,
       width,
       readOnly,
@@ -262,9 +266,21 @@ export function AddColumnDialog({
                 className="text-input"
                 value={customUrl}
                 onChange={(e) => setCustomUrl(e.target.value)}
-                placeholder={`${normalizeInstanceOrigin(selectedService, selectedAccount?.instanceUrl)}/...`}
+                placeholder={
+                  isRssFeed
+                    ? 'https://example.com/feed.xml (RSS / Atom)'
+                    : `${normalizeInstanceOrigin(selectedService, selectedAccount?.instanceUrl)}/...`
+                }
                 required
               />
+              <label className="checkbox-row" style={{ marginTop: '6px' }}>
+                <input
+                  type="checkbox"
+                  checked={isRssFeed}
+                  onChange={(e) => setIsRssFeed(e.target.checked)}
+                />
+                <span>RSS / Atom フィードとして超軽量ネイティブ表示する（WebView 不使用）</span>
+              </label>
               <span className="field-hint">
                 リストURL、検索URL、特定ユーザープロフィールなどを指定できます。
               </span>
