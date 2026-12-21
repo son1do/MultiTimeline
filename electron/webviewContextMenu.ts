@@ -196,12 +196,11 @@ async function copyImageToClipboard(
   }
 }
 
-async function saveImageWithDialog(
-  contents: Electron.WebContents,
+export async function saveImageUrlWithDialog(
   rawImageUrl: string,
-  serviceHint: ServiceKind | null
-): Promise<void> {
-  const targetSession = contents.session;
+  serviceHint: ServiceKind | null,
+  fetcher: (url: string) => Promise<Response> = (url) => fetch(url)
+): Promise<boolean> {
   const { url: origUrl, ext } = upgradeToOriginalImageUrl(rawImageUrl);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const prefix = getImageFilePrefix(serviceHint);
@@ -214,20 +213,120 @@ async function saveImageWithDialog(
     ],
   });
   if (saveResult.canceled || !saveResult.filePath) {
-    return;
+    return false;
   }
   const candidates = origUrl !== rawImageUrl ? [origUrl, rawImageUrl] : [rawImageUrl];
   let lastStatus = 0;
   for (const candidateUrl of candidates) {
-    const response = await targetSession.fetch(candidateUrl);
+    const response = await fetcher(candidateUrl);
     if (response.ok) {
       const arrayBuffer = await response.arrayBuffer();
       await fs.writeFile(saveResult.filePath, Buffer.from(arrayBuffer));
-      return;
+      return true;
     }
     lastStatus = response.status;
   }
   throw new Error(`Failed to fetch image (${lastStatus})`);
+}
+
+export async function copyImageUrlToClipboard(rawImageUrl: string): Promise<boolean> {
+  const { url: origUrl } = upgradeToOriginalImageUrl(rawImageUrl);
+  const candidates = origUrl !== rawImageUrl ? [origUrl, rawImageUrl] : [rawImageUrl];
+  for (const candidateUrl of candidates) {
+    try {
+      const response = await fetch(candidateUrl);
+      if (!response.ok) {
+        continue;
+      }
+      const buf = Buffer.from(await response.arrayBuffer());
+      const img = nativeImage.createFromBuffer(buf);
+      if (!img.isEmpty()) {
+        clipboard.writeImage(img);
+        return true;
+      }
+    } catch {
+      // Try fallback candidate
+    }
+  }
+  return false;
+}
+
+async function openPostImagesInGallery(
+  contents: Electron.WebContents,
+  primaryWindow: BrowserWindow | null,
+  clickedSrcUrl: string,
+  x: number,
+  y: number,
+  serviceHint: ServiceKind | null,
+  isSafeExternalUrl: (rawUrl: string) => boolean
+): Promise<void> {
+  if (!primaryWindow || primaryWindow.isDestroyed()) {
+    return;
+  }
+  const clickedUpgraded = upgradeToOriginalImageUrl(clickedSrcUrl).url;
+  let rawUrls: string[] = [clickedSrcUrl];
+
+  if (!contents.isDestroyed()) {
+    try {
+      const extracted = await contents.executeJavaScript(
+        `(() => {
+          const el = document.elementFromPoint(${Math.round(x)}, ${Math.round(y)});
+          const container = el && typeof el.closest === 'function'
+            ? el.closest('article[data-testid="tweet"], [data-testid^="feedItem-"], [data-testid^="postThreadItem-"], article, [role="dialog"]')
+            : null;
+          if (!container) return [];
+          const imgs = Array.from(container.querySelectorAll('img'));
+          const urls = [];
+          for (const img of imgs) {
+            const src = img.currentSrc || img.src || '';
+            if (!src || !/^https?:/i.test(src)) continue;
+            const rect = img.getBoundingClientRect();
+            if (rect.width < 64 || rect.height < 64) continue;
+            if (/profile_images|emoji|avatar|twemoji/i.test(src)) continue;
+            urls.push(src);
+          }
+          return urls;
+        })();`
+      );
+      if (Array.isArray(extracted) && extracted.length > 0) {
+        rawUrls = extracted.filter(
+          (u): u is string => typeof u === 'string' && isSafeExternalUrl(u)
+        );
+      }
+    } catch {
+      // Fallback to clicked image only
+    }
+  }
+
+  const deduped: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawUrls) {
+    const upgraded = upgradeToOriginalImageUrl(raw).url;
+    if (!seen.has(upgraded)) {
+      seen.add(upgraded);
+      deduped.push(upgraded);
+    }
+  }
+  if (!seen.has(clickedUpgraded)) {
+    deduped.unshift(clickedUpgraded);
+  }
+  const initialIndex = Math.max(0, deduped.indexOf(clickedUpgraded));
+  primaryWindow.webContents.send('media:openGallery', {
+    images: deduped,
+    initialIndex,
+    service: serviceHint,
+  });
+}
+
+async function saveImageWithDialog(
+  contents: Electron.WebContents,
+  rawImageUrl: string,
+  serviceHint: ServiceKind | null
+): Promise<void> {
+  const targetSession = contents.session;
+  await saveImageUrlWithDialog(rawImageUrl, serviceHint, (url) =>
+    targetSession.fetch(url)
+  );
 }
 
 export interface WebviewContextMenuOptions {
@@ -266,6 +365,20 @@ export function popupWebviewContextMenu(options: WebviewContextMenuOptions): voi
       ? detectServiceFromUrl(params.pageURL, accounts)
       : null;
     menuItems.push(
+      {
+        label: 'ギャラリーで拡大表示',
+        click: () => {
+          void openPostImagesInGallery(
+            contents,
+            primaryWindow,
+            params.srcURL,
+            params.x,
+            params.y,
+            imageServiceHint,
+            isSafeExternalUrl
+          ).catch(() => {});
+        },
+      },
       {
         label: '画像をコピー',
         click: () => {

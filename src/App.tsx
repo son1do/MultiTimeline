@@ -15,6 +15,7 @@ import type {
   AccountProfile,
   AppShortcutAction,
   ColumnViewKind,
+  MediaGalleryPayload,
   NotificationHistoryEntry,
   NotificationPreferences,
   ResolvedTheme,
@@ -48,6 +49,7 @@ import { AddColumnDialog } from './components/AddColumnDialog';
 import { AccountManagerDialog } from './components/AccountManagerDialog';
 import { PresetManagerDialog } from './components/PresetManagerDialog';
 import { QuickPostDialog } from './components/QuickPostDialog';
+import { MediaGalleryOverlay } from './components/MediaGalleryOverlay';
 import { CrossSearchDialog } from './components/CrossSearchDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
@@ -107,6 +109,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
+  const [mediaGallery, setMediaGallery] = useState<MediaGalleryPayload | null>(null);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [dndClockTick, setDndClockTick] = useState<number>(() => Date.now());
   const [startupMs, setStartupMs] = useState<number | null>(null);
@@ -469,6 +472,11 @@ export function App() {
         });
       }
     );
+    const unsubscribeMediaGallery = window.desktop?.onOpenMediaGallery((payload) => {
+      if (payload && Array.isArray(payload.images) && payload.images.length > 0) {
+        setMediaGallery(payload);
+      }
+    });
     return () => {
       window.removeEventListener('beforeunload', flushWorkspaceSave);
       unsubscribeResume?.();
@@ -477,6 +485,7 @@ export function App() {
       unsubscribeTrayAction?.();
       unsubscribeOpenInAccount?.();
       unsubscribeNotificationClick?.();
+      unsubscribeMediaGallery?.();
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -2500,6 +2509,12 @@ export function App() {
         onSelectEntry={handleSelectNotificationHistoryEntry}
         onMarkAllRead={handleMarkAllNotificationHistoryRead}
         onClearHistory={handleClearNotificationHistory}
+      />
+
+      <MediaGalleryOverlay
+        gallery={mediaGallery}
+        onClose={() => setMediaGallery(null)}
+        onNotify={(message) => showToast(message)}
       />
 
       <div

@@ -262,6 +262,14 @@ export interface DesktopBridge {
   onNotificationClick: (
     listener: (payload: NotificationClickPayload) => void
   ) => () => void;
+  onOpenMediaGallery: (
+    listener: (payload: MediaGalleryPayload) => void
+  ) => () => void;
+  saveImageFromUrl: (
+    url: string,
+    service?: ServiceKind | null
+  ) => Promise<boolean>;
+  copyImageFromUrl: (url: string) => Promise<boolean>;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
   downloadAndInstallUpdate: (
     downloadUrl: string,
@@ -324,6 +332,12 @@ export interface UpdateDownloadProgress {
   percent: number;
   filePath?: string;
   error?: string;
+}
+
+export interface MediaGalleryPayload {
+  images: string[];
+  initialIndex: number;
+  service?: ServiceKind | null;
 }
 
 export interface WebViewZoomChangedPayload {

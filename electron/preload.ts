@@ -3,6 +3,7 @@ import type {
   AppShortcutAction,
   DesktopBridge,
   DesktopNotificationPayload,
+  MediaGalleryPayload,
   NotificationClickPayload,
   OpenUrlInAccountPayload,
   ResolvedTheme,
@@ -141,6 +142,21 @@ const desktopBridge: DesktopBridge = {
       ipcRenderer.removeListener('notification:clicked', wrapped);
     };
   },
+  onOpenMediaGallery: (listener: (payload: MediaGalleryPayload) => void) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: MediaGalleryPayload
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on('media:openGallery', wrapped);
+    return () => {
+      ipcRenderer.removeListener('media:openGallery', wrapped);
+    };
+  },
+  saveImageFromUrl: (url: string, service?: ServiceKind | null) =>
+    ipcRenderer.invoke('media:saveImage', url, service ?? null),
+  copyImageFromUrl: (url: string) => ipcRenderer.invoke('media:copyImage', url),
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   downloadAndInstallUpdate: (downloadUrl: string, assetName?: string) =>
     ipcRenderer.invoke('app:downloadAndInstallUpdate', downloadUrl, assetName),

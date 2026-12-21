@@ -18,6 +18,7 @@ import type {
   AppShortcutAction,
   DesktopNotificationPayload,
   ResolvedTheme,
+  ServiceKind,
   ThemeMode,
   WebViewMemoryEntry,
 } from '../shared/types';
@@ -37,7 +38,11 @@ import {
   syncNativeThemeAndXCookies,
 } from './themeSync';
 import { checkForAppUpdate, downloadAndLaunchUpdate } from './updateChecker';
-import { popupWebviewContextMenu } from './webviewContextMenu';
+import {
+  copyImageUrlToClipboard,
+  popupWebviewContextMenu,
+  saveImageUrlWithDialog,
+} from './webviewContextMenu';
 import {
   openAccountLoginWindow,
   openQuickPostWindow,
@@ -667,6 +672,23 @@ ipcMain.handle('shell:openExternal', async (_event, url: string): Promise<void> 
   if (isSafeExternalUrl(url)) {
     await shell.openExternal(url);
   }
+});
+
+ipcMain.handle(
+  'media:saveImage',
+  async (_event, url: string, service: ServiceKind | null): Promise<boolean> => {
+    if (!isSafeExternalUrl(url)) {
+      return false;
+    }
+    return saveImageUrlWithDialog(url, service);
+  }
+);
+
+ipcMain.handle('media:copyImage', async (_event, url: string): Promise<boolean> => {
+  if (!isSafeExternalUrl(url)) {
+    return false;
+  }
+  return copyImageUrlToClipboard(url);
 });
 
 ipcMain.handle(
