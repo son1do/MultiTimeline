@@ -197,12 +197,15 @@ jobs:
           echo "- 修正概要: ${FIX_REASON}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Discord on Security Auto-Fix PR
-        if: steps.pr.outputs.url != '' && secrets.DISCORD_CI_WEBHOOK_URL != ''
+        if: steps.pr.outputs.url != ''
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}
           PR_URL: ${{ steps.pr.outputs.url }}
           FIX_REASON: ${{ steps.autofix.outputs.reason }}
         run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            exit 0
+          fi
           PAYLOAD="$(jq -n \
             --arg repo "$GITHUB_REPOSITORY" \
             --arg url "$PR_URL" \
