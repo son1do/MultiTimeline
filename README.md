@@ -5,8 +5,8 @@
 <h1 align="center">MultiTimeline</h1>
 
 <p align="center">
-  <strong>X・Bluesky・Threads・Mastodon・Misskey・Instagram・Reddit・Tumblr</strong><br />
-  8 大 SNS・複数アカウントを独立セッションで 1 画面並列閲覧できる Windows デスクトップアプリ（Electron + React + TypeScript）
+  <strong>X・Bluesky・Threads・Mastodon・Misskey・Instagram・Reddit・Tumblr ＋ RSS / Atom</strong><br />
+  8 大 SNS・複数アカウント＆軽量 RSS フィードを独立セッションで 1 画面並列閲覧できる Windows デスクトップアプリ（Electron + React + TypeScript）
 </p>
 
 <p align="center">
@@ -94,10 +94,11 @@ npm run dist
 - `MultiTimeline-Setup-<version>.exe`（NSIS インストーラー版）
 - `MultiTimeline-Portable-<version>.exe`（インストール不要のポータブル版）
 
-### 型チェック
+### 型チェック・テスト
 
 ```bash
 npm run typecheck
+npm test
 ```
 
 ## 自動リリース（GitHub Actions）
