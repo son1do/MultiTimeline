@@ -74,6 +74,16 @@ import {
 import { useColumnResize } from '../hooks/useColumnResize';
 import { recordDiagnosticEvent } from '../lib/diagnosticsLog';
 
+const SERVICE_REFRESH_MIN_GAP_MS = 12_000;
+const lastAutoRefreshByService = new Map<ServiceKind, number>();
+
+function computeJitteredIntervalMs(baseSec: number, backoffFactor: number): number {
+  const scaledMs = baseSec * 1000 * Math.max(1, Math.min(4, backoffFactor));
+  // Apply +/-18% natural jitter to avoid robotic fixed-interval access patterns
+  const jitterMultiplier = 0.82 + Math.random() * 0.36;
+  return Math.max(20_000, Math.round(scaledMs * jitterMultiplier));
+}
+
 interface TimelineColumnViewProps {
   column: TimelineColumn;
   account: AccountProfile;
@@ -269,6 +279,7 @@ export function TimelineColumnView({
     null
   );
   const nextAutoRefreshAtRef = useRef<number | null>(null);
+  const autoRefreshBackoffRef = useRef<number>(1);
   const prevNotifRef = useRef<number | null>(null);
   const prevDmRef = useRef<number | null>(null);
   const notifPulseRef = useRef(0);
@@ -648,6 +659,7 @@ export function TimelineColumnView({
         code: failEvent.errorCode ?? -1,
         description,
       });
+      autoRefreshBackoffRef.current = Math.min(4, autoRefreshBackoffRef.current * 2);
     };
 
     const notifyReadIfOnInboxUrl = (rawUrl: string) => {
@@ -1019,11 +1031,13 @@ export function TimelineColumnView({
       return;
     }
     setLoadError(null);
+    autoRefreshBackoffRef.current = 1;
     setIsSurfaceReady(false);
     const refreshSec = autoRefreshSecRef.current;
     if (refreshSec > 0) {
-      nextAutoRefreshAtRef.current = Date.now() + refreshSec * 1000;
-      setAutoRefreshRemainingSec(refreshSec);
+      const nextMs = computeJitteredIntervalMs(refreshSec, 1);
+      nextAutoRefreshAtRef.current = Date.now() + nextMs;
+      setAutoRefreshRemainingSec(Math.ceil(nextMs / 1000));
     }
     webviewRef.current?.reload();
   }, [reloadSignal]);
@@ -1043,12 +1057,14 @@ export function TimelineColumnView({
     if (!webview || !isDomReadyRef.current) {
       return;
     }
+    lastAutoRefreshByService.set(service, Date.now());
     void webview
       .executeJavaScript(CAN_SAFE_AUTO_REFRESH_SCRIPT)
       .then((canRefresh) => {
         if (canRefresh !== true) {
           return;
         }
+        autoRefreshBackoffRef.current = 1;
         if (service === 'x') {
           return webview.executeJavaScript(TRY_X_SOFT_REFRESH_SCRIPT);
         }
@@ -1068,7 +1084,9 @@ export function TimelineColumnView({
         webview.reload();
         return undefined;
       })
-      .catch(() => {});
+      .catch(() => {
+        autoRefreshBackoffRef.current = Math.min(4, autoRefreshBackoffRef.current * 2);
+      });
   };
 
   useEffect(() => {
@@ -1088,13 +1106,23 @@ export function TimelineColumnView({
   useEffect(() => {
     if (column.autoRefreshSec <= 0) {
       nextAutoRefreshAtRef.current = null;
+      autoRefreshBackoffRef.current = 1;
       setAutoRefreshRemainingSec(null);
       return;
     }
 
-    const intervalMs = column.autoRefreshSec * 1000;
-    nextAutoRefreshAtRef.current = Date.now() + intervalMs;
-    setAutoRefreshRemainingSec(column.autoRefreshSec);
+    const baseIntervalMs = column.autoRefreshSec * 1000;
+    const initialJitterMs = computeJitteredIntervalMs(
+      column.autoRefreshSec,
+      autoRefreshBackoffRef.current
+    );
+    const initialStaggerMs = Math.min(
+      baseIntervalMs,
+      (index % 6) * SERVICE_REFRESH_MIN_GAP_MS + Math.round(Math.random() * 4_000)
+    );
+    const firstDelayMs = Math.max(20_000, initialJitterMs + initialStaggerMs);
+    nextAutoRefreshAtRef.current = Date.now() + firstDelayMs;
+    setAutoRefreshRemainingSec(Math.ceil(firstDelayMs / 1000));
     let wasDocHidden = document.hidden;
 
     const handleVisibilityChange = () => {
@@ -1119,14 +1147,32 @@ export function TimelineColumnView({
         wasDocHidden = true;
         return;
       }
-      const remaining = Math.ceil((targetAt - Date.now()) / 1000);
+      const now = Date.now();
+      const remaining = Math.ceil((targetAt - now) / 1000);
       if (remaining > 0) {
         setAutoRefreshRemainingSec(remaining);
         return;
       }
 
-      nextAutoRefreshAtRef.current = Date.now() + intervalMs;
-      setAutoRefreshRemainingSec(column.autoRefreshSec);
+      // Spread refreshes across columns sharing the same service
+      const lastServiceAt = lastAutoRefreshByService.get(service) ?? 0;
+      const elapsedSinceService = now - lastServiceAt;
+      if (elapsedSinceService < SERVICE_REFRESH_MIN_GAP_MS) {
+        const deferMs =
+          SERVICE_REFRESH_MIN_GAP_MS -
+          elapsedSinceService +
+          Math.round(Math.random() * 4_000);
+        nextAutoRefreshAtRef.current = now + deferMs;
+        setAutoRefreshRemainingSec(Math.ceil(deferMs / 1000));
+        return;
+      }
+
+      const nextIntervalMs = computeJitteredIntervalMs(
+        column.autoRefreshSec,
+        autoRefreshBackoffRef.current
+      );
+      nextAutoRefreshAtRef.current = now + nextIntervalMs;
+      setAutoRefreshRemainingSec(Math.ceil(nextIntervalMs / 1000));
 
       runSafeAutoRefresh();
     }, 1000);
