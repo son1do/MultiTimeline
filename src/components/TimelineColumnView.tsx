@@ -239,6 +239,7 @@ export function TimelineColumnView({
   const mutedRef = useRef(Boolean(column.muted));
   const cleanModeRef = useRef(Boolean(column.cleanMode));
   const mediaOnlyRef = useRef(Boolean(column.mediaOnly));
+  const xPassiveRefreshOnlyRef = useRef(Boolean(xPassiveRefreshOnly));
   const mutedKeywordsRef = useRef(mutedKeywords);
   const alertKeywordsRef = useRef(alertKeywords);
   const onKeywordAlertRef = useRef(onKeywordAlert);
@@ -258,6 +259,7 @@ export function TimelineColumnView({
   mutedRef.current = Boolean(column.muted);
   cleanModeRef.current = Boolean(column.cleanMode);
   mediaOnlyRef.current = Boolean(column.mediaOnly);
+  xPassiveRefreshOnlyRef.current = Boolean(xPassiveRefreshOnly);
   mutedKeywordsRef.current = mutedKeywords;
   alertKeywordsRef.current = alertKeywords;
   onKeywordAlertRef.current = onKeywordAlert;
@@ -270,6 +272,7 @@ export function TimelineColumnView({
   onUpdateColumnRef.current = onUpdateColumn;
 
   const [isLoading, setIsLoading] = useState(false);
+  const [localRssReloadSeq, setLocalRssReloadSeq] = useState(0);
   const [loadDoneFlash, setLoadDoneFlash] = useState(false);
   const loadFlashTimerRef = useRef<number | null>(null);
   const wasLoadingRef = useRef(false);
@@ -1154,7 +1157,7 @@ export function TimelineColumnView({
         autoRefreshBackoffRef.current = 1;
         if (service === 'x') {
           return webview.executeJavaScript(
-            xPassiveRefreshOnly
+            xPassiveRefreshOnlyRef.current
               ? TRY_X_BANNER_ONLY_REFRESH_SCRIPT
               : TRY_X_SOFT_REFRESH_SCRIPT
           );
@@ -1196,7 +1199,7 @@ export function TimelineColumnView({
 
   useEffect(() => {
     ensureIdleActivityListeners();
-    if (column.autoRefreshSec <= 0) {
+    if (Boolean(column.rssFeedUrl) || column.autoRefreshSec <= 0) {
       nextAutoRefreshAtRef.current = null;
       autoRefreshBackoffRef.current = 1;
       setAutoRefreshRemainingSec(null);
@@ -1273,17 +1276,25 @@ export function TimelineColumnView({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [column.autoRefreshSec, isElectronRuntime, service, index]);
+  }, [column.autoRefreshSec, column.rssFeedUrl, isElectronRuntime, service, index]);
 
   const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
     const normalized = normalizeServiceUrl(targetUrl, service, account.instanceUrl);
-    onUpdateColumn(column.id, {
+    const patch: Partial<TimelineColumn> = {
       url: normalized,
       ...(viewKind ? { viewKind, title: servicePresets[viewKind].label } : {}),
-    });
+    };
+    if (column.rssFeedUrl) {
+      if (viewKind && viewKind !== 'custom') {
+        patch.rssFeedUrl = undefined;
+      } else {
+        patch.rssFeedUrl = normalized;
+      }
+    }
+    onUpdateColumn(column.id, patch);
     setUrlDraft(normalized);
     setFindResult({ active: 0, total: 0 });
-    if (webviewRef.current && isElectronRuntime) {
+    if (webviewRef.current && isElectronRuntime && !patch.rssFeedUrl) {
       setLoadError(null);
       setIsSurfaceReady(false);
       void webviewRef.current.loadURL(normalized).catch(() => {});
@@ -1319,6 +1330,10 @@ export function TimelineColumnView({
   };
 
   const handleReload = () => {
+    if (column.rssFeedUrl) {
+      setLocalRssReloadSeq((n) => n + 1);
+      return;
+    }
     setLoadError(null);
     autoRefreshBackoffRef.current = 1;
     setIsSurfaceReady(false);
@@ -1844,7 +1859,7 @@ export function TimelineColumnView({
                   ? 'icon-btn icon-btn-autorefresh'
                   : 'icon-btn'
               }
-              disabled={shouldSuspendWebview}
+              disabled={shouldSuspendWebview && !column.rssFeedUrl}
               onClick={handleReload}
               title={(() => {
                 if (autoRefreshRemainingSec === null) {
@@ -2070,7 +2085,7 @@ export function TimelineColumnView({
         {column.rssFeedUrl ? (
           <RssFeedView
             feedUrl={column.rssFeedUrl}
-            reloadSignal={reloadSignal}
+            reloadSignal={reloadSignal + localRssReloadSeq}
             autoRefreshSec={column.autoRefreshSec}
             onSaveReadLater={onSaveReadLater}
           />
