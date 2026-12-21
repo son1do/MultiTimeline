@@ -877,18 +877,6 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
     return 0;
   };
 
-  const styleViralNode = (el, count) => {
-    if (count >= 100000) {
-      el.style.color = '#fb7185';
-      el.style.fontWeight = '700';
-      el.setAttribute('data-mt-viral', 'mega');
-    } else if (count >= 10000) {
-      el.style.color = '#f59e0b';
-      el.style.fontWeight = '600';
-      el.setAttribute('data-mt-viral', 'hot');
-    }
-  };
-
   const createViewsBadge = (count) => {
     const badge = document.createElement('span');
     badge.setAttribute('data-mt-views-badge', '1');
@@ -924,8 +912,15 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
     badge.appendChild(svg);
     badge.appendChild(text);
 
-    styleViralNode(badge, count);
     return badge;
+  };
+
+  const findDirectGroupChild = (group, el) => {
+    let cur = el;
+    while (cur && cur.parentElement && cur.parentElement !== group) {
+      cur = cur.parentElement;
+    }
+    return cur && cur.parentElement === group ? cur : null;
   };
 
   const enhanceTweets = () => {
@@ -947,9 +942,6 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
           parseViewCountText(analyticsLink.textContent || '') ||
           extractViewsFromAriaLabel(analyticsLink.getAttribute('aria-label') || '');
         if (rect.width > 0 && rect.height > 0 && count > 0) {
-          if (count >= 10000) {
-            styleViralNode(analyticsLink, count);
-          }
           article.setAttribute('data-mt-views-done', '1');
           continue;
         }
@@ -967,10 +959,17 @@ export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
 
         if (count > 0) {
           const badge = createViewsBadge(count);
-          const shareBtn = group.querySelector('[data-testid="bookmark"], [aria-label*="共有"], [aria-label*="Share"]');
-          const shareContainer = shareBtn && shareBtn.closest('[role="group"] > div');
-          if (shareContainer && shareContainer.parentElement === group) {
-            group.insertBefore(badge, shareContainer);
+          const likeBtn = group.querySelector('[data-testid="like"], [data-testid="unlike"]');
+          const likeChild = likeBtn ? findDirectGroupChild(group, likeBtn) : null;
+          const bookmarkBtn = group.querySelector(
+            '[data-testid="bookmark"], [data-testid="removeBookmark"]'
+          );
+          const bookmarkChild = bookmarkBtn ? findDirectGroupChild(group, bookmarkBtn) : null;
+
+          if (likeChild) {
+            group.insertBefore(badge, likeChild.nextSibling);
+          } else if (bookmarkChild) {
+            group.insertBefore(badge, bookmarkChild);
           } else {
             group.appendChild(badge);
           }
