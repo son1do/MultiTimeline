@@ -13,8 +13,10 @@ const SHORTCUT_GROUPS: Array<{
     title: 'ナビゲーション',
     items: [
       { keys: ['Ctrl', '1〜9'], label: '指定番号のカラムへフォーカス＆スクロール' },
+      { keys: ['Ctrl', 'Alt', '1〜9'], label: '指定番号のワークスペースプリセットへ瞬時切替' },
+      { keys: ['Alt', '← / →'], label: 'フォーカス中カラム内で戻る／進む' },
       { keys: ['Ctrl', 'Shift', 'T'], label: '全カラムを先頭へスクロール' },
-      { keys: ['Ctrl', 'Shift', 'N'], label: '通知履歴ドロワー（統合インボックス）を開閉' },
+      { keys: ['Ctrl', 'Shift', 'N'], label: '通知履歴ドロワーを開閉（↑/↓・Enter・R 対応）' },
       { keys: ['Ctrl', '/'], label: 'このショートカット一覧を表示' },
     ],
   },
@@ -22,9 +24,10 @@ const SHORTCUT_GROUPS: Array<{
     title: 'カラム操作',
     items: [
       { keys: ['Ctrl', 'N'], label: 'カラム追加ダイアログを開く' },
+      { keys: ['Ctrl', 'Shift', '← / →'], label: 'フォーカス中カラムを左右へ移動' },
       { keys: ['Ctrl', 'R'], label: '全カラムを再読み込み' },
       { keys: ['Ctrl', 'Shift', 'L'], label: 'フォーカス中カラムの閲覧専用ロックを切替' },
-      { keys: ['Esc'], label: 'カラムの全画面展開（拡大表示）を解除' },
+      { keys: ['Esc'], label: 'カラム全画面展開・画像ギャラリーを解除' },
     ],
   },
   {

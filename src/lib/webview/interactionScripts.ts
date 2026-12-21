@@ -229,7 +229,7 @@ export function buildCleanFilterScript(
   const normalizedAlerts = alertKeywords
     .map((k) => k.trim())
     .filter((k) => k.length > 0);
-  const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}#${normalizedAlerts.map((k) => k.toLowerCase()).join('|')}`;
+  const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}#${normalizedAlerts.map((k) => k.toLowerCase()).join('|')}:${accentHex}`;
   const cellSelector =
     service === 'x'
       ? '[data-testid="cellInnerDiv"]'

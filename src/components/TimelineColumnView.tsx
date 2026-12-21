@@ -209,6 +209,8 @@ export function TimelineColumnView({
   const mutedKeywordsRef = useRef(mutedKeywords);
   const alertKeywordsRef = useRef(alertKeywords);
   const onKeywordAlertRef = useRef(onKeywordAlert);
+  const accountRef = useRef(account);
+  const columnRef = useRef(column);
   const resolvedThemeRef = useRef(resolvedTheme);
   const webviewFontPresetRef = useRef(webviewFontPreset);
   const unifyBackgroundThemeRef = useRef(unifyBackgroundTheme);
@@ -225,6 +227,8 @@ export function TimelineColumnView({
   mutedKeywordsRef.current = mutedKeywords;
   alertKeywordsRef.current = alertKeywords;
   onKeywordAlertRef.current = onKeywordAlert;
+  accountRef.current = account;
+  columnRef.current = column;
   resolvedThemeRef.current = resolvedTheme;
   webviewFontPresetRef.current = webviewFontPreset;
   unifyBackgroundThemeRef.current = unifyBackgroundTheme;
@@ -767,8 +771,8 @@ export function TimelineColumnView({
           ) as { keyword?: string; snippet?: string };
           if (parsed.keyword) {
             onKeywordAlertRef.current?.({
-              account,
-              column,
+              account: accountRef.current,
+              column: columnRef.current,
               keyword: parsed.keyword,
               snippet: parsed.snippet ?? '',
             });
@@ -1228,11 +1232,13 @@ export function TimelineColumnView({
 
   const handleReload = () => {
     setLoadError(null);
+    autoRefreshBackoffRef.current = 1;
     setIsSurfaceReady(false);
     setFindResult({ active: 0, total: 0 });
     if (column.autoRefreshSec > 0) {
-      nextAutoRefreshAtRef.current = Date.now() + column.autoRefreshSec * 1000;
-      setAutoRefreshRemainingSec(column.autoRefreshSec);
+      const nextMs = computeJitteredIntervalMs(column.autoRefreshSec, 1);
+      nextAutoRefreshAtRef.current = Date.now() + nextMs;
+      setAutoRefreshRemainingSec(Math.ceil(nextMs / 1000));
     }
     webviewRef.current?.reload();
   };

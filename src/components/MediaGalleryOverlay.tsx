@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -26,14 +26,18 @@ export function MediaGalleryOverlay({
   onClose,
   onNotify,
 }: MediaGalleryOverlayProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pannedRef = useRef(false);
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
+  const [isPanning, setIsPanning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
   const [usingFallbackByIdx, setUsingFallbackByIdx] = useState<Record<number, boolean>>({});
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(
     null
   );
+  const [baseDisplayWidth, setBaseDisplayWidth] = useState<number | null>(null);
 
   useEffect(() => {
     if (!gallery) {
@@ -45,10 +49,12 @@ export function MediaGalleryOverlay({
     setZoom(1);
     setUsingFallbackByIdx({});
     setNaturalSize(null);
+    setBaseDisplayWidth(null);
   }, [gallery]);
 
   useEffect(() => {
     setNaturalSize(null);
+    setBaseDisplayWidth(null);
   }, [index]);
 
   useEffect(() => {
@@ -95,10 +101,57 @@ export function MediaGalleryOverlay({
   const total = gallery.images.length;
 
   const cycleClickZoom = () => {
+    if (pannedRef.current) {
+      pannedRef.current = false;
+      return;
+    }
     setZoom((prev) => {
       const nextStep = CLICK_ZOOM_STEPS.find((step) => step > prev + 0.05);
       return nextStep ?? 1;
     });
+  };
+
+  const handleStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1 || event.button !== 0) {
+      return;
+    }
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startScrollLeft = stage.scrollLeft;
+    const startScrollTop = stage.scrollTop;
+    pannedRef.current = false;
+    setIsPanning(true);
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      if (Math.abs(dx) >= 4 || Math.abs(dy) >= 4) {
+        pannedRef.current = true;
+      }
+      stage.scrollLeft = startScrollLeft - dx;
+      stage.scrollTop = startScrollTop - dy;
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setIsPanning(false);
+      if (pannedRef.current) {
+        window.setTimeout(() => {
+          pannedRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const handleCopy = async () => {
@@ -148,9 +201,9 @@ export function MediaGalleryOverlay({
       ? {
           maxWidth: 'none',
           maxHeight: 'none',
-          width: naturalSize
-            ? `${Math.round(naturalSize.width * Math.min(zoom, 1) + (naturalSize.width * (zoom - 1)))}px`
-            : `${Math.round(zoom * 85)}vw`,
+          width: baseDisplayWidth
+            ? `${Math.round(baseDisplayWidth * zoom)}px`
+            : `${Math.round(zoom * 78)}vw`,
           height: 'auto',
         }
       : undefined;
@@ -188,7 +241,7 @@ export function MediaGalleryOverlay({
             type="button"
             className="media-gallery-btn"
             onClick={cycleClickZoom}
-            title={zoom > 1 ? 'ズーム切替（ホイールでも可）' : '拡大（ホイールでも可）'}
+            title={zoom > 1 ? 'ズーム切替（ドラッグで移動可）' : '拡大（ホイールでも可）'}
           >
             {zoom > 1 ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
             <span>{Math.round(zoom * 100)}%</span>
@@ -240,8 +293,11 @@ export function MediaGalleryOverlay({
       </div>
 
       <div
+        ref={stageRef}
         className="media-gallery-stage"
         data-zoomed={zoom > 1}
+        data-panning={isPanning}
+        onPointerDown={handleStagePointerDown}
         onWheel={(event) => {
           if (event.deltaY === 0) {
             return;
@@ -281,6 +337,7 @@ export function MediaGalleryOverlay({
             alt={`画像 ${index + 1} / ${total}`}
             className="media-gallery-image"
             style={zoomedImageStyle}
+            draggable={false}
             onLoad={(event) => {
               const img = event.currentTarget;
               if (img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -288,6 +345,12 @@ export function MediaGalleryOverlay({
                   width: img.naturalWidth,
                   height: img.naturalHeight,
                 });
+              }
+              if (zoom === 1) {
+                const rect = img.getBoundingClientRect();
+                if (rect.width > 0) {
+                  setBaseDisplayWidth(rect.width);
+                }
               }
             }}
             onError={() => {

@@ -634,3 +634,15 @@
     transform: scaleX(0);
   }
 }
+
+
+/* Gallery Drag-Pan Cursor */
+.media-gallery-stage[data-zoomed='true'] {
+  cursor: grab;
+  user-select: none;
+}
+
+.media-gallery-stage[data-panning='true'],
+.media-gallery-stage[data-panning='true'] .media-gallery-image {
+  cursor: grabbing !important;
+}

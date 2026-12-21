@@ -2435,11 +2435,26 @@ export function App() {
                 }));
               }}
               onKeywordAlert={({ account: alertAcc, keyword, snippet }) => {
+                const title = `キーワード検知「${keyword}」(${alertAcc.name})`;
+                const body = snippet || `「${keyword}」を含む新着ポストを検知しました`;
+                appendNotificationHistory([
+                  {
+                    id: `kw-${alertAcc.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    accountId: alertAcc.id,
+                    accountName: alertAcc.name,
+                    accountColor: alertAcc.color,
+                    service: getAccountService(alertAcc),
+                    kind: 'notifications',
+                    category: 'other',
+                    title,
+                    body,
+                    timestamp: Date.now(),
+                    read: false,
+                  },
+                ]);
                 if (dndActive) {
                   return;
                 }
-                const title = `キーワード検知「${keyword}」(${alertAcc.name})`;
-                const body = snippet || `「${keyword}」を含む新着ポストを検知しました`;
                 if (window.desktop) {
                   void window.desktop
                     .showNotification({
