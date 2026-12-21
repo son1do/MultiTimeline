@@ -84,7 +84,10 @@ interface NotificationHistoryDrawerProps {
   entries: NotificationHistoryEntry[];
   accounts: AccountProfile[];
   onClose: () => void;
-  onSelectEntry: (entry: NotificationHistoryEntry) => void;
+  onSelectEntry: (
+    entry: NotificationHistoryEntry,
+    options?: { keepOpen?: boolean }
+  ) => void;
   onMarkAllRead: () => void;
   onClearHistory: () => void;
 }
@@ -102,6 +105,13 @@ export function NotificationHistoryDrawer({
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [hideRead, setHideRead] = useState<boolean>(false);
+  const [closeOnSelect, setCloseOnSelect] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('multitimeline:notif-close-on-select') !== '0';
+    } catch {
+      return true;
+    }
+  });
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -306,7 +316,7 @@ export function NotificationHistoryDrawer({
         const entry = visibleEntries[focusedIndex];
         if (entry) {
           event.preventDefault();
-          onSelectEntry(entry);
+          onSelectEntry(entry, { keepOpen: !closeOnSelect });
         }
         return;
       }
@@ -519,26 +529,50 @@ export function NotificationHistoryDrawer({
           <span className="notif-drawer-summary-count">
             未読 {filteredUnreadCount} 件 / 全 {filteredEntries.length} 件
           </span>
-          {filterKind !== 'unread' && filteredReadCount > 0 && (
+          <div className="pref-actions-inline">
             <button
               type="button"
               className="notif-collapse-read-btn"
-              data-active={hideRead}
-              onClick={() => setHideRead((prev) => !prev)}
+              data-active={!closeOnSelect}
+              onClick={() => {
+                setCloseOnSelect((prev) => {
+                  const next = !prev;
+                  try {
+                    window.localStorage.setItem(
+                      'multitimeline:notif-close-on-select',
+                      next ? '1' : '0'
+                    );
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  return next;
+                });
+              }}
+              title="通知クリック後にドロワーを開いたままにするか切り替え"
             >
-              {hideRead ? (
-                <>
-                  <Eye size={11} strokeWidth={1.85} />
-                  <span>既読を表示 ({filteredReadCount})</span>
-                </>
-              ) : (
-                <>
-                  <EyeOff size={11} strokeWidth={1.85} />
-                  <span>既読を折りたたむ ({filteredReadCount})</span>
-                </>
-              )}
+              <span>{closeOnSelect ? '移動時閉じる' : '開いたまま'}</span>
             </button>
-          )}
+            {filterKind !== 'unread' && filteredReadCount > 0 && (
+              <button
+                type="button"
+                className="notif-collapse-read-btn"
+                data-active={hideRead}
+                onClick={() => setHideRead((prev) => !prev)}
+              >
+                {hideRead ? (
+                  <>
+                    <Eye size={11} strokeWidth={1.85} />
+                    <span>既読を表示 ({filteredReadCount})</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff size={11} strokeWidth={1.85} />
+                    <span>既読を折りたたむ ({filteredReadCount})</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         <div ref={listRef} className="notif-drawer-list">
@@ -629,7 +663,9 @@ export function NotificationHistoryDrawer({
                     data-notif-idx={idx}
                     style={{ '--notif-accent': accent.hex } as React.CSSProperties}
                     onMouseEnter={() => setFocusedIndex(idx)}
-                    onClick={() => onSelectEntry(entry)}
+                    onClick={() =>
+                      onSelectEntry(entry, { keepOpen: !closeOnSelect })
+                    }
                   >
                     <div className="notif-history-item-top">
                       <div className="notif-history-account">

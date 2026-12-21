@@ -57,6 +57,7 @@ interface SettingsDialogProps {
   sleepHiddenColumns: boolean;
   xPassiveRefreshOnly: boolean;
   memoryLimitMB: number;
+  autoCleanCacheLimitMB: number;
   dndSchedule: DndSchedule;
   mutedKeywords: string[];
   alertKeywords: string[];
@@ -73,6 +74,7 @@ interface SettingsDialogProps {
   onToggleSleepHiddenColumns: () => void;
   onToggleXPassiveRefreshOnly: () => void;
   onChangeMemoryLimitMB: (limitMB: number) => void;
+  onChangeAutoCleanCacheLimitMB: (limitMB: number) => void;
   onUpdateDndSchedule: (schedule: DndSchedule) => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
   onUpdateAlertKeywords: (keywords: string[]) => void;
@@ -102,6 +104,7 @@ export function SettingsDialog({
   sleepHiddenColumns,
   xPassiveRefreshOnly,
   memoryLimitMB,
+  autoCleanCacheLimitMB,
   dndSchedule,
   mutedKeywords,
   alertKeywords,
@@ -118,6 +121,7 @@ export function SettingsDialog({
   onToggleSleepHiddenColumns,
   onToggleXPassiveRefreshOnly,
   onChangeMemoryLimitMB,
+  onChangeAutoCleanCacheLimitMB,
   onUpdateDndSchedule,
   onUpdateMutedKeywords,
   onUpdateAlertKeywords,
@@ -561,6 +565,28 @@ export function SettingsDialog({
                   <option value={1536}>1.5 GB</option>
                   <option value={2048}>2.0 GB</option>
                   <option value={3072}>3.0 GB</option>
+                </select>
+              </div>
+            )}
+
+            {window.desktop && (
+              <div className="pref-row" style={{ marginTop: '6px' }}>
+                <div className="pref-row-copy">
+                  <span className="pref-row-label">起動時キャッシュ自動クリーン上限</span>
+                  <span className="field-hint">
+                    起動時に合計キャッシュが上限を超えている場合、ログイン状態を維持したままキャッシュのみ自動削除します。
+                  </span>
+                </div>
+                <select
+                  className="select-input"
+                  value={autoCleanCacheLimitMB}
+                  aria-label="起動時キャッシュ自動クリーン上限"
+                  onChange={(e) => onChangeAutoCleanCacheLimitMB(Number(e.target.value))}
+                >
+                  <option value={0}>オフ</option>
+                  <option value={300}>300 MB</option>
+                  <option value={500}>500 MB</option>
+                  <option value={1000}>1.0 GB</option>
                 </select>
               </div>
             )}

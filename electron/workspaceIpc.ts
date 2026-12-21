@@ -33,6 +33,10 @@ export interface WorkspaceIpcContext {
   getWorkspacePath: () => string;
   getCachedAccounts: () => AccountProfile[];
   setCachedAccounts: (accounts: AccountProfile[]) => void;
+  setCachedPresets: (
+    presets: Array<{ id: string; name: string }>,
+    activePresetId: string | null
+  ) => void;
   setMinimizeToTray: (enabled: boolean) => void;
   refreshTrayMenu: () => void;
   onNewXAccount: (themeMode: ThemeMode | undefined) => void;
@@ -159,6 +163,10 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
     if (loaded) {
       ctx.setMinimizeToTray(Boolean(loaded.minimizeToTray));
       ctx.setCachedAccounts(loaded.accounts);
+      ctx.setCachedPresets(
+        (loaded.presets ?? []).map((p) => ({ id: p.id, name: p.name })),
+        loaded.activePresetId ?? loaded.presets?.[0]?.id ?? null
+      );
       ctx.refreshTrayMenu();
       skipNextAutoBackup = true;
       return loaded;
@@ -181,6 +189,13 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       if (hasNewX) {
         ctx.onNewXAccount(state.theme);
       }
+    }
+    if (Array.isArray(state?.presets)) {
+      ctx.setCachedPresets(
+        state.presets.map((p) => ({ id: p.id, name: p.name })),
+        state.activePresetId ?? state.presets[0]?.id ?? null
+      );
+      ctx.refreshTrayMenu();
     }
     const targetPath = ctx.getWorkspacePath();
     const payload = JSON.stringify(state, null, 2);
@@ -252,6 +267,18 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         Array.isArray(parsed.accounts) &&
         Array.isArray(parsed.columns)
       ) {
+        const confirm = await dialog.showMessageBox({
+          type: 'question',
+          title: '暗号化バックアップのインポート確認',
+          message: 'このバックアップを現在のワークスペースへ適用しますか？',
+          detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
+          buttons: ['インポートして適用', 'キャンセル'],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (confirm.response !== 0) {
+          return null;
+        }
         const currentPath = ctx.getWorkspacePath();
         try {
           const existing = await fs.readFile(currentPath, 'utf-8');
@@ -289,6 +316,18 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       Array.isArray(parsed.accounts) &&
       Array.isArray(parsed.columns)
     ) {
+      const confirm = await dialog.showMessageBox({
+        type: 'question',
+        title: 'ワークスペース設定のインポート確認',
+        message: 'この設定ファイルを現在のワークスペースへ適用しますか？',
+        detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
+        buttons: ['インポートして適用', 'キャンセル'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (confirm.response !== 0) {
+        return null;
+      }
       const currentPath = ctx.getWorkspacePath();
       const backupPath = path.join(app.getPath('userData'), 'workspace.backup.json');
       try {
@@ -361,6 +400,18 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         Array.isArray(parsed.accounts) &&
         Array.isArray(parsed.columns)
       ) {
+        const confirm = await dialog.showMessageBox({
+          type: 'question',
+          title: '暗号化バックアップのインポート確認',
+          message: 'このバックアップを現在のワークスペースへ適用しますか？',
+          detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
+          buttons: ['インポートして適用', 'キャンセル'],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (confirm.response !== 0) {
+          return null;
+        }
         const currentPath = ctx.getWorkspacePath();
         const safetyBackupPath = path.join(
           app.getPath('userData'),

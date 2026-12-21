@@ -287,6 +287,52 @@ export function App() {
     };
   }, [dndSchedule?.enabled, dndSchedule?.startTime, dndSchedule?.endTime]);
 
+  const autoCleanCacheLimitMB = workspace?.autoCleanCacheLimitMB ?? 0;
+  const didRunAutoCacheCleanRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      !window.desktop ||
+      autoCleanCacheLimitMB <= 0 ||
+      didRunAutoCacheCleanRef.current ||
+      !workspace ||
+      workspace.accounts.length === 0
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (didRunAutoCacheCleanRef.current) {
+        return;
+      }
+      didRunAutoCacheCleanRef.current = true;
+      const accountsSnapshot = latestWorkspaceRef.current?.accounts ?? [];
+      void Promise.all(
+        accountsSnapshot.map((acc) =>
+          window.desktop!.getSessionCacheSize(acc.partition).catch(() => 0)
+        )
+      )
+        .then(async (sizes) => {
+          const totalBytes = sizes.reduce((sum, n) => sum + n, 0);
+          const totalMB = Math.round(totalBytes / (1024 * 1024));
+          if (totalMB <= autoCleanCacheLimitMB) {
+            return;
+          }
+          await Promise.all(
+            accountsSnapshot.map((acc) =>
+              window.desktop!.clearSessionCache(acc.partition).catch(() => {})
+            )
+          );
+          showToast(
+            `合計キャッシュ (${totalMB} MB) が上限を超えたため自動クリーンしました`
+          );
+        })
+        .catch(() => {});
+    }, 12_000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [autoCleanCacheLimitMB, workspace, showToast]);
+
   const lastMemoryGuardAtRef = useRef<number>(0);
   const memoryLimitMB = workspace?.memoryLimitMB ?? 0;
 
@@ -507,6 +553,27 @@ export function App() {
         setReloadSignal((n) => n + 1);
       } else if (action === 'open-quick-post') {
         setQuickPostOpen(true);
+      } else if (
+        typeof action === 'object' &&
+        action !== null &&
+        action.type === 'switch-preset'
+      ) {
+        extendNotifyWarmup(6000);
+        setWorkspace((prev) => {
+          if (!prev) {
+            return prev;
+          }
+          const target = (prev.presets ?? []).find((p) => p.id === action.presetId);
+          if (!target || target.id === prev.activePresetId) {
+            return prev;
+          }
+          setActiveColumnId(target.columns[0]?.id ?? null);
+          return {
+            ...prev,
+            activePresetId: target.id,
+            columns: target.columns,
+          };
+        });
       } else if (action === 'toggle-dnd') {
         const now = Date.now();
         setDndClockTick(now);
@@ -1690,9 +1757,14 @@ export function App() {
     });
   };
 
-  const handleSelectNotificationHistoryEntry = (entry: NotificationHistoryEntry) => {
+  const handleSelectNotificationHistoryEntry = (
+    entry: NotificationHistoryEntry,
+    options?: { keepOpen?: boolean }
+  ) => {
     markHistoryEntryRead(entry.id);
-    setNotificationHistoryOpen(false);
+    if (!options?.keepOpen) {
+      setNotificationHistoryOpen(false);
+    }
 
     const accountColumns = workspace.columns.filter(
       (col) => col.accountId === entry.accountId
@@ -2822,6 +2894,7 @@ export function App() {
         sleepHiddenColumns={Boolean(workspace.sleepHiddenColumns)}
         xPassiveRefreshOnly={Boolean(workspace.xPassiveRefreshOnly)}
         memoryLimitMB={workspace.memoryLimitMB ?? 0}
+        autoCleanCacheLimitMB={workspace.autoCleanCacheLimitMB ?? 0}
         dndSchedule={
           workspace.dndSchedule ?? {
             enabled: false,
@@ -2917,6 +2990,16 @@ export function App() {
             limitMB > 0
               ? `WebView メモリ上限ガードを ${(limitMB / 1024).toFixed(1)} GB に設定しました`
               : 'WebView メモリ上限ガードをオフにしました'
+          );
+        }}
+        onChangeAutoCleanCacheLimitMB={(limitMB) => {
+          setWorkspace((prev) =>
+            prev ? { ...prev, autoCleanCacheLimitMB: limitMB } : prev
+          );
+          showToast(
+            limitMB > 0
+              ? `起動時キャッシュ自動クリーン上限を ${limitMB} MB に設定しました`
+              : '起動時キャッシュ自動クリーンをオフにしました'
           );
         }}
         onUpdateDndSchedule={(schedule: DndSchedule) => {

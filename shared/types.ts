@@ -201,6 +201,7 @@ export interface WorkspaceState {
   sleepHiddenColumns?: boolean;
   xPassiveRefreshOnly?: boolean;
   memoryLimitMB?: number;
+  autoCleanCacheLimitMB?: number;
   minimizeToTray?: boolean;
   alwaysOnTop?: boolean;
   /** null/undefined: OFF, -1: 手動解除まで ON, >0: 指定時刻(ms)まで ON */
@@ -216,7 +217,11 @@ export interface WorkspaceState {
   urlBookmarks?: UrlBookmark[];
 }
 
-export type TrayActionPayload = 'toggle-dnd' | 'reload-all' | 'open-quick-post';
+export type TrayActionPayload =
+  | 'toggle-dnd'
+  | 'reload-all'
+  | 'open-quick-post'
+  | { type: 'switch-preset'; presetId: string };
 
 export interface OpenUrlInAccountPayload {
   accountId: string;

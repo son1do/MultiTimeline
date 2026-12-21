@@ -61,6 +61,8 @@ let alwaysOnTopEnabled = false;
 let trayDndActive = false;
 let isAppQuitting = false;
 let cachedAccounts: AccountProfile[] = [];
+let cachedPresets: Array<{ id: string; name: string }> = [];
+let cachedActivePresetId: string | null = null;
 
 function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (input.type !== 'keyDown') {
@@ -165,6 +167,27 @@ function refreshTrayMenu(): void {
           }
         },
       },
+      ...(cachedPresets.length > 1
+        ? [
+            {
+              label: 'プリセット切替',
+              submenu: cachedPresets.map((preset) => ({
+                label: preset.name,
+                type: 'radio' as const,
+                checked: preset.id === cachedActivePresetId,
+                click: () => {
+                  focusPrimaryWindow();
+                  if (primaryWindow && !primaryWindow.isDestroyed()) {
+                    primaryWindow.webContents.send('tray:action', {
+                      type: 'switch-preset',
+                      presetId: preset.id,
+                    });
+                  }
+                },
+              })),
+            },
+          ]
+        : []),
       { type: 'separator' },
       {
         label: 'おやすみモード（通知一時停止）',
@@ -647,6 +670,10 @@ registerWorkspaceIpc({
   getCachedAccounts: () => cachedAccounts,
   setCachedAccounts: (accounts) => {
     cachedAccounts = accounts;
+  },
+  setCachedPresets: (presets, activePresetId) => {
+    cachedPresets = presets;
+    cachedActivePresetId = activePresetId;
   },
   setMinimizeToTray: (enabled) => {
     minimizeToTrayEnabled = enabled;
