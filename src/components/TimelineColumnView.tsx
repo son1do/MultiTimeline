@@ -58,6 +58,7 @@ import {
   TRY_FEDIVERSE_SOFT_REFRESH_SCRIPT,
   TRY_X_BANNER_ONLY_REFRESH_SCRIPT,
   TRY_X_SOFT_REFRESH_SCRIPT,
+  X_VIEW_COUNT_ENHANCER_SCRIPT,
 } from '../lib/webviewScripts';
 import { ServiceGlyph } from './ServiceGlyph';
 import { AccountHoverPopover } from './AccountHoverPopover';
@@ -506,6 +507,14 @@ export function TimelineColumnView({
         await webview.executeJavaScript(buildMediaLightboxWatchScript(service));
       } catch {
         // Ignore transient script errors during navigation
+      }
+
+      if (service === 'x') {
+        try {
+          await webview.executeJavaScript(X_VIEW_COUNT_ENHANCER_SCRIPT);
+        } catch {
+          // Ignore transient script errors during navigation
+        }
       }
     };
 

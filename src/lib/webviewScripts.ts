@@ -38,4 +38,5 @@ export {
   buildReadOnlyKeyGuardScript,
   buildCleanFilterScript,
   buildMediaLightboxWatchScript,
+  X_VIEW_COUNT_ENHANCER_SCRIPT,
 } from './webview/interactionScripts';

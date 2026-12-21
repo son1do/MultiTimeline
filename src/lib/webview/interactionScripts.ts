@@ -754,3 +754,138 @@ export function buildMediaLightboxWatchScript(service: ServiceKind): string {
 })();
 `;
 }
+
+
+export const X_VIEW_COUNT_ENHANCER_SCRIPT = `
+(() => {
+  if (window.__mtXViewCountInstalled) {
+    return;
+  }
+  window.__mtXViewCountInstalled = true;
+
+  const parseViewCountText = (raw) => {
+    if (!raw) return 0;
+    const text = String(raw).replace(/[,\\s]/g, '').trim();
+    if (!text) return 0;
+    const man = /^([0-9]+(?:\\.[0-9]+)?)万$/.exec(text);
+    if (man) return Math.round(Number(man[1]) * 10000);
+    const oku = /^([0-9]+(?:\\.[0-9]+)?)億$/.exec(text);
+    if (oku) return Math.round(Number(oku[1]) * 100000000);
+    const k = /^([0-9]+(?:\\.[0-9]+)?)K$/i.exec(text);
+    if (k) return Math.round(Number(k[1]) * 1000);
+    const m = /^([0-9]+(?:\\.[0-9]+)?)M$/i.exec(text);
+    if (m) return Math.round(Number(m[1]) * 1000000);
+    const num = Number(text);
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  };
+
+  const formatCompactViews = (count) => {
+    if (count >= 1000000) {
+      return (count / 1000000).toFixed(count >= 10000000 ? 0 : 1).replace(/\\.0$/, '') + 'M';
+    }
+    if (count >= 10000) {
+      return (count / 10000).toFixed(count >= 100000 ? 0 : 1).replace(/\\.0$/, '') + '万';
+    }
+    if (count >= 1000) {
+      return (count / 1000).toFixed(1).replace(/\\.0$/, '') + 'K';
+    }
+    return String(count);
+  };
+
+  const extractViewsFromReactFiber = (article) => {
+    try {
+      const key = Object.keys(article).find((k) => k.startsWith('__reactFiber$'));
+      if (!key) return 0;
+      let node = article[key];
+      let hops = 0;
+      while (node && hops < 12) {
+        const props = node.memoizedProps || node.pendingProps;
+        const tweet = props && (props.tweet || (props.entry && props.entry.tweet));
+        const rawCount =
+          tweet &&
+          tweet.views &&
+          (tweet.views.count ?? tweet.views.viewCount);
+        if (rawCount !== undefined && rawCount !== null) {
+          const parsed = Number(rawCount);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            return parsed;
+          }
+        }
+        node = node.return;
+        hops += 1;
+      }
+    } catch {
+      // Ignore React fiber structure changes
+    }
+    return 0;
+  };
+
+  const styleViralNode = (el, count) => {
+    if (count >= 100000) {
+      el.style.color = '#fb7185';
+      el.style.fontWeight = '700';
+      el.setAttribute('data-mt-viral', 'mega');
+    } else if (count >= 10000) {
+      el.style.color = '#f59e0b';
+      el.style.fontWeight = '600';
+      el.setAttribute('data-mt-viral', 'hot');
+    }
+  };
+
+  const enhanceTweets = () => {
+    const articles = document.querySelectorAll('article[data-testid="tweet"]');
+    for (const article of articles) {
+      if (article.getAttribute('data-mt-views-done') === '1') {
+        continue;
+      }
+      const group = article.querySelector('[role="group"]');
+      if (!group) {
+        continue;
+      }
+      const analyticsLink = group.querySelector('a[href$="/analytics"]');
+      if (analyticsLink instanceof HTMLElement) {
+        const count = parseViewCountText(analyticsLink.textContent || '');
+        if (count >= 10000) {
+          styleViralNode(analyticsLink, count);
+        }
+        article.setAttribute('data-mt-views-done', '1');
+        continue;
+      }
+
+      if (!group.querySelector('[data-mt-views-badge="1"]')) {
+        const fiberCount = extractViewsFromReactFiber(article);
+        if (fiberCount > 0) {
+          const badge = document.createElement('span');
+          badge.setAttribute('data-mt-views-badge', '1');
+          badge.textContent = formatCompactViews(fiberCount) + ' views';
+          badge.style.display = 'inline-flex';
+          badge.style.alignItems = 'center';
+          badge.style.fontSize = '11px';
+          badge.style.lineHeight = '1';
+          badge.style.opacity = '0.78';
+          badge.style.whiteSpace = 'nowrap';
+          badge.style.marginLeft = '4px';
+          badge.style.fontVariantNumeric = 'tabular-nums';
+          styleViralNode(badge, fiberCount);
+          group.appendChild(badge);
+        }
+      }
+      article.setAttribute('data-mt-views-done', '1');
+    }
+  };
+
+  let timer = null;
+  const schedule = () => {
+    if (timer !== null) return;
+    timer = window.setTimeout(() => {
+      timer = null;
+      enhanceTweets();
+    }, 260);
+  };
+  const observer = new MutationObserver(schedule);
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  enhanceTweets();
+})();
+`;
