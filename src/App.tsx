@@ -15,6 +15,7 @@ import type {
   AccountProfile,
   AppShortcutAction,
   ColumnViewKind,
+  DndSchedule,
   MediaGalleryPayload,
   NotificationHistoryEntry,
   NotificationPreferences,
@@ -188,8 +189,101 @@ export function App() {
   const hasPendingSaveRef = useRef(false);
 
   const dndUntil = workspace?.dndUntil ?? null;
+  const dndSchedule = workspace?.dndSchedule;
+  const isInScheduledDnd = (() => {
+    if (!dndSchedule?.enabled) {
+      return false;
+    }
+    const parseMinutes = (hhmm: string): number | null => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+      if (!m) {
+        return null;
+      }
+      const h = Number(m[1]);
+      const min = Number(m[2]);
+      if (h < 0 || h > 23 || min < 0 || min > 59) {
+        return null;
+      }
+      return h * 60 + min;
+    };
+    const startMin = parseMinutes(dndSchedule.startTime);
+    const endMin = parseMinutes(dndSchedule.endTime);
+    if (startMin === null || endMin === null || startMin === endMin) {
+      return false;
+    }
+    const nowDate = new Date(dndClockTick);
+    const currentMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+    if (startMin < endMin) {
+      return currentMin >= startMin && currentMin < endMin;
+    }
+    return currentMin >= startMin || currentMin < endMin;
+  })();
+
   const dndActive =
-    dndUntil === -1 || (typeof dndUntil === 'number' && dndUntil > dndClockTick);
+    dndUntil === -1 ||
+    (typeof dndUntil === 'number' && dndUntil > dndClockTick) ||
+    isInScheduledDnd;
+
+  useEffect(() => {
+    if (!dndSchedule?.enabled) {
+      return;
+    }
+    setDndClockTick(Date.now());
+    const timer = window.setInterval(() => {
+      setDndClockTick(Date.now());
+    }, 30_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [dndSchedule?.enabled, dndSchedule?.startTime, dndSchedule?.endTime]);
+
+  const lastMemoryGuardAtRef = useRef<number>(0);
+  const memoryLimitMB = workspace?.memoryLimitMB ?? 0;
+
+  useEffect(() => {
+    if (!window.desktop || memoryLimitMB <= 0) {
+      return;
+    }
+    const checkMemoryLimit = () => {
+      const now = Date.now();
+      if (now - lastMemoryGuardAtRef.current < 5 * 60 * 1000) {
+        return;
+      }
+      void window.desktop
+        ?.getMemoryMetrics()
+        .then((metrics) => {
+          const webviewMB = Math.round(metrics.webviewWorkingSetKB / 1024);
+          if (webviewMB <= memoryLimitMB) {
+            return;
+          }
+          lastMemoryGuardAtRef.current = Date.now();
+          const currentWs = latestWorkspaceRef.current;
+          if (currentWs && !currentWs.sleepHiddenColumns) {
+            setWorkspace((prev) =>
+              prev ? { ...prev, sleepHiddenColumns: true } : prev
+            );
+            showToast(
+              `WebView メモリが上限 (${memoryLimitMB} MB) を超えたため非表示カラムの省メモリ休止を有効にしました`
+            );
+            return;
+          }
+          const heaviest = [...metrics.webviews].sort(
+            (a, b) => b.workingSetKB - a.workingSetKB
+          )[0];
+          if (heaviest) {
+            void window.desktop?.reloadWebContents(heaviest.webContentsId).catch(() => {});
+            showToast(
+              `WebView メモリ上限 (${memoryLimitMB} MB) 超過により高負荷カラムを自動リフレッシュしました`
+            );
+          }
+        })
+        .catch(() => {});
+    };
+    const timer = window.setInterval(checkMemoryLimit, 2 * 60 * 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [memoryLimitMB, showToast]);
 
   useEffect(() => {
     if (typeof dndUntil !== 'number' || dndUntil <= 0) {
@@ -2543,6 +2637,14 @@ export function App() {
         unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
         quietColumnHeaders={Boolean(workspace.quietColumnHeaders)}
         sleepHiddenColumns={Boolean(workspace.sleepHiddenColumns)}
+        memoryLimitMB={workspace.memoryLimitMB ?? 0}
+        dndSchedule={
+          workspace.dndSchedule ?? {
+            enabled: false,
+            startTime: '23:00',
+            endTime: '08:00',
+          }
+        }
         mutedKeywords={workspace.mutedKeywords ?? []}
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
@@ -2609,6 +2711,21 @@ export function App() {
             next
               ? '非表示カラムの省メモリ休止をオンにしました'
               : '非表示カラムの省メモリ休止をオフにしました'
+          );
+        }}
+        onChangeMemoryLimitMB={(limitMB) => {
+          setWorkspace((prev) =>
+            prev ? { ...prev, memoryLimitMB: limitMB } : prev
+          );
+          showToast(
+            limitMB > 0
+              ? `WebView メモリ上限ガードを ${(limitMB / 1024).toFixed(1)} GB に設定しました`
+              : 'WebView メモリ上限ガードをオフにしました'
+          );
+        }}
+        onUpdateDndSchedule={(schedule: DndSchedule) => {
+          setWorkspace((prev) =>
+            prev ? { ...prev, dndSchedule: schedule } : prev
           );
         }}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}

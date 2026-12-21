@@ -20,6 +20,7 @@ import type {
   AppMemoryMetrics,
   AppUpdateInfo,
   ColumnLoadMetric,
+  DndSchedule,
   NotificationPreferences,
   NotificationSoundPreset,
   ThemeMode,
@@ -53,6 +54,8 @@ interface SettingsDialogProps {
   unifyBackgroundTheme: boolean;
   quietColumnHeaders: boolean;
   sleepHiddenColumns: boolean;
+  memoryLimitMB: number;
+  dndSchedule: DndSchedule;
   mutedKeywords: string[];
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
@@ -65,6 +68,8 @@ interface SettingsDialogProps {
   onToggleUnifyBackgroundTheme: () => void;
   onToggleQuietColumnHeaders: () => void;
   onToggleSleepHiddenColumns: () => void;
+  onChangeMemoryLimitMB: (limitMB: number) => void;
+  onUpdateDndSchedule: (schedule: DndSchedule) => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
@@ -90,6 +95,8 @@ export function SettingsDialog({
   unifyBackgroundTheme,
   quietColumnHeaders,
   sleepHiddenColumns,
+  memoryLimitMB,
+  dndSchedule,
   mutedKeywords,
   notificationPreferences,
   onClose,
@@ -102,6 +109,8 @@ export function SettingsDialog({
   onToggleUnifyBackgroundTheme,
   onToggleQuietColumnHeaders,
   onToggleSleepHiddenColumns,
+  onChangeMemoryLimitMB,
+  onUpdateDndSchedule,
   onUpdateMutedKeywords,
   onUpdateNotificationPreferences,
   onExportWorkspace,
@@ -416,6 +425,29 @@ export function SettingsDialog({
               />
               <span>非表示アカウントのカラムを休止してメモリを節約する（再表示時に再読み込み）</span>
             </label>
+
+            {window.desktop && (
+              <div className="pref-row" style={{ marginTop: '6px' }}>
+                <div className="pref-row-copy">
+                  <span className="pref-row-label">WebView メモリ上限自動ガード</span>
+                  <span className="field-hint">
+                    合計メモリが上限を超えると非表示休止または高負荷カラムの自動リフレッシュを行います。
+                  </span>
+                </div>
+                <select
+                  className="select-input"
+                  value={memoryLimitMB}
+                  aria-label="WebView メモリ上限自動ガード"
+                  onChange={(e) => onChangeMemoryLimitMB(Number(e.target.value))}
+                >
+                  <option value={0}>オフ</option>
+                  <option value={1024}>1.0 GB</option>
+                  <option value={1536}>1.5 GB</option>
+                  <option value={2048}>2.0 GB</option>
+                  <option value={3072}>3.0 GB</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {window.desktop && (
@@ -865,6 +897,60 @@ export function SettingsDialog({
                 </button>
               </div>
             </div>
+
+            <hr className="pref-card-divider" />
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={dndSchedule.enabled}
+                onChange={(e) =>
+                  onUpdateDndSchedule({
+                    ...dndSchedule,
+                    enabled: e.target.checked,
+                  })
+                }
+              />
+              <span>指定時間帯は自動でおやすみモード（通知停止）にする</span>
+            </label>
+
+            {dndSchedule.enabled && (
+              <div className="pref-row">
+                <div className="pref-row-copy">
+                  <span className="pref-row-label">自動停止する時間帯（毎日）</span>
+                  <span className="field-hint">
+                    例: 23:00 〜 08:00 のように日をまたぐ設定にも対応しています。
+                  </span>
+                </div>
+                <div className="pref-actions-inline">
+                  <input
+                    type="time"
+                    className="select-input"
+                    value={dndSchedule.startTime}
+                    aria-label="おやすみモード開始時刻"
+                    onChange={(e) =>
+                      onUpdateDndSchedule({
+                        ...dndSchedule,
+                        startTime: e.target.value || '23:00',
+                      })
+                    }
+                  />
+                  <span>〜</span>
+                  <input
+                    type="time"
+                    className="select-input"
+                    value={dndSchedule.endTime}
+                    aria-label="おやすみモード終了時刻"
+                    onChange={(e) =>
+                      onUpdateDndSchedule({
+                        ...dndSchedule,
+                        endTime: e.target.value || '08:00',
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </section>
         )}

@@ -185,6 +185,12 @@ export interface UrlBookmark {
   createdAt: number;
 }
 
+export interface DndSchedule {
+  enabled: boolean;
+  startTime: string;
+  endTime: string;
+}
+
 export interface WorkspaceState {
   version: 1;
   theme: ThemeMode;
@@ -192,10 +198,12 @@ export interface WorkspaceState {
   unifyBackgroundTheme?: boolean;
   quietColumnHeaders?: boolean;
   sleepHiddenColumns?: boolean;
+  memoryLimitMB?: number;
   minimizeToTray?: boolean;
   alwaysOnTop?: boolean;
   /** null/undefined: OFF, -1: 手動解除まで ON, >0: 指定時刻(ms)まで ON */
   dndUntil?: number | null;
+  dndSchedule?: DndSchedule;
   mutedKeywords?: string[];
   notificationPreferences?: NotificationPreferences;
   accounts: AccountProfile[];
