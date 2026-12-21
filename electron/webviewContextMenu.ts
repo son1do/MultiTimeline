@@ -241,8 +241,13 @@ export async function copyImageUrlToClipboard(rawImageUrl: string): Promise<bool
       const buf = Buffer.from(await response.arrayBuffer());
       const img = nativeImage.createFromBuffer(buf);
       if (!img.isEmpty()) {
-        clipboard.writeImage(img);
-        return true;
+        const electronClipboard = clipboard as unknown as {
+          writeImage?: (image: typeof img) => void;
+        };
+        if (typeof electronClipboard.writeImage === 'function') {
+          electronClipboard.writeImage(img);
+          return true;
+        }
       }
     } catch {
       // Try fallback candidate
