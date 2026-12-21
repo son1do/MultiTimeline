@@ -140,6 +140,7 @@ export type AppShortcutAction =
   | { type: 'move-column'; direction: -1 | 1 }
   | { type: 'history-back' }
   | { type: 'history-forward' }
+  | { type: 'switch-preset'; index: number }
   | { type: 'focus-column'; index: number };
 
 export const MIN_COLUMN_ZOOM = 0.75;

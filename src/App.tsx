@@ -759,6 +759,23 @@ export function App() {
           }
           break;
         }
+        case 'switch-preset': {
+          const allPresets = workspace?.presets ?? [];
+          const targetPreset = allPresets[action.index];
+          if (targetPreset && targetPreset.id !== workspace?.activePresetId) {
+            setWorkspace((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    activePresetId: targetPreset.id,
+                    columns: targetPreset.columns,
+                  }
+                : prev
+            );
+            showToast(`プリセット「${targetPreset.name}」に切り替えました`);
+          }
+          break;
+        }
         case 'focus-column': {
           const targetCol = visibleColumns[action.index];
           if (targetCol) {
@@ -1407,6 +1424,9 @@ export function App() {
 
   const handleDeleteAccount = (accountId: string) => {
     const target = accountMap.get(accountId);
+    if (workspace) {
+      void saveWorkspaceState(workspace).catch(() => {});
+    }
     if (target && window.desktop) {
       void window.desktop.clearAccountSession(target.partition).catch(() => {});
     }
@@ -2171,6 +2191,20 @@ export function App() {
             readOnly: matchedAccount.defaultReadOnly,
             compactMode: true,
           });
+          let insertTargetColumnId: string | null = null;
+          let insertEdge: 'left' | 'right' = 'right';
+          const dropTargetEl = document
+            .elementFromPoint(event.clientX, event.clientY)
+            ?.closest('[data-column-id]') as HTMLElement | null;
+          if (dropTargetEl) {
+            const colId = dropTargetEl.getAttribute('data-column-id');
+            if (colId) {
+              insertTargetColumnId = colId;
+              const rect = dropTargetEl.getBoundingClientRect();
+              insertEdge =
+                event.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+            }
+          }
           setWorkspace((prev) => {
             if (!prev) {
               return prev;
@@ -2179,7 +2213,22 @@ export function App() {
               (p) => p.id === prev.activePresetId
             );
             const currentHidden = active?.hiddenAccountIds ?? [];
-            const nextWithCol = withUpdatedColumns(prev, [...prev.columns, nextColumn]);
+            const nextCols = [...prev.columns];
+            if (insertTargetColumnId) {
+              const targetIdx = nextCols.findIndex((c) => c.id === insertTargetColumnId);
+              if (targetIdx >= 0) {
+                nextCols.splice(
+                  insertEdge === 'left' ? targetIdx : targetIdx + 1,
+                  0,
+                  nextColumn
+                );
+              } else {
+                nextCols.push(nextColumn);
+              }
+            } else {
+              nextCols.push(nextColumn);
+            }
+            const nextWithCol = withUpdatedColumns(prev, nextCols);
             return currentHidden.includes(matchedAccount.id)
               ? withUpdatedHiddenAccounts(
                   nextWithCol,

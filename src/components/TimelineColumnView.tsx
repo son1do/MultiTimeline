@@ -283,6 +283,18 @@ export function TimelineColumnView({
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
+  const [findMatchCase, setFindMatchCase] = useState(false);
+  const [recentFindQueries, setRecentFindQueries] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('multitimeline:column-find-history');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 5)
+        : [];
+    } catch {
+      return [];
+    }
+  });
   const [findResult, setFindResult] = useState<{ active: number; total: number }>({
     active: 0,
     total: 0,
@@ -1342,9 +1354,28 @@ export function TimelineColumnView({
     };
   }, [column.id]);
 
+  const recordFindHistory = (query: string) => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      return;
+    }
+    setRecentFindQueries((prev) => {
+      const next = [trimmed, ...prev.filter((item) => item !== trimmed)].slice(0, 5);
+      try {
+        window.localStorage.setItem(
+          'multitimeline:column-find-history',
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const runFindInPage = (
     query: string,
-    options?: { forward?: boolean; findNext?: boolean }
+    options?: { forward?: boolean; findNext?: boolean; matchCase?: boolean }
   ) => {
     const webview = webviewRef.current;
     if (!webview || !isElectronRuntime || !isDomReadyRef.current) {
@@ -1364,6 +1395,7 @@ export function TimelineColumnView({
       webview.findInPage(trimmed, {
         forward: options?.forward ?? true,
         findNext: options?.findNext ?? false,
+        matchCase: options?.matchCase ?? findMatchCase,
       });
     } catch {
       // Ignore
@@ -1884,15 +1916,34 @@ export function TimelineColumnView({
         <ColumnFindBar
           inputRef={findInputRef}
           query={findQuery}
+          matchCase={findMatchCase}
+          recentQueries={recentFindQueries}
           activeMatch={findResult.active}
           totalMatches={findResult.total}
           onChangeQuery={(next) => {
             setFindQuery(next);
             runFindInPage(next, { forward: true, findNext: false });
           }}
-          onFindStep={(forward) =>
-            runFindInPage(findQuery, { forward, findNext: true })
-          }
+          onToggleMatchCase={() => {
+            const nextMatchCase = !findMatchCase;
+            setFindMatchCase(nextMatchCase);
+            if (findQuery.trim()) {
+              runFindInPage(findQuery, {
+                forward: true,
+                findNext: false,
+                matchCase: nextMatchCase,
+              });
+            }
+          }}
+          onFindStep={(forward) => {
+            recordFindHistory(findQuery);
+            runFindInPage(findQuery, { forward, findNext: true });
+          }}
+          onSelectHistory={(historyQuery) => {
+            setFindQuery(historyQuery);
+            recordFindHistory(historyQuery);
+            runFindInPage(historyQuery, { forward: true, findNext: false });
+          }}
           onClose={closeFindBar}
         />
       )}

@@ -67,6 +67,9 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
     return null;
   }
   const key = input.key.toLowerCase();
+  if (input.alt && (input.control || input.meta) && !input.shift && /^[1-9]$/.test(key)) {
+    return { type: 'switch-preset', index: Number.parseInt(key, 10) - 1 };
+  }
   if (input.alt && !(input.control || input.meta) && !input.shift) {
     if (key === 'arrowleft') {
       return { type: 'history-back' };

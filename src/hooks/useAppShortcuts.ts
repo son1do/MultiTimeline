@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { AppShortcutAction } from '../../shared/types';
 
 function getShortcutActionKey(action: AppShortcutAction): string {
-  if (action.type === 'focus-column') {
+  if (action.type === 'focus-column' || action.type === 'switch-preset') {
     return `${action.type}:${action.index}`;
   }
   if (action.type === 'move-column') {
@@ -38,6 +38,15 @@ export function useAppShortcuts(executeShortcut: (action: AppShortcutAction) => 
       }
 
       const key = event.key.toLowerCase();
+
+      if (event.altKey && (event.ctrlKey || event.metaKey) && !event.shiftKey && /^[1-9]$/.test(key)) {
+        event.preventDefault();
+        dispatchDeduped({
+          type: 'switch-preset',
+          index: Number.parseInt(key, 10) - 1,
+        });
+        return;
+      }
 
       if (event.altKey && !(event.ctrlKey || event.metaKey) && !event.shiftKey) {
         if (key === 'arrowleft') {
