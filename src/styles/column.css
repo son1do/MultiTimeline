@@ -303,6 +303,16 @@
   filter: saturate(0.5);
 }
 
+.timeline-column[data-drop-edge='left'] {
+  transform: translateX(4px);
+  background: color-mix(in srgb, var(--focus-ring) 4%, var(--bg-surface));
+}
+
+.timeline-column[data-drop-edge='right'] {
+  transform: translateX(-4px);
+  background: color-mix(in srgb, var(--focus-ring) 4%, var(--bg-surface));
+}
+
 .timeline-column[data-drop-edge='left']::before,
 .timeline-column[data-drop-edge='right']::before {
   content: '';
@@ -1135,6 +1145,10 @@
 
 .deck-viewport[data-narrow-tabs='true'] .column-resize-handle {
   display: none;
+}
+
+.narrow-column-tab[data-active='true'] {
+  box-shadow: inset 0 -2px 0 var(--tab-accent, var(--focus-ring));
 }
 
 

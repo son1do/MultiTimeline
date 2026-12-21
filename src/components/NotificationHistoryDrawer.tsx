@@ -112,6 +112,13 @@ export function NotificationHistoryDrawer({
       return true;
     }
   });
+  const [compactItems, setCompactItems] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('multitimeline:notif-compact') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -533,6 +540,28 @@ export function NotificationHistoryDrawer({
             <button
               type="button"
               className="notif-collapse-read-btn"
+              data-active={compactItems}
+              onClick={() => {
+                setCompactItems((prev) => {
+                  const next = !prev;
+                  try {
+                    window.localStorage.setItem(
+                      'multitimeline:notif-compact',
+                      next ? '1' : '0'
+                    );
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  return next;
+                });
+              }}
+              title="通知一覧の表示密度を切り替え（コンパクト / 詳細）"
+            >
+              <span>{compactItems ? 'コンパクト' : '詳細'}</span>
+            </button>
+            <button
+              type="button"
+              className="notif-collapse-read-btn"
               data-active={!closeOnSelect}
               onClick={() => {
                 setCloseOnSelect((prev) => {
@@ -659,6 +688,7 @@ export function NotificationHistoryDrawer({
                     type="button"
                     className="notif-history-item"
                     data-unread={!entry.read}
+                    data-compact={compactItems}
                     data-kbd-focused={idx === focusedIndex}
                     data-notif-idx={idx}
                     style={{ '--notif-accent': accent.hex } as React.CSSProperties}

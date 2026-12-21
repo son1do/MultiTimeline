@@ -333,6 +333,7 @@ export function MediaGalleryOverlay({
 
         <div className="media-gallery-image-wrap" data-zoomed={zoom > 1}>
           <img
+            key={currentUrl}
             src={currentUrl}
             alt={`画像 ${index + 1} / ${total}`}
             className="media-gallery-image"
@@ -404,6 +405,9 @@ export function MediaGalleryOverlay({
           })}
         </div>
       )}
+      <div className="media-gallery-hints" aria-hidden="true">
+        <span>{total > 1 ? '← / → 切替 · ' : ''}クリック / ホイール 拡大 · ドラッグ移動 · 0 リセット · Esc 閉じる</span>
+      </div>
     </div>
   );
 }

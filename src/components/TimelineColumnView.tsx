@@ -1846,11 +1846,22 @@ export function TimelineColumnView({
               }
               disabled={shouldSuspendWebview}
               onClick={handleReload}
-              title={
-                autoRefreshRemainingSec !== null
-                  ? `再読み込み（次回自動更新まで残り ${formatCountdown(autoRefreshRemainingSec)}）`
-                  : '再読み込み'
-              }
+              title={(() => {
+                if (autoRefreshRemainingSec === null) {
+                  return '再読み込み';
+                }
+                const flags: string[] = ['±18%ジッター'];
+                if (getIdleMultiplier() > 1) {
+                  flags.push('放置減速中');
+                }
+                if (autoRefreshBackoffRef.current > 1) {
+                  flags.push(`エラーバックオフ ×${autoRefreshBackoffRef.current}`);
+                }
+                if (service === 'x' && xPassiveRefreshOnly) {
+                  flags.push('バナー待機');
+                }
+                return `再読み込み（次回自動更新まで残り ${formatCountdown(autoRefreshRemainingSec)} · ${flags.join(' / ')}）`;
+              })()}
               aria-label="再読み込み"
             >
               {autoRefreshRemainingSec !== null && column.autoRefreshSec > 0 && (

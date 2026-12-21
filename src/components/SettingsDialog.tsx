@@ -620,7 +620,12 @@ export function SettingsDialog({
                   </button>
                 </div>
 
-                {memoryMetrics && memoryMetrics.webviews.length > 0 && (
+                {memoryMetrics && memoryMetrics.webviews.length > 0 && (() => {
+                  const maxWebviewKB = Math.max(
+                    1,
+                    ...memoryMetrics.webviews.map((item) => item.workingSetKB)
+                  );
+                  return (
                   <div className="backup-history-list">
                     {memoryMetrics.webviews.map((wv) => {
                       let hostLabel = wv.url;
@@ -630,6 +635,9 @@ export function SettingsDialog({
                       } catch {
                         // Keep raw url
                       }
+                      const mb = Math.round(wv.workingSetKB / 1024);
+                      const pct = Math.max(4, Math.min(100, Math.round((wv.workingSetKB / maxWebviewKB) * 100)));
+                      const barLevel = mb >= 450 ? 'high' : mb >= 250 ? 'warn' : 'ok';
                       return (
                         <div key={wv.webContentsId} className="backup-history-row">
                           <div className="backup-history-meta">
@@ -637,8 +645,15 @@ export function SettingsDialog({
                               {wv.title.slice(0, 36)}
                             </span>
                             <span className="backup-history-counts" title={wv.url}>
-                              {Math.round(wv.workingSetKB / 1024)} MB · {hostLabel.slice(0, 38)}
+                              {mb} MB · {hostLabel.slice(0, 38)}
                             </span>
+                            <div className="memory-bar-track" aria-hidden="true">
+                              <div
+                                className="memory-bar-fill"
+                                data-level={barLevel}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
                           </div>
                           <button
                             type="button"
@@ -661,7 +676,8 @@ export function SettingsDialog({
                       );
                     })}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </>
           )}

@@ -2243,15 +2243,42 @@ export function App() {
 
       {isOffline && (
         <div className="offline-banner" role="status" aria-live="polite">
-          <WifiOff size={13} strokeWidth={1.85} />
+          <WifiOff size={13} strokeWidth={1.85} className="offline-banner-icon" />
           <span>
             オフライン状態です — ネットワーク復帰時にエラー状態のカラムを自動で再読み込みします
           </span>
+          <button
+            type="button"
+            className="offline-reconnect-btn"
+            onClick={() => setReloadSignal((n) => n + 1)}
+          >
+            今すぐ再接続
+          </button>
         </div>
       )}
 
       {isNarrowWindow && visibleColumns.length > 1 && (
-        <nav className="narrow-column-tabs" aria-label="カラム切替タブ">
+        <nav
+          className="narrow-column-tabs"
+          aria-label="カラム切替タブ"
+          onWheel={(event) => {
+            if (Math.abs(event.deltaY) < 4 && Math.abs(event.deltaX) < 4) {
+              return;
+            }
+            event.preventDefault();
+            const direction = (event.deltaY !== 0 ? event.deltaY : event.deltaX) > 0 ? 1 : -1;
+            const currentIdx = Math.max(
+              0,
+              visibleColumns.findIndex((c) => c.id === activeColumnId)
+            );
+            const nextIdx =
+              (currentIdx + direction + visibleColumns.length) % visibleColumns.length;
+            const nextCol = visibleColumns[nextIdx];
+            if (nextCol) {
+              setActiveColumnId(nextCol.id);
+            }
+          }}
+        >
           {visibleColumns.map((col) => {
             const acct = accountMap.get(col.accountId);
             const svc = getAccountService(acct);

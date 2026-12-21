@@ -1248,3 +1248,55 @@ label.multi-select-row {
 .multi-select-row input[type='checkbox']:checked {
   animation: ro-badge-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* Settings Memory Monitor Horizontal Bar */
+.memory-bar-track {
+  width: 100%;
+  max-width: 260px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.memory-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--focus-ring);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.memory-bar-fill[data-level='warn'] {
+  background: #f59e0b;
+}
+
+.memory-bar-fill[data-level='high'] {
+  background: #ef4444;
+}
+
+/* Quick Post Character Limit Bar Polish */
+.char-limit-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.char-limit-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+}
+
+.char-limit-fill[data-state='ok'] {
+  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+}
+
+.char-limit-fill[data-state='warn'] {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.char-limit-fill[data-state='over'] {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+}
