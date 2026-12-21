@@ -69,7 +69,7 @@
     }
   },
   "dependencies": {
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -79,9 +79,9 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
-    "electron": "^45.7.0",
+    "electron": "^45.8.1",
     "electron-builder": "^26.0.12",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "wait-on": "^9.5.1"
   }
