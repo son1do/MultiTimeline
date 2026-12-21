@@ -170,6 +170,26 @@ export function App() {
     Record<string, { seq: number; direction: 'back' | 'forward' }>
   >({});
   const [isAnyResizing, setIsAnyResizing] = useState(false);
+  const [presetSwitching, setPresetSwitching] = useState(false);
+  const prevActivePresetIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const currentId = workspace?.activePresetId ?? null;
+    if (!currentId) {
+      return;
+    }
+    if (prevActivePresetIdRef.current && prevActivePresetIdRef.current !== currentId) {
+      setPresetSwitching(true);
+      const timer = window.setTimeout(() => {
+        setPresetSwitching(false);
+      }, 140);
+      prevActivePresetIdRef.current = currentId;
+      return () => {
+        window.clearTimeout(timer);
+      };
+    }
+    prevActivePresetIdRef.current = currentId;
+  }, [workspace?.activePresetId]);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
   const [highlightedColumnId, setHighlightedColumnId] = useState<string | null>(null);
   const [removingColumnIds, setRemovingColumnIds] = useState<string[]>([]);
@@ -2263,6 +2283,7 @@ export function App() {
           ref={deckStageRef}
           className="deck-stage"
           data-dragging={Boolean(draggingColumnId)}
+          data-preset-switching={presetSwitching}
         >
         {visibleColumns.length === 0 && (
           <div className="deck-empty">

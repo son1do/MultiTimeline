@@ -203,7 +203,7 @@ export function TopBar({
       const mins = Math.max(1, Math.ceil((dndUntil - Date.now()) / 60_000));
       return `${mins}分`;
     }
-    return null;
+    return '休止中';
   })();
 
   let totalAccountUnread = 0;

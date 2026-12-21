@@ -572,3 +572,19 @@
 .preset-pill:active {
   transform: scale(0.97);
 }
+
+
+/* Subtle Amber DND Indicator Pill */
+.dnd-pill-btn[data-active='true'] {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.16);
+}
+
+:root[data-theme='light'] .dnd-pill-btn[data-active='true'],
+:root[data-theme='paper'] .dnd-pill-btn[data-active='true'] {
+  border-color: rgba(180, 83, 9, 0.38);
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
