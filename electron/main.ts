@@ -676,20 +676,48 @@ ipcMain.handle('shell:openExternal', async (_event, url: string): Promise<void> 
 
 ipcMain.handle(
   'media:saveImage',
-  async (_event, url: string, service: ServiceKind | null): Promise<boolean> => {
+  async (
+    _event,
+    url: string,
+    service: ServiceKind | null,
+    sourceWebContentsId?: number | null
+  ): Promise<boolean> => {
     if (!isSafeExternalUrl(url)) {
       return false;
     }
-    return saveImageUrlWithDialog(url, service);
+    const sourceContents =
+      typeof sourceWebContentsId === 'number'
+        ? webContents.fromId(sourceWebContentsId)
+        : null;
+    const fetcher =
+      sourceContents && !sourceContents.isDestroyed()
+        ? (targetUrl: string) => sourceContents.session.fetch(targetUrl)
+        : (targetUrl: string) => fetch(targetUrl);
+    return saveImageUrlWithDialog(url, service, fetcher);
   }
 );
 
-ipcMain.handle('media:copyImage', async (_event, url: string): Promise<boolean> => {
-  if (!isSafeExternalUrl(url)) {
-    return false;
+ipcMain.handle(
+  'media:copyImage',
+  async (
+    _event,
+    url: string,
+    sourceWebContentsId?: number | null
+  ): Promise<boolean> => {
+    if (!isSafeExternalUrl(url)) {
+      return false;
+    }
+    const sourceContents =
+      typeof sourceWebContentsId === 'number'
+        ? webContents.fromId(sourceWebContentsId)
+        : null;
+    const fetcher =
+      sourceContents && !sourceContents.isDestroyed()
+        ? (targetUrl: string) => sourceContents.session.fetch(targetUrl)
+        : (targetUrl: string) => fetch(targetUrl);
+    return copyImageUrlToClipboard(url, fetcher);
   }
-  return copyImageUrlToClipboard(url);
-});
+);
 
 ipcMain.handle(
   'notification:show',

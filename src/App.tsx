@@ -532,6 +532,10 @@ export function App() {
 
   const executeShortcut = useCallback(
     (action: AppShortcutAction) => {
+      if (mediaGallery) {
+        return;
+      }
+
       if (action.type === 'open-shortcuts-help') {
         setShortcutsOpen((prev) => !prev);
         return;
@@ -633,6 +637,7 @@ export function App() {
       crossSearchOpen,
       settingsOpen,
       shortcutsOpen,
+      mediaGallery,
       notificationHistoryOpen,
     ]
   );
@@ -664,6 +669,7 @@ export function App() {
   }, []);
 
   const deckScrollSaveTimerRef = useRef<number | null>(null);
+  const minimapDraggedRef = useRef(false);
   const lastRestoredPresetRef = useRef<string | null>(null);
   const activeColumnIdRef = useRef<string | null>(null);
   activeColumnIdRef.current = activeColumnId;
@@ -693,6 +699,21 @@ export function App() {
     },
     []
   );
+
+  useEffect(() => {
+    const currentPresetId =
+      workspace?.activePresetId ?? workspace?.presets?.[0]?.id ?? '';
+    const stage = deckStageRef.current;
+    if (!currentPresetId || !stage || !activeColumnId) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      persistDeckScrollPosition(currentPresetId, stage.scrollLeft, activeColumnId);
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [activeColumnId, workspace?.activePresetId, workspace?.presets, persistDeckScrollPosition]);
 
   useEffect(() => {
     const stage = deckStageRef.current;
@@ -2308,6 +2329,8 @@ export function App() {
               if (!stage || event.button !== 0) {
                 return;
               }
+              const startX = event.clientX;
+              minimapDraggedRef.current = false;
               const scrollToPointer = (clientX: number) => {
                 const rect = track.getBoundingClientRect();
                 if (rect.width <= 0) {
@@ -2317,14 +2340,21 @@ export function App() {
                 const maxScroll = Math.max(0, stage.scrollWidth - stage.clientWidth);
                 stage.scrollLeft = ratio * maxScroll;
               };
-              scrollToPointer(event.clientX);
               const onMove = (moveEvent: PointerEvent) => {
-                scrollToPointer(moveEvent.clientX);
+                if (Math.abs(moveEvent.clientX - startX) >= 4) {
+                  minimapDraggedRef.current = true;
+                  scrollToPointer(moveEvent.clientX);
+                }
               };
               const onUp = () => {
                 window.removeEventListener('pointermove', onMove);
                 window.removeEventListener('pointerup', onUp);
                 window.removeEventListener('pointercancel', onUp);
+                if (minimapDraggedRef.current) {
+                  window.setTimeout(() => {
+                    minimapDraggedRef.current = false;
+                  }, 0);
+                }
               };
               window.addEventListener('pointermove', onMove);
               window.addEventListener('pointerup', onUp);
@@ -2356,6 +2386,9 @@ export function App() {
                     '--minimap-accent': accent.hex,
                   } as React.CSSProperties}
                   onClick={() => {
+                    if (minimapDraggedRef.current) {
+                      return;
+                    }
                     setActiveColumnId(col.id);
                     const el = document.querySelector(`[data-column-id="${col.id}"]`);
                     el?.scrollIntoView({

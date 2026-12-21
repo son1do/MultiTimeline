@@ -229,12 +229,15 @@ export async function saveImageUrlWithDialog(
   throw new Error(`Failed to fetch image (${lastStatus})`);
 }
 
-export async function copyImageUrlToClipboard(rawImageUrl: string): Promise<boolean> {
+export async function copyImageUrlToClipboard(
+  rawImageUrl: string,
+  fetcher: (url: string) => Promise<Response> = (url) => fetch(url)
+): Promise<boolean> {
   const { url: origUrl } = upgradeToOriginalImageUrl(rawImageUrl);
   const candidates = origUrl !== rawImageUrl ? [origUrl, rawImageUrl] : [rawImageUrl];
   for (const candidateUrl of candidates) {
     try {
-      const response = await fetch(candidateUrl);
+      const response = await fetcher(candidateUrl);
       if (!response.ok) {
         continue;
       }
@@ -304,22 +307,27 @@ async function openPostImagesInGallery(
   }
 
   const deduped: string[] = [];
+  const fallbackImages: string[] = [];
   const seen = new Set<string>();
   for (const raw of rawUrls) {
     const upgraded = upgradeToOriginalImageUrl(raw).url;
     if (!seen.has(upgraded)) {
       seen.add(upgraded);
       deduped.push(upgraded);
+      fallbackImages.push(raw);
     }
   }
   if (!seen.has(clickedUpgraded)) {
     deduped.unshift(clickedUpgraded);
+    fallbackImages.unshift(clickedSrcUrl);
   }
   const initialIndex = Math.max(0, deduped.indexOf(clickedUpgraded));
   primaryWindow.webContents.send('media:openGallery', {
     images: deduped,
+    fallbackImages,
     initialIndex,
     service: serviceHint,
+    webContentsId: contents.id,
   });
 }
 

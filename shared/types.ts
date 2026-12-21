@@ -267,9 +267,13 @@ export interface DesktopBridge {
   ) => () => void;
   saveImageFromUrl: (
     url: string,
-    service?: ServiceKind | null
+    service?: ServiceKind | null,
+    webContentsId?: number | null
   ) => Promise<boolean>;
-  copyImageFromUrl: (url: string) => Promise<boolean>;
+  copyImageFromUrl: (
+    url: string,
+    webContentsId?: number | null
+  ) => Promise<boolean>;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
   downloadAndInstallUpdate: (
     downloadUrl: string,
@@ -336,8 +340,10 @@ export interface UpdateDownloadProgress {
 
 export interface MediaGalleryPayload {
   images: string[];
+  fallbackImages?: string[];
   initialIndex: number;
   service?: ServiceKind | null;
+  webContentsId?: number;
 }
 
 export interface WebViewZoomChangedPayload {

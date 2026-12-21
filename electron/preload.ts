@@ -154,9 +154,13 @@ const desktopBridge: DesktopBridge = {
       ipcRenderer.removeListener('media:openGallery', wrapped);
     };
   },
-  saveImageFromUrl: (url: string, service?: ServiceKind | null) =>
-    ipcRenderer.invoke('media:saveImage', url, service ?? null),
-  copyImageFromUrl: (url: string) => ipcRenderer.invoke('media:copyImage', url),
+  saveImageFromUrl: (
+    url: string,
+    service?: ServiceKind | null,
+    webContentsId?: number | null
+  ) => ipcRenderer.invoke('media:saveImage', url, service ?? null, webContentsId ?? null),
+  copyImageFromUrl: (url: string, webContentsId?: number | null) =>
+    ipcRenderer.invoke('media:copyImage', url, webContentsId ?? null),
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   downloadAndInstallUpdate: (downloadUrl: string, assetName?: string) =>
     ipcRenderer.invoke('app:downloadAndInstallUpdate', downloadUrl, assetName),

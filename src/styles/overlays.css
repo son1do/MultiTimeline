@@ -567,3 +567,34 @@
   object-fit: cover;
   display: block;
 }
+
+
+/* Gallery Resolution Badge & Layout-based Zoom Scroll */
+.media-gallery-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.media-gallery-resolution {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(243, 246, 251, 0.82);
+}
+
+.media-gallery-stage[data-zoomed='true'] {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 24px 64px;
+}
+
+.media-gallery-stage[data-zoomed='true'] .media-gallery-image-wrap {
+  max-width: none;
+  max-height: none;
+  margin: auto;
+}

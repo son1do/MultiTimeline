@@ -1274,3 +1274,16 @@
     transition: none;
   }
 }
+
+
+/* Prevent minimap hover tooltip overflow at left/right viewport edges */
+.deck-minimap-seg:first-child:hover::before {
+  left: 0;
+  transform: none;
+}
+
+.deck-minimap-seg:last-of-type:hover::before {
+  left: auto;
+  right: 0;
+  transform: none;
+}
