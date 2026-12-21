@@ -1031,11 +1031,11 @@ export function SettingsDialog({
                   handleSaveAlertKeywords(true);
                 }
               }}
-              placeholder="推しの名前・イベント名・注目キーワードを 1 行に 1 件ずつ入力"
+              placeholder="検知したいポスト本文のキーワードを 1 行に 1 件ずつ入力"
             />
             <div className="settings-inline-footer">
               <span className="field-hint">
-                一致したポストをアカウント色で強調表示し、新着時にデスクトップ通知でお知らせします。
+                ポスト本文に一致した投稿のみアカウント色で強調表示し、新着時にデスクトップ通知でお知らせします（ユーザー名・ハンドルには反応しません）。
               </span>
               <button
                 type="button"

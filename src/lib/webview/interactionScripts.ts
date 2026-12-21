@@ -248,6 +248,18 @@ export function buildCleanFilterScript(
         : service === 'mastodon'
           ? '.status__content'
           : 'article';
+  const alertBodySelector =
+    service === 'x'
+      ? '[data-testid="tweetText"]'
+      : service === 'bluesky'
+        ? '[data-testid="postText"]'
+        : service === 'mastodon'
+          ? '.status__content'
+          : service === 'misskey'
+            ? '.text, [class*="text"]'
+            : service === 'reddit'
+              ? '[slot="text-body"], [data-testid="post-content"], h1, h2, h3, p'
+              : '[data-testid="tweetText"], [data-testid="postText"], p';
 
   return `
 (() => {
@@ -261,6 +273,7 @@ export function buildCleanFilterScript(
     isReddit: ${service === 'reddit' ? 'true' : 'false'},
     cellSelector: ${JSON.stringify(cellSelector)},
     textSelector: ${JSON.stringify(textSelector)},
+    alertBodySelector: ${JSON.stringify(alertBodySelector)},
   };
   if (!(window.__mtAlertedPostKeys instanceof Set)) {
     window.__mtAlertedPostKeys = new Set();
@@ -333,13 +346,20 @@ export function buildCleanFilterScript(
       }
 
       if (!shouldHide && cfg.alerts.length > 0) {
-        const rawText = readCombinedText().replace(/\\s+/g, ' ').trim();
+        const bodyNodes = cell.querySelectorAll(cfg.alertBodySelector);
+        const rawText = Array.from(bodyNodes)
+          .map((n) => n.textContent || '')
+          .join(' ')
+          .replace(/\\s+/g, ' ')
+          .trim();
         const lower = rawText.toLowerCase();
         let matchedAlert = '';
-        for (const alertKw of cfg.alerts) {
-          if (lower.includes(alertKw.toLowerCase())) {
-            matchedAlert = alertKw;
-            break;
+        if (lower.length > 0) {
+          for (const alertKw of cfg.alerts) {
+            if (lower.includes(alertKw.toLowerCase())) {
+              matchedAlert = alertKw;
+              break;
+            }
           }
         }
         if (matchedAlert) {
