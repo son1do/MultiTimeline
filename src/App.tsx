@@ -2321,35 +2321,68 @@ export function App() {
                 )}
 
                 {workspace.columns.length === 0 && workspace.accounts.length > 0 && (
-                  <button
-                    type="button"
-                    className="empty-action-row"
-                    onClick={() => {
-                      const starterCols = workspace.accounts.map((account) =>
-                        createColumn({
-                          account,
-                          viewKind: 'home',
-                          width: 440,
-                          readOnly: account.defaultReadOnly,
-                          compactMode: true,
-                        })
-                      );
-                      setWorkspace((prev) =>
-                        prev ? withUpdatedColumns(prev, starterCols) : prev
-                      );
-                      showToast(
-                        `全アカウントのホーム（${starterCols.length} カラム）を一括展開しました`
-                      );
-                    }}
-                  >
-                    <span className="empty-action-label">
-                      <Columns3 size={14} strokeWidth={1.75} />
-                      <span>
-                        全アカウントのホームを一括展開（{workspace.accounts.length} カラム）
+                  <>
+                    <button
+                      type="button"
+                      className="empty-action-row"
+                      onClick={() => {
+                        const starterCols = workspace.accounts.map((account) =>
+                          createColumn({
+                            account,
+                            viewKind: 'home',
+                            width: 440,
+                            readOnly: account.defaultReadOnly,
+                            compactMode: true,
+                          })
+                        );
+                        setWorkspace((prev) =>
+                          prev ? withUpdatedColumns(prev, starterCols) : prev
+                        );
+                        showToast(
+                          `全アカウントのホーム（${starterCols.length} カラム）を一括展開しました`
+                        );
+                      }}
+                    >
+                      <span className="empty-action-label">
+                        <Columns3 size={14} strokeWidth={1.75} />
+                        <span>
+                          全アカウントのホームを一括展開（{workspace.accounts.length} カラム）
+                        </span>
                       </span>
-                    </span>
-                    <span className="mono-value">スターター</span>
-                  </button>
+                      <span className="mono-value">スターター</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="empty-action-row"
+                      onClick={() => {
+                        const primaryAcc = workspace.accounts[0];
+                        const presetCols = (['home', 'notifications', 'search'] as const).map(
+                          (kind) =>
+                            createColumn({
+                              account: primaryAcc,
+                              viewKind: kind,
+                              width: 420,
+                              readOnly: primaryAcc.defaultReadOnly,
+                              compactMode: true,
+                            })
+                        );
+                        setWorkspace((prev) =>
+                          prev ? withUpdatedColumns(prev, presetCols) : prev
+                        );
+                        showToast(
+                          `${primaryAcc.name} のおすすめ構成（ホーム・通知・検索）を展開しました`
+                        );
+                      }}
+                    >
+                      <span className="empty-action-label">
+                        <Search size={14} strokeWidth={1.75} />
+                        <span>
+                          おすすめ初期構成を展開（ホーム＋通知＋検索の 3 カラム）
+                        </span>
+                      </span>
+                      <span className="mono-value">おすすめ</span>
+                    </button>
+                  </>
                 )}
 
                 <button

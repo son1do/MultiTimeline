@@ -12,6 +12,7 @@ import {
   Palette,
   RefreshCw,
   RotateCcw,
+  Search,
   Sliders,
   Upload,
   Volume2,
@@ -137,6 +138,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const prevOpenRef = useRef(false);
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
+  const [settingsSearch, setSettingsSearch] = useState('');
   const [keywordsText, setKeywordsText] = useState('');
   const [alertKeywordsText, setAlertKeywordsText] = useState('');
   const [autoStart, setAutoStart] = useState(false);
@@ -233,6 +235,7 @@ export function SettingsDialog({
     }
     setKeywordsText(mutedKeywords.join('\n'));
     setAlertKeywordsText(alertKeywords.join('\n'));
+    setSettingsSearch('');
     setConfirmingImport(false);
     setConfirmingRestoreId(null);
     setBackupPassword('');
@@ -362,6 +365,62 @@ export function SettingsDialog({
     }
   };
 
+  const SETTINGS_TABS: Array<{
+    id: SettingsTabId;
+    label: string;
+    icon: typeof Sliders;
+    keywords: string;
+  }> = [
+    {
+      id: 'general',
+      label: '一般',
+      icon: Sliders,
+      keywords:
+        '一般 常駐 トレイ 自動起動 静音 ヘッダー 休止 メモリ モニター 上限 ガード パフォーマンス 診断 ログ バナー 待機',
+    },
+    {
+      id: 'theme',
+      label: 'テーマ',
+      icon: Palette,
+      keywords:
+        'テーマ 色 パレット ダーク ライト フォント 游ゴシック メイリオ カラム 幅 均等 フィット ズーム 倍率 一括',
+    },
+    {
+      id: 'notifications',
+      label: '通知',
+      icon: Bell,
+      keywords:
+        '通知 サウンド 音 試聴 サイレント dm リプライ いいね リポスト フォロー おやすみ dnd スケジュール 時間帯',
+    },
+    {
+      id: 'mute',
+      label: 'ミュート・アラート',
+      icon: Filter,
+      keywords: 'ミュート ワード 広告 プロモーション キーワード アラート ハイライト 検知',
+    },
+    {
+      id: 'backup',
+      label: 'バックアップ',
+      icon: HardDrive,
+      keywords: 'バックアップ エクスポート インポート 暗号化 パスワード 復元 履歴 json',
+    },
+    {
+      id: 'updates',
+      label: '更新',
+      icon: ArrowUpCircle,
+      keywords: '更新 アップデート バージョン ダウンロード リリース github',
+    },
+  ];
+
+  const normalizedSearch = settingsSearch.trim().toLowerCase();
+  const matchingTabIds = normalizedSearch
+    ? new Set(
+        SETTINGS_TABS.filter((tab) =>
+          `${tab.label} ${tab.keywords}`.toLowerCase().includes(normalizedSearch)
+        ).map((tab) => tab.id)
+      )
+    : null;
+
   return (
     <ModalDialog
       open={open}
@@ -369,34 +428,54 @@ export function SettingsDialog({
       className="settings-modal"
       onClose={onClose}
     >
+      <div className="settings-search-bar">
+        <Search size={13} strokeWidth={1.85} className="settings-search-icon" />
+        <input
+          type="text"
+          className="settings-search-input"
+          value={settingsSearch}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSettingsSearch(next);
+            const q = next.trim().toLowerCase();
+            if (q) {
+              const firstHit = SETTINGS_TABS.find((tab) =>
+                `${tab.label} ${tab.keywords}`.toLowerCase().includes(q)
+              );
+              if (firstHit && firstHit.id !== activeTab) {
+                setActiveTab(firstHit.id);
+              }
+            }
+          }}
+          placeholder="設定を検索（例: ズーム、おやすみ、アラート、暗号化…）"
+          aria-label="設定を検索"
+        />
+      </div>
       <div className="settings-shell">
         <nav className="settings-sidebar" role="tablist" aria-label="設定カテゴリ">
-          {(
-            [
-              { id: 'general', label: '一般', icon: Sliders },
-              { id: 'theme', label: 'テーマ', icon: Palette },
-              { id: 'notifications', label: '通知', icon: Bell },
-              { id: 'mute', label: 'ミュート', icon: Filter },
-              { id: 'backup', label: 'バックアップ', icon: HardDrive },
-              { id: 'updates', label: '更新', icon: ArrowUpCircle },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === id}
-              className="settings-nav-item"
-              data-active={activeTab === id}
-              onClick={() => setActiveTab(id)}
-            >
-              <Icon size={13} strokeWidth={1.8} />
-              <span>{label}</span>
-              {id === 'updates' && hasNewerUpdate && (
-                <span className="settings-nav-dot" aria-label="アップデートあり" />
-              )}
-            </button>
-          ))}
+          {SETTINGS_TABS.map(({ id, label, icon: Icon }) => {
+            const isMatched = !matchingTabIds || matchingTabIds.has(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === id}
+                className="settings-nav-item"
+                data-active={activeTab === id}
+                data-search-match={
+                  matchingTabIds ? (isMatched ? 'hit' : 'dim') : undefined
+                }
+                onClick={() => setActiveTab(id)}
+              >
+                <Icon size={13} strokeWidth={1.8} className="settings-nav-icon" />
+                <span>{label}</span>
+                {id === 'updates' && hasNewerUpdate && (
+                  <span className="settings-nav-dot" aria-label="アップデートあり" />
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="modal-body settings-content" role="tabpanel">

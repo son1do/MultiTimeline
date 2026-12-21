@@ -282,6 +282,8 @@ export function TimelineColumnView({
   const savedStageScrollLeftRef = useRef<number | null>(null);
   const [dotPopover, setDotPopover] = useState<{ x: number; y: number } | null>(null);
   const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
+  const [keywordAlertPill, setKeywordAlertPill] = useState<string | null>(null);
+  const keywordAlertPillTimerRef = useRef<number | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [findMatchCase, setFindMatchCase] = useState(false);
@@ -819,6 +821,14 @@ export function TimelineColumnView({
             msg.slice('__MT_KEYWORD_ALERT__:'.length)
           ) as { keyword?: string; snippet?: string };
           if (parsed.keyword) {
+            setKeywordAlertPill(parsed.keyword);
+            if (keywordAlertPillTimerRef.current !== null) {
+              window.clearTimeout(keywordAlertPillTimerRef.current);
+            }
+            keywordAlertPillTimerRef.current = window.setTimeout(() => {
+              keywordAlertPillTimerRef.current = null;
+              setKeywordAlertPill(null);
+            }, 6000);
             onKeywordAlertRef.current?.({
               account: accountRef.current,
               column: columnRef.current,
@@ -1582,6 +1592,7 @@ export function TimelineColumnView({
       data-readonly={column.readOnly}
       data-ro-flash={roFlash}
       data-load-flash={loadDoneFlash}
+      data-alert-hit={Boolean(keywordAlertPill)}
       data-has-unread={hasUnread}
       data-expanded={isExpanded}
       data-settings-open={settingsOpen}
@@ -1719,6 +1730,15 @@ export function TimelineColumnView({
           {column.readOnly && (
             <span className="readonly-tag" title="誤爆防止のため閲覧専用ロック中">
               RO
+            </span>
+          )}
+
+          {keywordAlertPill && (
+            <span
+              className="column-alert-hit-pill"
+              title={`キーワード「${keywordAlertPill}」を検知`}
+            >
+              ★ {keywordAlertPill}
             </span>
           )}
         </div>
