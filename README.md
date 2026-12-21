@@ -103,7 +103,7 @@ npm run typecheck
 ## 自動リリース（GitHub Actions）
 
 - **タグプッシュ時自動リリース**（[.github/workflows/release-on-tag.yml](.github/workflows/release-on-tag.yml)）: `v*` タグをプッシュすると Windows ランナー上でインストーラー版＆ポータブル版 `.exe` を自動ビルドし、該当タグの GitHub Release へ自動作成・添付します（既存 Release がある場合は `--clobber` で上書き添付）。
-- **自動週次リリース**（[.github/workflows/weekly-release.yml](.github/workflows/weekly-release.yml)）: 毎週月曜 09:17（JST）に前回タグ以降の新規コミットがある場合のみ自動で以下を実行します。
+- **自動週次リリース**（[.github/workflows/weekly-release.yml](.github/workflows/weekly-release.yml)）: 毎週月曜 12:37（JST、予備 18:37 JST）に前回タグ以降の新規コミットがある場合のみ自動で以下を実行します。
 
 1. `package.json` と最新タグの大きい方からパッチバージョンをインクリメント（例: `v0.1.0` → `v0.1.1`）
 2. Windows ランナー上で型チェック・テスト・インストーラー版＆ポータブル版 `.exe` をビルド

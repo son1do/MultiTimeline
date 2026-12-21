@@ -6,8 +6,8 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # 毎週月曜 09:00 JST (00:00 UTC)
-    - cron: "0 0 * * 1"
+    # 毎週月曜 12:42 JST (03:42 UTC) — 00:xx UTC ピーク回避
+    - cron: "42 3 * * 1"
   workflow_dispatch:
 
 permissions:
