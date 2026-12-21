@@ -2815,6 +2815,13 @@ export function App() {
         data-tone={toastState?.tone ?? 'info'}
         role="status"
         aria-live="polite"
+        onClick={(event) => {
+          if ((event.target as HTMLElement | null)?.closest('button')) {
+            return;
+          }
+          dismissToast();
+        }}
+        title="クリックして閉じる"
       >
         {toastState && (
           <span className="status-toast-icon" aria-hidden="true">
@@ -2836,6 +2843,14 @@ export function App() {
           >
             {toastState.actionLabel}
           </button>
+        )}
+        {toastState && (
+          <span
+            key={toastState.id}
+            className="status-toast-progress"
+            style={{ animationDuration: `${toastState.durationMs}ms` }}
+            aria-hidden="true"
+          />
         )}
       </div>
     </div>

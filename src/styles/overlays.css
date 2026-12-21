@@ -598,3 +598,39 @@
   max-height: none;
   margin: auto;
 }
+
+
+/* Toast Countdown Progress & Click-to-Dismiss */
+.status-toast {
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.status-toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--focus-ring);
+  transform-origin: left center;
+  animation: toast-countdown linear forwards;
+  opacity: 0.72;
+}
+
+.status-toast[data-tone='success'] .status-toast-progress {
+  background: #22c55e;
+}
+
+.status-toast[data-tone='warning'] .status-toast-progress {
+  background: #f59e0b;
+}
+
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

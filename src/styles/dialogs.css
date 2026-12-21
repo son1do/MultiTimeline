@@ -1115,3 +1115,17 @@ label.multi-select-row {
   align-items: center;
   gap: 6px;
 }
+
+
+/* Account Manager Card Layout Polish */
+.account-row {
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-elevated) 78%, var(--bg-surface));
+  transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.account-row:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}

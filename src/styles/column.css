@@ -1287,3 +1287,56 @@
   right: 0;
   transform: none;
 }
+
+
+/* Resize HUD Tier & Snap Pop + ReadOnly Left Accent Bar */
+.column-resize-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.column-resize-hud[data-snapped='true'] {
+  animation: resize-hud-snap 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes resize-hud-snap {
+  0% {
+    transform: translateY(-50%) scale(0.95);
+  }
+  60% {
+    transform: translateY(-50%) scale(1.06);
+  }
+  100% {
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+.column-resize-hud-tier {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--focus-ring) 22%, transparent);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.timeline-column[data-readonly='true'] {
+  box-shadow: inset 2px 0 0 var(--accent-readonly-border);
+}
+
+.timeline-column[data-ro-flash='true'] .ro-badge {
+  animation: ro-badge-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ro-badge-pop {
+  0% {
+    transform: scale(0.84);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

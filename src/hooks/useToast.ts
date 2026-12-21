@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type ToastTone = 'success' | 'info' | 'warning';
 
 export interface ToastState {
+  id: number;
   message: string;
   tone: ToastTone;
+  durationMs: number;
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -37,22 +39,22 @@ export function useToast() {
       action?: { label: string; onClick: () => void },
       tone?: ToastTone
     ) => {
+      const durationMs = action ? 4500 : 1800;
       setToastState({
+        id: Date.now() + Math.random(),
         message,
         tone: tone ?? inferToastTone(message),
+        durationMs,
         actionLabel: action?.label,
         onAction: action?.onClick,
       });
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
-      toastTimerRef.current = window.setTimeout(
-        () => {
-          toastTimerRef.current = null;
-          setToastState(null);
-        },
-        action ? 4500 : 1800
-      );
+      toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
+        setToastState(null);
+      }, durationMs);
     },
     []
   );

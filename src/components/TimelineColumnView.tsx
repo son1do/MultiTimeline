@@ -1972,7 +1972,10 @@ export function TimelineColumnView({
           style={{ top: `${resizeHudY}px` }}
           aria-live="polite"
         >
-          {column.width}px
+          <span>{column.width}px</span>
+          <span className="column-resize-hud-tier">
+            {column.width < 380 ? '狭' : column.width <= 500 ? '標準' : '広'}
+          </span>
         </div>
       )}
 
