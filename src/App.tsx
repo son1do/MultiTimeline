@@ -2054,16 +2054,41 @@ export function App() {
           <div className="deck-empty">
             <div className="empty-quickstart-card">
               <div className="empty-quickstart-header">
-                <h2>
-                  {workspace.columns.length > 0 && hiddenAccountIds.length > 0
-                    ? 'すべてのアカウントが非表示になっています'
-                    : '表示中のカラムがありません'}
-                </h2>
-                <p>
-                  {workspace.accounts.length === 0
-                    ? 'まずアカウント枠を作成してから、タイムラインカラムを追加してください。'
-                    : 'ショートカットまたは以下のアクションからタイムラインを開けます。'}
-                </p>
+                <svg
+                  className="empty-deck-monogram"
+                  width="44"
+                  height="44"
+                  viewBox="0 0 44 44"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="2"
+                    y="2"
+                    width="40"
+                    height="40"
+                    rx="11"
+                    fill="currentColor"
+                    fillOpacity="0.07"
+                    stroke="currentColor"
+                    strokeOpacity="0.18"
+                  />
+                  <rect x="10" y="12" width="5" height="20" rx="2" fill="#60A5FA" />
+                  <rect x="19.5" y="16" width="5" height="16" rx="2" fill="#34D399" />
+                  <rect x="29" y="12" width="5" height="20" rx="2" fill="#A78BFA" />
+                </svg>
+                <div>
+                  <h2>
+                    {workspace.columns.length > 0 && hiddenAccountIds.length > 0
+                      ? 'すべてのアカウントが非表示になっています'
+                      : '表示中のカラムがありません'}
+                  </h2>
+                  <p>
+                    {workspace.accounts.length === 0
+                      ? 'まずアカウント枠を作成してから、タイムラインカラムを追加してください。'
+                      : 'ショートカットまたは以下のアクションからタイムラインを開けます。'}
+                  </p>
+                </div>
               </div>
 
               <div className="empty-action-list">
@@ -2275,19 +2300,57 @@ export function App() {
 
       {deckMinimap.overflowing && visibleColumns.length > 1 && (
         <div className="deck-minimap" role="navigation" aria-label="カラム位置ミニマップ">
-          <div className="deck-minimap-track">
+          <div
+            className="deck-minimap-track"
+            onPointerDown={(event) => {
+              const track = event.currentTarget;
+              const stage = deckStageRef.current;
+              if (!stage || event.button !== 0) {
+                return;
+              }
+              const scrollToPointer = (clientX: number) => {
+                const rect = track.getBoundingClientRect();
+                if (rect.width <= 0) {
+                  return;
+                }
+                const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+                const maxScroll = Math.max(0, stage.scrollWidth - stage.clientWidth);
+                stage.scrollLeft = ratio * maxScroll;
+              };
+              scrollToPointer(event.clientX);
+              const onMove = (moveEvent: PointerEvent) => {
+                scrollToPointer(moveEvent.clientX);
+              };
+              const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                window.removeEventListener('pointercancel', onUp);
+              };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+              window.addEventListener('pointercancel', onUp);
+            }}
+          >
             {visibleColumns.map((col) => {
               const acct = accountMap.get(col.accountId);
               const accent = acct
                 ? (ACCENT_COLORS[acct.color] ?? ACCENT_COLORS.cobalt)
                 : ACCENT_COLORS.cobalt;
               const isSelected = activeColumnId === col.id;
+              const unread = unreadByAccount[col.accountId];
+              const unreadTotal = (unread?.notifications ?? 0) + (unread?.dm ?? 0);
+              const serviceLabel = acct
+                ? SERVICE_META[getAccountService(acct)].shortLabel
+                : '';
+              const tooltipLabel = `${serviceLabel ? `[${serviceLabel}] ` : ''}${acct?.name ?? ''} · ${col.customLabel || col.title}${unreadTotal > 0 ? ` (未読 ${unreadTotal})` : ''}`;
               return (
                 <button
                   key={col.id}
                   type="button"
                   className="deck-minimap-seg"
                   data-active={isSelected}
+                  data-has-unread={unreadTotal > 0}
+                  data-tooltip={tooltipLabel}
                   style={{
                     flexGrow: col.width,
                     '--minimap-accent': accent.hex,
@@ -2301,7 +2364,7 @@ export function App() {
                       block: 'nearest',
                     });
                   }}
-                  title={`${acct?.name ?? ''} · ${col.customLabel || col.title}`}
+                  title={tooltipLabel}
                   aria-label={`${acct?.name ?? ''} ${col.customLabel || col.title} へ移動`}
                 />
               );

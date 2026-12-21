@@ -1383,6 +1383,8 @@ export function TimelineColumnView({
       hidden={isHidden}
       data-column-id={column.id}
       data-active={isActive}
+      data-loading={isLoading}
+      data-resizing={isResizing}
       data-readonly={column.readOnly}
       data-ro-flash={roFlash}
       data-load-flash={loadDoneFlash}

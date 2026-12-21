@@ -615,14 +615,38 @@ export function SettingsDialog({
                             className="theme-mini-accent-bar"
                             style={{ backgroundColor: meta.previewAccent }}
                           />
+                          <span
+                            className="theme-mini-line"
+                            style={{ backgroundColor: meta.previewBorder }}
+                          />
+                          <span
+                            className="theme-mini-line theme-mini-line-short"
+                            style={{ backgroundColor: meta.previewBorder }}
+                          />
                         </span>
                         <span
                           className="theme-mini-col"
                           style={{ backgroundColor: meta.previewBg }}
-                        />
+                        >
+                          <span
+                            className="theme-mini-line"
+                            style={{ backgroundColor: meta.previewBorder }}
+                          />
+                        </span>
                       </span>
                     </span>
-                    <span>{meta.label}</span>
+                    <span className="theme-swatch-label">{meta.label}</span>
+                    <span className="theme-swatch-sub">
+                      {mode === 'dark'
+                        ? '低反射ダーク'
+                        : mode === 'slate'
+                          ? 'ブルーグレー'
+                          : mode === 'light'
+                            ? '高コントラスト白'
+                            : mode === 'paper'
+                              ? '目に優しい暖色'
+                              : 'OS テーマ自動連動'}
+                    </span>
                   </button>
                 );
               })}

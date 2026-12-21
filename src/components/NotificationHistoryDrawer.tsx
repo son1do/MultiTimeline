@@ -29,6 +29,13 @@ const CATEGORY_BADGE_LABELS: Record<NotificationCategory, string> = {
 };
 
 function formatDateGroupLabel(timestamp: number, now: number): string {
+  const diffMs = Math.max(0, now - timestamp);
+  if (diffMs < 10 * 60 * 1000) {
+    return 'たった今';
+  }
+  if (diffMs < 60 * 60 * 1000) {
+    return '1時間以内';
+  }
   const target = new Date(timestamp);
   const current = new Date(now);
   const startOfToday = new Date(
@@ -466,7 +473,39 @@ export function NotificationHistoryDrawer({
         <div className="notif-drawer-list">
           {visibleEntries.length === 0 ? (
             <div className="notif-drawer-empty">
-              <Bell size={22} strokeWidth={1.5} />
+              <svg
+                className="empty-state-graphic"
+                width="56"
+                height="56"
+                viewBox="0 0 56 56"
+                fill="none"
+                aria-hidden="true"
+              >
+                <rect
+                  x="6"
+                  y="6"
+                  width="44"
+                  height="44"
+                  rx="13"
+                  fill="currentColor"
+                  fillOpacity="0.06"
+                  stroke="currentColor"
+                  strokeOpacity="0.18"
+                />
+                <path
+                  d="M28 16C23.58 16 20 19.58 20 24V29.5L17.8 32.8C17.35 33.47 17.83 34.4 18.64 34.4H37.36C38.17 34.4 38.65 33.47 38.2 32.8L36 29.5V24C36 19.58 32.42 16 28 16Z"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M25.5 37.5C26.15 38.6 27.02 39.2 28 39.2C28.98 39.2 29.85 38.6 30.5 37.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
               <p>
                 {entries.length === 0
                   ? '通知履歴はまだありません'

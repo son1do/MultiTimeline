@@ -481,3 +481,24 @@
     animation: none;
   }
 }
+
+
+/* Glassmorphism & Sticky Time Group Headers */
+.notif-drawer {
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.06), -12px 0 36px rgba(0, 0, 0, 0.32);
+}
+
+.notif-date-separator {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.empty-state-graphic {
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}

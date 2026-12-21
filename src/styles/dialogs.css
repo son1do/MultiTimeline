@@ -1074,3 +1074,44 @@ label.multi-select-row {
   padding: 2px 0;
 }
 
+
+
+/* Glassmorphism Modal & Rich Theme Preview Cards */
+.modal-dialog {
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(16px) saturate(1.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 22px 54px rgba(0, 0, 0, 0.42);
+}
+
+.theme-mini-line {
+  display: block;
+  height: 3px;
+  width: 72%;
+  margin: 4px 4px 0;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+
+.theme-mini-line-short {
+  width: 46%;
+  opacity: 0.48;
+}
+
+.theme-swatch-label {
+  font-weight: 600;
+}
+
+.theme-swatch-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.pref-actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
