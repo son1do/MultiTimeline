@@ -205,6 +205,7 @@ export interface WorkspaceState {
   dndUntil?: number | null;
   dndSchedule?: DndSchedule;
   mutedKeywords?: string[];
+  alertKeywords?: string[];
   notificationPreferences?: NotificationPreferences;
   accounts: AccountProfile[];
   columns: TimelineColumn[];

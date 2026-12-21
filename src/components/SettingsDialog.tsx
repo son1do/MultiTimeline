@@ -57,6 +57,7 @@ interface SettingsDialogProps {
   memoryLimitMB: number;
   dndSchedule: DndSchedule;
   mutedKeywords: string[];
+  alertKeywords: string[];
   notificationPreferences: NotificationPreferences;
   onClose: () => void;
   onSelectTheme: (theme: ThemeMode) => void;
@@ -71,6 +72,7 @@ interface SettingsDialogProps {
   onChangeMemoryLimitMB: (limitMB: number) => void;
   onUpdateDndSchedule: (schedule: DndSchedule) => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
+  onUpdateAlertKeywords: (keywords: string[]) => void;
   onUpdateNotificationPreferences: (next: NotificationPreferences) => void;
   onExportWorkspace: () => Promise<boolean>;
   onImportWorkspace: () => Promise<boolean>;
@@ -98,6 +100,7 @@ export function SettingsDialog({
   memoryLimitMB,
   dndSchedule,
   mutedKeywords,
+  alertKeywords,
   notificationPreferences,
   onClose,
   onSelectTheme,
@@ -112,6 +115,7 @@ export function SettingsDialog({
   onChangeMemoryLimitMB,
   onUpdateDndSchedule,
   onUpdateMutedKeywords,
+  onUpdateAlertKeywords,
   onUpdateNotificationPreferences,
   onExportWorkspace,
   onImportWorkspace,
@@ -130,6 +134,7 @@ export function SettingsDialog({
   const prevOpenRef = useRef(false);
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
   const [keywordsText, setKeywordsText] = useState('');
+  const [alertKeywordsText, setAlertKeywordsText] = useState('');
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoaded, setAutoStartLoaded] = useState(false);
   const [confirmingImport, setConfirmingImport] = useState(false);
@@ -223,6 +228,7 @@ export function SettingsDialog({
       return;
     }
     setKeywordsText(mutedKeywords.join('\n'));
+    setAlertKeywordsText(alertKeywords.join('\n'));
     setConfirmingImport(false);
     setConfirmingRestoreId(null);
     setBackupPassword('');
@@ -331,6 +337,24 @@ export function SettingsDialog({
       }
     } catch {
       setStatusMessage('インポートに失敗しました（JSON 形式を確認してください）');
+    }
+  };
+
+  const parsedAlertKeywords = alertKeywordsText
+    .split(/[\r\n,、]+/)
+    .map((word) => word.trim())
+    .filter((word) => word.length > 0);
+  const isAlertKeywordsDirty =
+    parsedAlertKeywords.join('\n') !== alertKeywords.join('\n');
+
+  const handleSaveAlertKeywords = (silent = false) => {
+    onUpdateAlertKeywords(parsedAlertKeywords);
+    if (!silent) {
+      setStatusMessage(
+        parsedAlertKeywords.length > 0
+          ? `キーワードアラートを ${parsedAlertKeywords.length} 件保存しました`
+          : 'キーワードアラートをクリアしました'
+      );
     }
   };
 
@@ -984,6 +1008,41 @@ export function SettingsDialog({
                 onClick={() => handleSaveKeywords(false)}
               >
                 {isKeywordsDirty ? 'ワードを保存*' : 'ワードを保存'}
+              </button>
+            </div>
+          </div>
+
+          <label
+            className="pref-section-title"
+            htmlFor="settings-alert-words"
+            style={{ marginTop: '14px' }}
+          >
+            キーワードアラート（強調ハイライト＆デスクトップ通知）
+          </label>
+          <div className="pref-card">
+            <textarea
+              id="settings-alert-words"
+              className="textarea-input"
+              rows={4}
+              value={alertKeywordsText}
+              onChange={(e) => setAlertKeywordsText(e.target.value)}
+              onBlur={() => {
+                if (isAlertKeywordsDirty) {
+                  handleSaveAlertKeywords(true);
+                }
+              }}
+              placeholder="推しの名前・イベント名・注目キーワードを 1 行に 1 件ずつ入力"
+            />
+            <div className="settings-inline-footer">
+              <span className="field-hint">
+                一致したポストをアカウント色で強調表示し、新着時にデスクトップ通知でお知らせします。
+              </span>
+              <button
+                type="button"
+                className={isAlertKeywordsDirty ? 'btn btn-primary' : 'btn'}
+                onClick={() => handleSaveAlertKeywords(false)}
+              >
+                {isAlertKeywordsDirty ? 'アラートを保存*' : 'アラートを保存'}
               </button>
             </div>
           </div>

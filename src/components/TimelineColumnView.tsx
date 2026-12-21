@@ -79,6 +79,7 @@ interface TimelineColumnViewProps {
   account: AccountProfile;
   unreadCounts: UnreadCounts;
   mutedKeywords: string[];
+  alertKeywords: string[];
   urlBookmarks: UrlBookmark[];
   resolvedTheme: ResolvedTheme;
   webviewFontPreset: WebViewFontPreset;
@@ -122,6 +123,12 @@ interface TimelineColumnViewProps {
   onMarkAccountRead: (accountId: string, kind: 'notifications' | 'dm') => void;
   onExtendNotifyWarmup?: () => void;
   onReportLoadTiming?: (columnId: string, loadMs: number) => void;
+  onKeywordAlert?: (payload: {
+    account: AccountProfile;
+    column: TimelineColumn;
+    keyword: string;
+    snippet: string;
+  }) => void;
   onDragStartColumn: (columnId: string) => void;
   onDragOverColumn: (columnId: string, edge: 'left' | 'right') => void;
   onDropColumn: (targetColumnId: string, edge: 'left' | 'right') => void;
@@ -133,6 +140,7 @@ export function TimelineColumnView({
   account,
   unreadCounts,
   mutedKeywords,
+  alertKeywords,
   urlBookmarks,
   resolvedTheme,
   webviewFontPreset,
@@ -167,6 +175,7 @@ export function TimelineColumnView({
   onMarkAccountRead,
   onExtendNotifyWarmup,
   onReportLoadTiming,
+  onKeywordAlert,
   onDragStartColumn,
   onDragOverColumn,
   onDropColumn,
@@ -188,6 +197,8 @@ export function TimelineColumnView({
   const mutedRef = useRef(Boolean(column.muted));
   const cleanModeRef = useRef(Boolean(column.cleanMode));
   const mutedKeywordsRef = useRef(mutedKeywords);
+  const alertKeywordsRef = useRef(alertKeywords);
+  const onKeywordAlertRef = useRef(onKeywordAlert);
   const resolvedThemeRef = useRef(resolvedTheme);
   const webviewFontPresetRef = useRef(webviewFontPreset);
   const unifyBackgroundThemeRef = useRef(unifyBackgroundTheme);
@@ -202,6 +213,8 @@ export function TimelineColumnView({
   mutedRef.current = Boolean(column.muted);
   cleanModeRef.current = Boolean(column.cleanMode);
   mutedKeywordsRef.current = mutedKeywords;
+  alertKeywordsRef.current = alertKeywords;
+  onKeywordAlertRef.current = onKeywordAlert;
   resolvedThemeRef.current = resolvedTheme;
   webviewFontPresetRef.current = webviewFontPreset;
   unifyBackgroundThemeRef.current = unifyBackgroundTheme;
@@ -422,7 +435,13 @@ export function TimelineColumnView({
 
       try {
         await webview.executeJavaScript(
-          buildCleanFilterScript(cleanModeRef.current, mutedKeywordsRef.current, service)
+          buildCleanFilterScript(
+            cleanModeRef.current,
+            mutedKeywordsRef.current,
+            service,
+            alertKeywordsRef.current,
+            accent.hex
+          )
         );
       } catch {
         // Ignore transient script errors during navigation
@@ -729,6 +748,22 @@ export function TimelineColumnView({
         setLightboxExpanded(true);
       } else if (msg === '__MT_MEDIA_LIGHTBOX__:0') {
         setLightboxExpanded(false);
+      } else if (typeof msg === 'string' && msg.startsWith('__MT_KEYWORD_ALERT__:')) {
+        try {
+          const parsed = JSON.parse(
+            msg.slice('__MT_KEYWORD_ALERT__:'.length)
+          ) as { keyword?: string; snippet?: string };
+          if (parsed.keyword) {
+            onKeywordAlertRef.current?.({
+              account,
+              column,
+              keyword: parsed.keyword,
+              snippet: parsed.snippet ?? '',
+            });
+          }
+        } catch {
+          // Ignore malformed alert payload
+        }
       }
     };
 
@@ -949,10 +984,16 @@ export function TimelineColumnView({
     }
     void webview
       .executeJavaScript(
-        buildCleanFilterScript(Boolean(column.cleanMode), mutedKeywords, service)
+        buildCleanFilterScript(
+          Boolean(column.cleanMode),
+          mutedKeywords,
+          service,
+          alertKeywords,
+          accent.hex
+        )
       )
       .catch(() => {});
-  }, [column.cleanMode, mutedKeywords, service, isElectronRuntime]);
+  }, [column.cleanMode, mutedKeywords, alertKeywords, accent.hex, service, isElectronRuntime]);
 
   useEffect(() => {
     if (onlineRecoverSignal === 0 || !isElectronRuntime || !loadErrorRef.current) {

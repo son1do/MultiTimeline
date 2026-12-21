@@ -2381,6 +2381,7 @@ export function App() {
               account={account}
               unreadCounts={unreadByAccount[account.id] ?? { notifications: 0, dm: 0 }}
               mutedKeywords={workspace.mutedKeywords ?? []}
+              alertKeywords={workspace.alertKeywords ?? []}
               urlBookmarks={workspace.urlBookmarks ?? []}
               resolvedTheme={resolvedTheme}
               webviewFontPreset={workspace.webviewFontPreset ?? 'default'}
@@ -2432,6 +2433,24 @@ export function App() {
                   ...prev,
                   [columnId]: { loadMs, updatedAt: Date.now() },
                 }));
+              }}
+              onKeywordAlert={({ account: alertAcc, keyword, snippet }) => {
+                if (dndActive) {
+                  return;
+                }
+                const title = `キーワード検知「${keyword}」(${alertAcc.name})`;
+                const body = snippet || `「${keyword}」を含む新着ポストを検知しました`;
+                if (window.desktop) {
+                  void window.desktop
+                    .showNotification({
+                      title,
+                      body,
+                      silent: notificationPreferences.silentNotifications,
+                      accountId: alertAcc.id,
+                      kind: 'notifications',
+                    })
+                    .catch(() => {});
+                }
               }}
               onDragStartColumn={setDraggingColumnId}
               onDragOverColumn={(columnId, edge) => {
@@ -2646,6 +2665,7 @@ export function App() {
           }
         }
         mutedKeywords={workspace.mutedKeywords ?? []}
+        alertKeywords={workspace.alertKeywords ?? []}
         notificationPreferences={notificationPreferences}
         onClose={() => setSettingsOpen(false)}
         onSelectTheme={handleSelectTheme}
@@ -2729,6 +2749,16 @@ export function App() {
           );
         }}
         onUpdateMutedKeywords={handleUpdateMutedKeywords}
+        onUpdateAlertKeywords={(keywords) => {
+          setWorkspace((prev) =>
+            prev ? { ...prev, alertKeywords: keywords } : prev
+          );
+          showToast(
+            keywords.length > 0
+              ? `キーワードアラートを ${keywords.length} 件更新しました`
+              : 'キーワードアラートをクリアしました'
+          );
+        }}
         onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
         onExportWorkspace={handleExportWorkspace}
         onImportWorkspace={handleImportWorkspace}

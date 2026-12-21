@@ -219,12 +219,17 @@ export function buildReadOnlyKeyGuardScript(
 export function buildCleanFilterScript(
   enabled: boolean,
   keywords: string[],
-  service: ServiceKind = 'x'
+  service: ServiceKind = 'x',
+  alertKeywords: string[] = [],
+  accentHex = '#60a5fa'
 ): string {
   const normalizedKeywords = keywords
     .map((k) => k.trim().toLowerCase())
     .filter((k) => k.length > 0);
-  const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}`;
+  const normalizedAlerts = alertKeywords
+    .map((k) => k.trim())
+    .filter((k) => k.length > 0);
+  const sig = `${service}:${enabled ? '1' : '0'}:${normalizedKeywords.join('|')}#${normalizedAlerts.map((k) => k.toLowerCase()).join('|')}`;
   const cellSelector =
     service === 'x'
       ? '[data-testid="cellInnerDiv"]'
@@ -249,68 +254,72 @@ export function buildCleanFilterScript(
   window.__mtCleanFilterConfig = {
     enabled: ${enabled ? 'true' : 'false'},
     keywords: ${JSON.stringify(normalizedKeywords)},
+    alerts: ${JSON.stringify(normalizedAlerts)},
+    accentHex: ${JSON.stringify(accentHex)},
     sig: ${JSON.stringify(sig)},
     isX: ${service === 'x' ? 'true' : 'false'},
     isReddit: ${service === 'reddit' ? 'true' : 'false'},
     cellSelector: ${JSON.stringify(cellSelector)},
     textSelector: ${JSON.stringify(textSelector)},
   };
+  if (!(window.__mtAlertedPostKeys instanceof Set)) {
+    window.__mtAlertedPostKeys = new Set();
+  }
 
   const applyFilter = () => {
     const cfg = window.__mtCleanFilterConfig;
+    const isInitialSeed = !window.__mtAlertSeeded;
     const cells = document.querySelectorAll(cfg.cellSelector);
     for (const cell of cells) {
       if (cell.getAttribute('data-mt-filter-sig') === cfg.sig) {
         continue;
       }
 
-      if (!cfg.enabled) {
-        if (cell.getAttribute('data-mt-hidden') === '1') {
-          cell.style.display = '';
-          cell.removeAttribute('data-mt-hidden');
-        }
-        cell.setAttribute('data-mt-filter-sig', cfg.sig);
-        continue;
-      }
-
       let shouldHide = false;
-
-      if (cfg.isX) {
-        shouldHide = Boolean(cell.querySelector('[data-testid="placementTracking"]'));
-        if (!shouldHide) {
-          const spans = cell.querySelectorAll('span');
-          for (const span of spans) {
-            const text = (span.textContent || '').trim();
-            if (
-              text === '広告' ||
-              text === 'プロモーション' ||
-              text === 'Promoted' ||
-              text === 'Ad'
-            ) {
-              shouldHide = true;
-              break;
-            }
-          }
-        }
-      } else if (cfg.isReddit) {
-        shouldHide =
-          cell.tagName === 'SHREDDIT-AD-POST' ||
-          Boolean(cell.querySelector('shreddit-ad-post'));
-      }
-
-      if (!shouldHide && cfg.keywords.length > 0) {
+      let combinedText = '';
+      const readCombinedText = () => {
+        if (combinedText) return combinedText;
         const textNodes = cell.querySelectorAll(cfg.textSelector);
-        const combinedText =
+        combinedText =
           textNodes.length > 0
             ? Array.from(textNodes)
                 .map((n) => n.textContent || '')
                 .join(' ')
             : cell.textContent || '';
-        const lower = combinedText.toLowerCase();
-        for (const kw of cfg.keywords) {
-          if (lower.includes(kw)) {
-            shouldHide = true;
-            break;
+        return combinedText;
+      };
+
+      if (cfg.enabled) {
+        if (cfg.isX) {
+          shouldHide = Boolean(cell.querySelector('[data-testid="placementTracking"]'));
+          if (!shouldHide) {
+            const spans = cell.querySelectorAll('span');
+            for (const span of spans) {
+              const text = (span.textContent || '').trim();
+              if (
+                text === '広告' ||
+                text === 'プロモーション' ||
+                text === 'Promoted' ||
+                text === 'Ad'
+              ) {
+                shouldHide = true;
+                break;
+              }
+            }
+          }
+        } else if (cfg.isReddit) {
+          shouldHide =
+            cell.tagName === 'SHREDDIT-AD-POST' ||
+            Boolean(cell.querySelector('shreddit-ad-post'));
+        }
+
+        if (!shouldHide && cfg.keywords.length > 0) {
+          const lower = readCombinedText().toLowerCase();
+          for (const kw of cfg.keywords) {
+            if (lower.includes(kw)) {
+              shouldHide = true;
+              break;
+            }
           }
         }
       }
@@ -322,8 +331,51 @@ export function buildCleanFilterScript(
         cell.style.display = '';
         cell.removeAttribute('data-mt-hidden');
       }
+
+      if (!shouldHide && cfg.alerts.length > 0) {
+        const rawText = readCombinedText().replace(/\\s+/g, ' ').trim();
+        const lower = rawText.toLowerCase();
+        let matchedAlert = '';
+        for (const alertKw of cfg.alerts) {
+          if (lower.includes(alertKw.toLowerCase())) {
+            matchedAlert = alertKw;
+            break;
+          }
+        }
+        if (matchedAlert) {
+          cell.style.boxShadow = 'inset 3px 0 0 ' + cfg.accentHex;
+          cell.style.backgroundColor = 'color-mix(in srgb, ' + cfg.accentHex + ' 10%, transparent)';
+          cell.setAttribute('data-mt-alert-hit', matchedAlert);
+          const link = cell.querySelector('a[href*="/status/"], a[href*="/post/"]');
+          const postKey =
+            (link && link.getAttribute('href')) ||
+            (matchedAlert.toLowerCase() + ':' + rawText.slice(0, 48));
+          if (!window.__mtAlertedPostKeys.has(postKey)) {
+            window.__mtAlertedPostKeys.add(postKey);
+            if (!isInitialSeed) {
+              console.debug(
+                '__MT_KEYWORD_ALERT__:' +
+                  JSON.stringify({
+                    keyword: matchedAlert,
+                    snippet: rawText.slice(0, 120),
+                  })
+              );
+            }
+          }
+        } else if (cell.hasAttribute('data-mt-alert-hit')) {
+          cell.style.boxShadow = '';
+          cell.style.backgroundColor = '';
+          cell.removeAttribute('data-mt-alert-hit');
+        }
+      } else if (cell.hasAttribute('data-mt-alert-hit')) {
+        cell.style.boxShadow = '';
+        cell.style.backgroundColor = '';
+        cell.removeAttribute('data-mt-alert-hit');
+      }
+
       cell.setAttribute('data-mt-filter-sig', cfg.sig);
     }
+    window.__mtAlertSeeded = true;
   };
 
   if (!window.__mtCleanFilterObserver) {
