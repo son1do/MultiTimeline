@@ -10,6 +10,10 @@ on:
         description: "Medium / Low のセキュリティアラートも内容を見て安全修正対象に含める"
         type: boolean
         default: true
+      fix_high_deps:
+        description: "High 以上の依存脆弱性（npm audit fix 非破壊修正のみ）も自動修正する"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -98,6 +102,7 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_AUTOFIX_MODEL || 'gemini-4-hydrogen' }}
           PACKAGE_MANAGER: npm
           INCLUDE_MEDIUM_LOW: ${{ inputs.include_medium_low != '' && inputs.include_medium_low || 'true' }}
+          FIX_HIGH_DEPS: ${{ inputs.fix_high_deps != '' && inputs.fix_high_deps || 'true' }}
         run: node scripts/security-autofix.mjs
 
       - name: Create security autofix branch, Pull Request, and request review

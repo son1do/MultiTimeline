@@ -320,14 +320,107 @@ async function askGeminiForSecurityPlan({ apiKey, alerts, sourceContext, previou
   throw lastError ?? new Error("すべての Gemini モデル呼び出しに失敗しました。");
 }
 
+function readNpmHighCriticalCount() {
+  const res = spawnSync("npm", ["audit", "--json"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  try {
+    const parsed = JSON.parse(res.stdout || "{}");
+    const v = parsed?.metadata?.vulnerabilities ?? {};
+    return {
+      critical: Number(v.critical ?? 0),
+      high: Number(v.high ?? 0),
+    };
+  } catch {
+    return { critical: 0, high: 0 };
+  }
+}
+
+function repairHighDependencyVulnerabilities(pm) {
+  if (pm !== "npm" || !fs.existsSync("package-lock.json")) {
+    return { repaired: false, summary: "", touched: [] };
+  }
+  const before = readNpmHighCriticalCount();
+  const beforeTotal = before.critical + before.high;
+  if (beforeTotal === 0) {
+    return { repaired: false, summary: "", touched: [] };
+  }
+
+  console.log(
+    `[security-autofix] Detected ${beforeTotal} High/Critical npm vulnerabilities (critical=${before.critical}, high=${before.high}); running non-breaking npm audit fix...`
+  );
+  // --force は破壊的ダウングレードを起こすため絶対に使用しない
+  spawnSync("npm", ["audit", "fix", "--no-fund"], {
+    encoding: "utf8",
+    stdio: "inherit",
+  });
+
+  const statusRes = spawnSync(
+    "git",
+    ["status", "--porcelain", "package-lock.json", "package.json"],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+  );
+  const touched = (statusRes.stdout || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim().split(/\s+/).pop())
+    .filter(Boolean);
+
+  if (touched.length === 0) {
+    return { repaired: false, summary: "", touched: [] };
+  }
+
+  const after = readNpmHighCriticalCount();
+  const afterTotal = after.critical + after.high;
+  if (afterTotal >= beforeTotal) {
+    rollbackTouchedFiles(touched);
+    return { repaired: false, summary: "", touched: [] };
+  }
+
+  return {
+    repaired: true,
+    summary: `npm audit fix (High/Critical: ${beforeTotal} -> ${afterTotal})`,
+    touched,
+  };
+}
+
 async function main() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const ghToken = process.env.GITHUB_TOKEN?.trim();
   const repo = process.env.GITHUB_REPOSITORY?.trim();
   const defaultBranch = process.env.DEFAULT_BRANCH?.trim() || "main";
   const includeMediumLow = process.env.INCLUDE_MEDIUM_LOW !== "false";
+  const fixHighDeps = process.env.FIX_HIGH_DEPS !== "false";
+
+  const pm = detectPackageManager();
+  const verifySteps = resolveVerifyCommands(pm);
+
+  let depResult = { repaired: false, summary: "", touched: [] };
+  if (fixHighDeps) {
+    depResult = repairHighDependencyVulnerabilities(pm);
+    if (depResult.repaired) {
+      const depVerify = runVerification(verifySteps);
+      if (!depVerify.ok) {
+        console.warn(
+          `[security-autofix] Verification failed after npm audit fix on ${depVerify.failedStep}; rolling back lockfile changes.`
+        );
+        rollbackTouchedFiles(depResult.touched);
+        depResult = { repaired: false, summary: "", touched: [] };
+      }
+    }
+  }
 
   if (!apiKey || !ghToken || !repo) {
+    if (depResult.repaired) {
+      setGitHubOutput("fixed", "true");
+      setGitHubOutput("commit_message", "fix high severity npm dependency vulnerabilities");
+      setGitHubOutput("reason", `非破壊的な npm audit fix で High 以上の依存脆弱性を修正しました（${depResult.summary}）`);
+      setGitHubOutput("fixed_alerts", depResult.summary);
+      setGitHubOutput("skipped_alerts", "");
+      setGitHubOutput("touched_files", depResult.touched.join(", "));
+      setGitHubOutput("verified_steps", verifySteps.map((s) => s.name).join(", ") || "none");
+      return;
+    }
     console.log("必須環境変数（GEMINI_API_KEY / GITHUB_TOKEN / GITHUB_REPOSITORY）が未設定のためスキップします。");
     setGitHubOutput("fixed", "false");
     return;
@@ -341,21 +434,39 @@ async function main() {
   });
 
   if (alerts.length === 0) {
-    console.log("修正対象のオープンな CodeQL セキュリティアラートはありません。");
-    appendStepSummary("### ✅ CodeQL Security Auto-Fix: 対象アラートなし\nオープンな Critical / High（および対象 Medium / Low）アラートはありませんでした。");
+    if (depResult.repaired) {
+      setGitHubOutput("fixed", "true");
+      setGitHubOutput("commit_message", "fix high severity npm dependency vulnerabilities");
+      setGitHubOutput("reason", `非破壊的な npm audit fix で High 以上の依存脆弱性を修正しました（${depResult.summary}）`);
+      setGitHubOutput("fixed_alerts", depResult.summary);
+      setGitHubOutput("skipped_alerts", "");
+      setGitHubOutput("touched_files", depResult.touched.join(", "));
+      setGitHubOutput("verified_steps", verifySteps.map((s) => s.name).join(", ") || "none");
+      return;
+    }
+    console.log("修正対象のオープンな CodeQL / 依存脆弱性アラートはありません。");
+    appendStepSummary("### ✅ Security Auto-Fix: 対象アラートなし\nオープンな CodeQL（Critical / High / 対象 Medium・Low）および High 以上の依存脆弱性はありませんでした。");
     setGitHubOutput("fixed", "false");
     return;
   }
 
   const sourceContext = buildSourceContexts(alerts);
   if (!sourceContext.trim()) {
+    if (depResult.repaired) {
+      setGitHubOutput("fixed", "true");
+      setGitHubOutput("commit_message", "fix high severity npm dependency vulnerabilities");
+      setGitHubOutput("reason", `非破壊的な npm audit fix で High 以上の依存脆弱性を修正しました（${depResult.summary}）`);
+      setGitHubOutput("fixed_alerts", depResult.summary);
+      setGitHubOutput("skipped_alerts", "");
+      setGitHubOutput("touched_files", depResult.touched.join(", "));
+      setGitHubOutput("verified_steps", verifySteps.map((s) => s.name).join(", ") || "none");
+      return;
+    }
     console.log("編集許可対象のソースファイルに該当するアラートがありませんでした。");
     setGitHubOutput("fixed", "false");
     return;
   }
 
-  const pm = detectPackageManager();
-  const verifySteps = resolveVerifyCommands(pm);
   let previousFailure = "";
 
   for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
@@ -368,6 +479,16 @@ async function main() {
     });
 
     if (!Array.isArray(plan.edits) || plan.edits.length === 0) {
+      if (depResult.repaired) {
+        setGitHubOutput("fixed", "true");
+        setGitHubOutput("commit_message", "fix high severity npm dependency vulnerabilities");
+        setGitHubOutput("reason", `非破壊的な npm audit fix で High 以上の依存脆弱性を修正しました（${depResult.summary}）`);
+        setGitHubOutput("fixed_alerts", depResult.summary);
+        setGitHubOutput("skipped_alerts", (plan.skipped_alerts ?? []).join(" / "));
+        setGitHubOutput("touched_files", depResult.touched.join(", "));
+        setGitHubOutput("verified_steps", verifySteps.map((s) => s.name).join(", ") || "none");
+        return;
+      }
       console.log("Gemini により修正不要（すべて見送り）と判断されました。");
       appendStepSummary(
         `### ℹ️ CodeQL Security Auto-Fix: 修正見送り\n${(plan.skipped_alerts ?? []).join("\n") || "実害のある自動修正対象がありませんでした。"}`
@@ -386,12 +507,22 @@ async function main() {
 
     const verify = runVerification(verifySteps);
     if (verify.ok) {
+      const allFixedAlerts = [
+        ...(depResult.repaired ? [depResult.summary] : []),
+        ...(plan.fixed_alerts ?? []),
+      ];
+      const allTouched = Array.from(new Set([...depResult.touched, ...applied.touched]));
       setGitHubOutput("fixed", "true");
-      setGitHubOutput("commit_message", plan.commit_message || "fix CodeQL security alerts");
-      setGitHubOutput("reason", plan.reason || "CodeQL セキュリティアラートを自動修正しました");
-      setGitHubOutput("fixed_alerts", (plan.fixed_alerts ?? []).join(" / "));
+      setGitHubOutput("commit_message", plan.commit_message || "fix CodeQL and dependency security alerts");
+      setGitHubOutput(
+        "reason",
+        depResult.repaired
+          ? `${plan.reason || "CodeQL セキュリティアラートを修正しました"}（＋ ${depResult.summary}）`
+          : plan.reason || "CodeQL セキュリティアラートを自動修正しました"
+      );
+      setGitHubOutput("fixed_alerts", allFixedAlerts.join(" / "));
       setGitHubOutput("skipped_alerts", (plan.skipped_alerts ?? []).join(" / "));
-      setGitHubOutput("touched_files", applied.touched.join(", "));
+      setGitHubOutput("touched_files", allTouched.join(", "));
       setGitHubOutput("verified_steps", verify.passed.join(", ") || "none");
       return;
     }
@@ -399,6 +530,17 @@ async function main() {
     rollbackTouchedFiles(applied.touched);
     previousFailure = `検証ステップ "${verify.failedStep}" が失敗:\n${verify.output}`;
     console.warn(`[security-autofix] Round ${round} verification failed on ${verify.failedStep}`);
+  }
+
+  if (depResult.repaired) {
+    setGitHubOutput("fixed", "true");
+    setGitHubOutput("commit_message", "fix high severity npm dependency vulnerabilities");
+    setGitHubOutput("reason", `CodeQL 自動修正は検証失敗のため見送り、非破壊的な npm audit fix のみ適用しました（${depResult.summary}）`);
+    setGitHubOutput("fixed_alerts", depResult.summary);
+    setGitHubOutput("skipped_alerts", "CodeQL 自動修正は検証失敗によりロールバック");
+    setGitHubOutput("touched_files", depResult.touched.join(", "));
+    setGitHubOutput("verified_steps", verifySteps.map((s) => s.name).join(", ") || "none");
+    return;
   }
 
   appendStepSummary(`### ❌ CodeQL Security Auto-Fix 失敗\n全 ${MAX_FIX_ROUNDS} ラウンドの検証に失敗したためロールバックしました。\n\n\`\`\`\n${previousFailure.slice(-2000)}\n\`\`\``);
