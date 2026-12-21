@@ -41,6 +41,25 @@ export const COMPACT_MODE_CSS = `
   [data-testid="DMDrawer"] {
     display: none !important;
   }
+
+  /* Keep X post action bar compact so View count (analytics) stays visible in narrow columns */
+  article[data-testid="tweet"] [role="group"] {
+    column-gap: 4px !important;
+    max-width: 100% !important;
+  }
+
+  article[data-testid="tweet"] [role="group"] > div {
+    min-width: 0 !important;
+  }
+
+  article[data-testid="tweet"] [role="group"] > div:has(> a[href$="/analytics"]),
+  article[data-testid="tweet"] [role="group"] a[href$="/analytics"] {
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
 `;
 
 export const BLUESKY_COMPACT_MODE_CSS = `
