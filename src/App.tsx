@@ -137,12 +137,15 @@ export function App() {
   }, []);
   const { toastState, showToast, dismissToast } = useToast();
   const { isOffline, onlineRecoverSignal } = useNetworkStatus(showToast);
+  const openSettingsForUpdate = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
   const {
     updateInfo,
     checkingUpdate,
     checkUpdate: handleCheckUpdate,
     openUpdateRelease: handleOpenUpdateRelease,
-  } = useAppUpdate(showToast);
+  } = useAppUpdate(showToast, openSettingsForUpdate);
   const {
     entries: notificationHistory,
     unreadCount: notificationHistoryUnreadCount,
@@ -2390,6 +2393,7 @@ export function App() {
               totalCount={visibleColumns.length}
               isHidden={isHidden}
               sleepWhenHidden={Boolean(workspace.sleepHiddenColumns)}
+              xPassiveRefreshOnly={Boolean(workspace.xPassiveRefreshOnly)}
               isActive={
                 isNarrowWindow && visibleColumns.length > 1
                   ? (visibleColumns.some((c) => c.id === activeColumnId)
@@ -2671,6 +2675,7 @@ export function App() {
         unifyBackgroundTheme={workspace.unifyBackgroundTheme !== false}
         quietColumnHeaders={Boolean(workspace.quietColumnHeaders)}
         sleepHiddenColumns={Boolean(workspace.sleepHiddenColumns)}
+        xPassiveRefreshOnly={Boolean(workspace.xPassiveRefreshOnly)}
         memoryLimitMB={workspace.memoryLimitMB ?? 0}
         dndSchedule={
           workspace.dndSchedule ?? {
@@ -2746,6 +2751,17 @@ export function App() {
             next
               ? '非表示カラムの省メモリ休止をオンにしました'
               : '非表示カラムの省メモリ休止をオフにしました'
+          );
+        }}
+        onToggleXPassiveRefreshOnly={() => {
+          const next = !Boolean(workspace.xPassiveRefreshOnly);
+          setWorkspace((prev) =>
+            prev ? { ...prev, xPassiveRefreshOnly: next } : prev
+          );
+          showToast(
+            next
+              ? 'X の自動更新を「新着バナー待機のみ」に切り替えました'
+              : 'X の自動更新を通常ソフト更新へ戻しました'
           );
         }}
         onChangeMemoryLimitMB={(limitMB) => {

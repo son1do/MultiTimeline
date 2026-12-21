@@ -95,6 +95,41 @@ export const TRY_X_SOFT_REFRESH_SCRIPT = `
 })();
 `;
 
+export const TRY_X_BANNER_ONLY_REFRESH_SCRIPT = `
+(() => {
+  const newPostsPattern =
+    /^(?:show\\s+\\d+\\s+posts?|show\\s+new\\s+posts?|\\d+\\s*件の(?:新しい)?ポストを表示|新しいポストを表示|新着ポストを表示)$/i;
+
+  const pill = document.querySelector('[data-testid="pillLabel"]');
+  if (pill) {
+    const pillButton = pill.closest('button, [role="button"]');
+    if (pillButton instanceof HTMLElement) {
+      pillButton.click();
+      return 'soft-clicked';
+    }
+  }
+
+  const primary = document.querySelector('[data-testid="primaryColumn"]') || document;
+  const candidates = primary.querySelectorAll('button, [role="button"]');
+  for (const el of candidates) {
+    if (!(el instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0 || rect.top < 0 || rect.top > 560) {
+      continue;
+    }
+    const text = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (text && newPostsPattern.test(text)) {
+      el.click();
+      return 'soft-clicked';
+    }
+  }
+
+  return 'noop';
+})();
+`;
+
 export const TRY_BLUESKY_SOFT_REFRESH_SCRIPT = `
 (() => {
   const loadBtn = document.querySelector('[data-testid="loadLatestBtn"]');

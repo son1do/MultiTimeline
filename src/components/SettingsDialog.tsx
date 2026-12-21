@@ -54,6 +54,7 @@ interface SettingsDialogProps {
   unifyBackgroundTheme: boolean;
   quietColumnHeaders: boolean;
   sleepHiddenColumns: boolean;
+  xPassiveRefreshOnly: boolean;
   memoryLimitMB: number;
   dndSchedule: DndSchedule;
   mutedKeywords: string[];
@@ -69,6 +70,7 @@ interface SettingsDialogProps {
   onToggleUnifyBackgroundTheme: () => void;
   onToggleQuietColumnHeaders: () => void;
   onToggleSleepHiddenColumns: () => void;
+  onToggleXPassiveRefreshOnly: () => void;
   onChangeMemoryLimitMB: (limitMB: number) => void;
   onUpdateDndSchedule: (schedule: DndSchedule) => void;
   onUpdateMutedKeywords: (keywords: string[]) => void;
@@ -97,6 +99,7 @@ export function SettingsDialog({
   unifyBackgroundTheme,
   quietColumnHeaders,
   sleepHiddenColumns,
+  xPassiveRefreshOnly,
   memoryLimitMB,
   dndSchedule,
   mutedKeywords,
@@ -112,6 +115,7 @@ export function SettingsDialog({
   onToggleUnifyBackgroundTheme,
   onToggleQuietColumnHeaders,
   onToggleSleepHiddenColumns,
+  onToggleXPassiveRefreshOnly,
   onChangeMemoryLimitMB,
   onUpdateDndSchedule,
   onUpdateMutedKeywords,
@@ -448,6 +452,15 @@ export function SettingsDialog({
                 onChange={onToggleSleepHiddenColumns}
               />
               <span>非表示アカウントのカラムを休止してメモリを節約する（再表示時に再読み込み）</span>
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={xPassiveRefreshOnly}
+                onChange={onToggleXPassiveRefreshOnly}
+              />
+              <span>X の自動更新を「新着バナー待機のみ」にして通信負荷を最小化する</span>
             </label>
 
             {window.desktop && (

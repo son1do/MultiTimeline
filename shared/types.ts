@@ -198,6 +198,7 @@ export interface WorkspaceState {
   unifyBackgroundTheme?: boolean;
   quietColumnHeaders?: boolean;
   sleepHiddenColumns?: boolean;
+  xPassiveRefreshOnly?: boolean;
   memoryLimitMB?: number;
   minimizeToTray?: boolean;
   alwaysOnTop?: boolean;

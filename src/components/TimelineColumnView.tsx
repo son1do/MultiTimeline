@@ -56,6 +56,7 @@ import {
   SCROLL_TO_TOP_SCRIPT,
   TRY_BLUESKY_SOFT_REFRESH_SCRIPT,
   TRY_FEDIVERSE_SOFT_REFRESH_SCRIPT,
+  TRY_X_BANNER_ONLY_REFRESH_SCRIPT,
   TRY_X_SOFT_REFRESH_SCRIPT,
 } from '../lib/webviewScripts';
 import { ServiceGlyph } from './ServiceGlyph';
@@ -75,10 +76,35 @@ import { useColumnResize } from '../hooks/useColumnResize';
 import { recordDiagnosticEvent } from '../lib/diagnosticsLog';
 
 const SERVICE_REFRESH_MIN_GAP_MS = 12_000;
+const IDLE_SLOWDOWN_THRESHOLD_MS = 5 * 60 * 1000;
+const IDLE_SLOWDOWN_MULTIPLIER = 2.5;
 const lastAutoRefreshByService = new Map<ServiceKind, number>();
+let lastUserActivityAt = Date.now();
+let idleActivityListenersAttached = false;
+
+function ensureIdleActivityListeners(): void {
+  if (idleActivityListenersAttached || typeof window === 'undefined') {
+    return;
+  }
+  idleActivityListenersAttached = true;
+  const markActive = () => {
+    lastUserActivityAt = Date.now();
+  };
+  window.addEventListener('pointerdown', markActive, { passive: true, capture: true });
+  window.addEventListener('keydown', markActive, { passive: true, capture: true });
+  window.addEventListener('wheel', markActive, { passive: true, capture: true });
+  window.addEventListener('focus', markActive, { passive: true });
+}
+
+function getIdleMultiplier(): number {
+  return Date.now() - lastUserActivityAt >= IDLE_SLOWDOWN_THRESHOLD_MS
+    ? IDLE_SLOWDOWN_MULTIPLIER
+    : 1;
+}
 
 function computeJitteredIntervalMs(baseSec: number, backoffFactor: number): number {
-  const scaledMs = baseSec * 1000 * Math.max(1, Math.min(4, backoffFactor));
+  const scaledMs =
+    baseSec * 1000 * Math.max(1, Math.min(4, backoffFactor)) * getIdleMultiplier();
   // Apply +/-18% natural jitter to avoid robotic fixed-interval access patterns
   const jitterMultiplier = 0.82 + Math.random() * 0.36;
   return Math.max(20_000, Math.round(scaledMs * jitterMultiplier));
@@ -98,6 +124,7 @@ interface TimelineColumnViewProps {
   totalCount: number;
   isHidden: boolean;
   sleepWhenHidden: boolean;
+  xPassiveRefreshOnly?: boolean;
   isActive: boolean;
   isHighlighted: boolean;
   isRemoving: boolean;
@@ -159,6 +186,7 @@ export function TimelineColumnView({
   totalCount,
   isHidden,
   sleepWhenHidden,
+  xPassiveRefreshOnly = false,
   isActive,
   isHighlighted,
   isRemoving,
@@ -1015,17 +1043,23 @@ export function TimelineColumnView({
     if (onlineRecoverSignal === 0 || !isElectronRuntime || !loadErrorRef.current) {
       return;
     }
-    const webview = webviewRef.current;
-    if (!webview) {
-      return;
-    }
-    setLoadError(null);
-    try {
-      webview.reload();
-    } catch {
-      // Ignore transient reload error
-    }
-  }, [onlineRecoverSignal, isElectronRuntime]);
+    const delayMs = Math.min(4500, index * 500);
+    const timer = window.setTimeout(() => {
+      const webview = webviewRef.current;
+      if (!webview || !loadErrorRef.current) {
+        return;
+      }
+      setLoadError(null);
+      try {
+        webview.reload();
+      } catch {
+        // Ignore transient reload error
+      }
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [onlineRecoverSignal, isElectronRuntime, index]);
 
   const autoRefreshSecRef = useRef(column.autoRefreshSec);
   autoRefreshSecRef.current = column.autoRefreshSec;
@@ -1070,7 +1104,11 @@ export function TimelineColumnView({
         }
         autoRefreshBackoffRef.current = 1;
         if (service === 'x') {
-          return webview.executeJavaScript(TRY_X_SOFT_REFRESH_SCRIPT);
+          return webview.executeJavaScript(
+            xPassiveRefreshOnly
+              ? TRY_X_BANNER_ONLY_REFRESH_SCRIPT
+              : TRY_X_SOFT_REFRESH_SCRIPT
+          );
         }
         if (service === 'bluesky') {
           return webview.executeJavaScript(TRY_BLUESKY_SOFT_REFRESH_SCRIPT);
@@ -1108,6 +1146,7 @@ export function TimelineColumnView({
   }, [scrollTopSignal]);
 
   useEffect(() => {
+    ensureIdleActivityListeners();
     if (column.autoRefreshSec <= 0) {
       nextAutoRefreshAtRef.current = null;
       autoRefreshBackoffRef.current = 1;
