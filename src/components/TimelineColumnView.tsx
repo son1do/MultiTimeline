@@ -1362,7 +1362,40 @@ export function TimelineColumnView({
         style={{ backgroundColor: accent.hex }}
       />
 
-      <header className="column-header" onContextMenu={handleHeaderContextMenu}>
+      <header
+        className="column-header"
+        onContextMenu={handleHeaderContextMenu}
+        onDoubleClick={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (
+            target?.closest(
+              'button, select, input, a, .column-drag-handle, .column-color-dot'
+            )
+          ) {
+            return;
+          }
+          if (!isElectronRuntime || !webviewRef.current) {
+            return;
+          }
+          void webviewRef.current
+            .executeJavaScript(
+              `(() => {
+                const y = typeof window.scrollY === 'number' ? window.scrollY : 0;
+                if (y > 24) {
+                  window.__mtHeaderDblClickReturnY = y;
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else if (typeof window.__mtHeaderDblClickReturnY === 'number' && window.__mtHeaderDblClickReturnY > 24) {
+                  const backY = window.__mtHeaderDblClickReturnY;
+                  window.__mtHeaderDblClickReturnY = 0;
+                  window.scrollTo({ top: backY, behavior: 'smooth' });
+                } else {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              })();`
+            )
+            .catch(() => {});
+        }}
+      >
         <div className="column-identity">
           <span
             className="column-drag-handle"

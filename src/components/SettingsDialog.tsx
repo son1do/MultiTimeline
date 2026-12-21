@@ -58,6 +58,9 @@ interface SettingsDialogProps {
   onClose: () => void;
   onSelectTheme: (theme: ThemeMode) => void;
   onSelectWebViewFontPreset: (preset: WebViewFontPreset) => void;
+  onFitColumnsToViewport: () => void;
+  onUniformColumnWidth: (width: number) => void;
+  onApplyZoomAllColumns: (zoomFactor: number) => void;
   onToggleMinimizeToTray: () => void;
   onToggleUnifyBackgroundTheme: () => void;
   onToggleQuietColumnHeaders: () => void;
@@ -92,6 +95,9 @@ export function SettingsDialog({
   onClose,
   onSelectTheme,
   onSelectWebViewFontPreset,
+  onFitColumnsToViewport,
+  onUniformColumnWidth,
+  onApplyZoomAllColumns,
   onToggleMinimizeToTray,
   onToggleUnifyBackgroundTheme,
   onToggleQuietColumnHeaders,
@@ -648,6 +654,70 @@ export function SettingsDialog({
                 <option value="meiryo">メイリオ（Meiryo）</option>
                 <option value="system-sans">システムサンセリフ</option>
               </select>
+            </div>
+          </div>
+
+          <span className="pref-section-title" style={{ marginTop: '14px' }}>
+            カラム幅・ズームの一括調整
+          </span>
+          <div className="pref-card">
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">カラム幅を一括整列</span>
+                <span className="field-hint">
+                  表示中カラムを画面幅へ均等フィット、または定型幅へ揃えます。
+                </span>
+              </div>
+              <div className="pref-actions-inline">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    onFitColumnsToViewport();
+                    setStatusMessage('表示中のカラムを画面幅へ均等フィットしました');
+                  }}
+                >
+                  画面に均等フィット
+                </button>
+                {[360, 420, 500].map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      onUniformColumnWidth(w);
+                      setStatusMessage(`全カラム幅を ${w}px に揃えました`);
+                    }}
+                  >
+                    {w}px
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="pref-row">
+              <div className="pref-row-copy">
+                <span className="pref-row-label">全カラムのズーム倍率を一括同期</span>
+                <span className="field-hint">
+                  すべてのカラムに同じ文字・表示倍率をまとめて適用します。
+                </span>
+              </div>
+              <div className="pref-actions-inline">
+                {[0.8, 0.9, 1, 1.1, 1.2].map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      onApplyZoomAllColumns(z);
+                      setStatusMessage(
+                        `全カラムのズーム倍率を ${Math.round(z * 100)}% に統一しました`
+                      );
+                    }}
+                  >
+                    {Math.round(z * 100)}%
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </section>

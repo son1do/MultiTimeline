@@ -100,6 +100,9 @@ export function App() {
   const [accountManagerOpen, setAccountManagerOpen] = useState(false);
   const [presetManagerOpen, setPresetManagerOpen] = useState(false);
   const [quickPostOpen, setQuickPostOpen] = useState(false);
+  const [pendingQuickPostDraft, setPendingQuickPostDraft] = useState<string | null>(
+    null
+  );
   const [crossSearchOpen, setCrossSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -651,22 +654,121 @@ export function App() {
     );
   }, []);
 
+  const deckScrollSaveTimerRef = useRef<number | null>(null);
+  const lastRestoredPresetRef = useRef<string | null>(null);
+  const activeColumnIdRef = useRef<string | null>(null);
+  activeColumnIdRef.current = activeColumnId;
+
+  const persistDeckScrollPosition = useCallback(
+    (presetId: string, scrollLeft: number, currentActiveColId: string | null) => {
+      if (!presetId) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem('multitimeline:deck-scroll-by-preset');
+        const map = (raw ? JSON.parse(raw) : {}) as Record<
+          string,
+          { scrollLeft: number; activeColumnId?: string | null }
+        >;
+        map[presetId] = {
+          scrollLeft: Math.max(0, Math.round(scrollLeft)),
+          activeColumnId: currentActiveColId,
+        };
+        window.localStorage.setItem(
+          'multitimeline:deck-scroll-by-preset',
+          JSON.stringify(map)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     const stage = deckStageRef.current;
     if (!stage) {
       return;
     }
+    const currentPresetId =
+      workspace?.activePresetId ?? workspace?.presets?.[0]?.id ?? '';
+    const handleScroll = () => {
+      updateScrollFade();
+      if (!currentPresetId) {
+        return;
+      }
+      if (deckScrollSaveTimerRef.current !== null) {
+        window.clearTimeout(deckScrollSaveTimerRef.current);
+      }
+      const nextScrollLeft = stage.scrollLeft;
+      deckScrollSaveTimerRef.current = window.setTimeout(() => {
+        deckScrollSaveTimerRef.current = null;
+        persistDeckScrollPosition(
+          currentPresetId,
+          nextScrollLeft,
+          activeColumnIdRef.current
+        );
+      }, 150);
+    };
     updateScrollFade();
     const observer = new ResizeObserver(() => {
       updateScrollFade();
     });
     observer.observe(stage);
-    stage.addEventListener('scroll', updateScrollFade, { passive: true });
+    stage.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       observer.disconnect();
-      stage.removeEventListener('scroll', updateScrollFade);
+      stage.removeEventListener('scroll', handleScroll);
+      if (deckScrollSaveTimerRef.current !== null) {
+        window.clearTimeout(deckScrollSaveTimerRef.current);
+        deckScrollSaveTimerRef.current = null;
+      }
     };
-  }, [updateScrollFade, workspace, hiddenAccountIds]);
+  }, [updateScrollFade, persistDeckScrollPosition, workspace, hiddenAccountIds]);
+
+  useEffect(() => {
+    if (!workspace) {
+      return;
+    }
+    const currentPresetId =
+      workspace.activePresetId ?? workspace.presets?.[0]?.id ?? '';
+    if (!currentPresetId || lastRestoredPresetRef.current === currentPresetId) {
+      return;
+    }
+    lastRestoredPresetRef.current = currentPresetId;
+    try {
+      const raw = window.localStorage.getItem('multitimeline:deck-scroll-by-preset');
+      if (!raw) {
+        return;
+      }
+      const map = JSON.parse(raw) as Record<
+        string,
+        { scrollLeft?: number; activeColumnId?: string | null }
+      >;
+      const saved = map[currentPresetId];
+      if (!saved) {
+        return;
+      }
+      if (
+        saved.activeColumnId &&
+        workspace.columns.some((c) => c.id === saved.activeColumnId)
+      ) {
+        setActiveColumnId(saved.activeColumnId);
+      }
+      if (typeof saved.scrollLeft === 'number' && saved.scrollLeft > 0) {
+        const targetLeft = saved.scrollLeft;
+        window.requestAnimationFrame(() => {
+          const stage = deckStageRef.current;
+          if (stage) {
+            stage.scrollLeft = targetLeft;
+            updateScrollFade();
+          }
+        });
+      }
+    } catch {
+      // Ignore malformed stored scroll state
+    }
+  }, [workspace, updateScrollFade]);
 
   useAppShortcuts(executeShortcut);
 
@@ -1836,7 +1938,11 @@ export function App() {
             return;
           }
           const types = Array.from(event.dataTransfer.types);
-          if (types.includes('text/uri-list') || types.includes('text/plain')) {
+          if (
+            types.includes('text/uri-list') ||
+            types.includes('text/plain') ||
+            types.includes('Files')
+          ) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
             if (!externalUrlDropActive) {
@@ -1856,6 +1962,22 @@ export function App() {
           }
           const droppedUrl = extractDroppedUrl(event.dataTransfer);
           if (!droppedUrl) {
+            const plainText = event.dataTransfer.getData('text/plain').trim();
+            const droppedFiles = Array.from(event.dataTransfer.files ?? []);
+            const imageNames = droppedFiles
+              .filter((f) => f.type.startsWith('image/'))
+              .map((f) => f.name);
+            if (plainText || imageNames.length > 0) {
+              event.preventDefault();
+              const draft = plainText || imageNames.map((n) => `[画像: ${n}]`).join(' ');
+              setPendingQuickPostDraft(draft);
+              setQuickPostOpen(true);
+              showToast(
+                imageNames.length > 0
+                  ? 'ドロップした画像メモをクイックポストへ開きました'
+                  : 'ドロップしたテキストをクイックポストへ読み込みました'
+              );
+            }
             return;
           }
           event.preventDefault();
@@ -1901,7 +2023,7 @@ export function App() {
       >
         {externalUrlDropActive && (
           <div className="deck-url-drop-banner" aria-live="polite">
-            URL をドロップして対応アカウントの新規カラムで開く
+            URL は新規カラムで開く / テキスト・画像はクイックポストへ流し込む
           </div>
         )}
         <div
@@ -2247,6 +2369,8 @@ export function App() {
       <QuickPostDialog
         open={quickPostOpen}
         accounts={workspace.accounts}
+        initialDraft={pendingQuickPostDraft}
+        onClearInitialDraft={() => setPendingQuickPostDraft(null)}
         onClose={() => setQuickPostOpen(false)}
         onLaunchCompose={handleLaunchCompose}
       />
@@ -2275,6 +2399,50 @@ export function App() {
             prev ? { ...prev, webviewFontPreset: preset } : prev
           );
           showToast('タイムラインの統一フォントを変更しました');
+        }}
+        onFitColumnsToViewport={() => {
+          const stageWidth = deckStageRef.current?.clientWidth ?? window.innerWidth;
+          const visibleCount = Math.max(1, visibleColumns.length);
+          const fitWidth = Math.min(
+            760,
+            Math.max(320, Math.floor(stageWidth / visibleCount))
+          );
+          const visibleIds = new Set(visibleColumns.map((c) => c.id));
+          setWorkspace((prev) =>
+            prev
+              ? withUpdatedColumns(
+                  prev,
+                  prev.columns.map((col) =>
+                    visibleIds.has(col.id) ? { ...col, width: fitWidth } : col
+                  )
+                )
+              : prev
+          );
+          showToast(`表示中の ${visibleCount} カラムを ${fitWidth}px に均等フィットしました`);
+        }}
+        onUniformColumnWidth={(width) => {
+          const clamped = Math.min(760, Math.max(320, width));
+          setWorkspace((prev) =>
+            prev
+              ? withUpdatedColumns(
+                  prev,
+                  prev.columns.map((col) => ({ ...col, width: clamped }))
+                )
+              : prev
+          );
+          showToast(`全カラムの幅を ${clamped}px に揃えました`);
+        }}
+        onApplyZoomAllColumns={(zoomFactor) => {
+          const clamped = Math.min(1.3, Math.max(0.75, zoomFactor));
+          setWorkspace((prev) =>
+            prev
+              ? withUpdatedColumns(
+                  prev,
+                  prev.columns.map((col) => ({ ...col, zoomFactor: clamped }))
+                )
+              : prev
+          );
+          showToast(`全カラムのズーム倍率を ${Math.round(clamped * 100)}% に統一しました`);
         }}
         onToggleMinimizeToTray={handleToggleMinimizeToTray}
         onToggleUnifyBackgroundTheme={handleToggleUnifyBackgroundTheme}
