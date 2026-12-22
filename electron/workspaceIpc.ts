@@ -247,6 +247,40 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
     }
   );
 
+async function buildWorkspaceDiffDetail(
+  currentPath: string,
+  nextState: WorkspaceState
+): Promise<string> {
+  const summaryLine = `アカウント: ${nextState.accounts.length} 件 / カラム: ${nextState.columns.length} 件 / プリセット: ${(nextState.presets ?? []).length} 件`;
+  const lines: string[] = [summaryLine];
+  try {
+    const rawCurrent = await fs.readFile(currentPath, 'utf-8');
+    const currentState = JSON.parse(rawCurrent) as Partial<WorkspaceState>;
+    const curAccNames = new Set(
+      (currentState.accounts ?? []).map((a) => a.name).filter(Boolean)
+    );
+    const nextAccNames = new Set(
+      nextState.accounts.map((a) => a.name).filter(Boolean)
+    );
+    const addedAcc = Array.from(nextAccNames).filter((n) => !curAccNames.has(n));
+    const removedAcc = Array.from(curAccNames).filter((n) => !nextAccNames.has(n));
+    if (addedAcc.length > 0) {
+      lines.push(`＋追加アカウント: ${addedAcc.slice(0, 5).join(', ')}${addedAcc.length > 5 ? ' …' : ''}`);
+    }
+    if (removedAcc.length > 0) {
+      lines.push(`－削除アカウント: ${removedAcc.slice(0, 5).join(', ')}${removedAcc.length > 5 ? ' …' : ''}`);
+    }
+    const presetNames = (nextState.presets ?? []).map((p) => p.name).filter(Boolean);
+    if (presetNames.length > 0) {
+      lines.push(`プリセット: ${presetNames.slice(0, 5).join(', ')}${presetNames.length > 5 ? ' …' : ''}`);
+    }
+  } catch {
+    // Ignore when no previous workspace exists
+  }
+  lines.push('※現在の設定は自動でバックアップされます。');
+  return lines.join('\n');
+}
+
   ipcMain.handle(
     'workspace:importEncrypted',
     async (_event, password: string): Promise<WorkspaceState | null> => {
@@ -267,11 +301,12 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         Array.isArray(parsed.accounts) &&
         Array.isArray(parsed.columns)
       ) {
+        const confirmDetail = await buildWorkspaceDiffDetail(ctx.getWorkspacePath(), parsed);
         const confirm = await dialog.showMessageBox({
           type: 'question',
           title: '暗号化バックアップのインポート確認',
           message: 'この暗号化バックアップを現在のワークスペースへ適用しますか？',
-          detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
+          detail: confirmDetail,
           buttons: ['インポートして適用', 'キャンセル'],
           defaultId: 0,
           cancelId: 1,
@@ -316,11 +351,12 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
       Array.isArray(parsed.accounts) &&
       Array.isArray(parsed.columns)
     ) {
+      const confirmDetail = await buildWorkspaceDiffDetail(ctx.getWorkspacePath(), parsed);
       const confirm = await dialog.showMessageBox({
         type: 'question',
         title: 'ワークスペース設定のインポート確認',
         message: 'この設定ファイルを現在のワークスペースへ適用しますか？',
-        detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
+        detail: confirmDetail,
         buttons: ['インポートして適用', 'キャンセル'],
         defaultId: 0,
         cancelId: 1,
@@ -400,11 +436,12 @@ export function registerWorkspaceIpc(ctx: WorkspaceIpcContext): void {
         Array.isArray(parsed.accounts) &&
         Array.isArray(parsed.columns)
       ) {
+        const confirmDetail = await buildWorkspaceDiffDetail(ctx.getWorkspacePath(), parsed);
         const confirm = await dialog.showMessageBox({
           type: 'question',
           title: '自動バックアップの復元確認',
           message: 'この自動バックアップを現在のワークスペースへ復元しますか？',
-          detail: `アカウント: ${parsed.accounts.length} 件 / カラム: ${parsed.columns.length} 件 / プリセット: ${(parsed.presets ?? []).length} 件\n※現在の設定は自動でバックアップされます。`,
+          detail: confirmDetail,
           buttons: ['復元して適用', 'キャンセル'],
           defaultId: 0,
           cancelId: 1,

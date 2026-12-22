@@ -1132,6 +1132,11 @@ export function TimelineColumnView({
     webviewRef.current?.reload();
   }, [reloadSignal]);
 
+  const isTempMuted =
+    typeof column.mutedUntil === 'number' && column.mutedUntil > Date.now();
+  const isTempMutedRef = useRef(isTempMuted);
+  isTempMutedRef.current = isTempMuted;
+
   const runSafeAutoRefresh = () => {
     if (
       !isElectronRuntime ||
@@ -1139,7 +1144,8 @@ export function TimelineColumnView({
       isHiddenRef.current ||
       shouldSuspendRef.current ||
       isOfflineRef.current ||
-      loadErrorRef.current !== null
+      loadErrorRef.current !== null ||
+      isTempMutedRef.current
     ) {
       return;
     }
@@ -1766,6 +1772,17 @@ export function TimelineColumnView({
             </span>
           )}
 
+          {isTempMuted && (
+            <button
+              type="button"
+              className="column-alert-hit-pill"
+              onClick={() => onUpdateColumn(column.id, { mutedUntil: null })}
+              title="30 分間一時ミュート中（自動更新停止・クリックで解除）"
+            >
+              休止中
+            </button>
+          )}
+
           {keywordAlertPill && (
             <span
               className="column-alert-hit-pill"
@@ -2214,6 +2231,7 @@ export function TimelineColumnView({
           x={headerMenu.x}
           y={headerMenu.y}
           readOnly={column.readOnly}
+          isTempMuted={isTempMuted}
           zoomFactor={zoomFactor}
           isExpanded={isExpanded}
           onClose={() => setHeaderMenu(null)}
@@ -2229,6 +2247,11 @@ export function TimelineColumnView({
           }}
           onToggleReadOnly={() =>
             onUpdateColumn(column.id, { readOnly: !column.readOnly })
+          }
+          onToggleTempMute={() =>
+            onUpdateColumn(column.id, {
+              mutedUntil: isTempMuted ? null : Date.now() + 30 * 60 * 1000,
+            })
           }
           onResetZoom={() => applyZoomFactor(1)}
           onOpenLoginWindow={() => {

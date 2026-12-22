@@ -575,6 +575,26 @@ export function SettingsDialog({
                   <span className="pref-row-label">起動時キャッシュ自動クリーン上限</span>
                   <span className="field-hint">
                     起動時に合計キャッシュが上限を超えている場合、ログイン状態を維持したままキャッシュのみ自動削除します。
+                    {(() => {
+                      try {
+                        const raw = window.localStorage.getItem(
+                          'multitimeline:last-auto-cache-clean'
+                        );
+                        if (!raw) return '';
+                        const parsed = JSON.parse(raw) as {
+                          at?: number;
+                          freedMB?: number;
+                        };
+                        if (typeof parsed.at !== 'number') return '';
+                        const d = new Date(parsed.at);
+                        const stamp = `${d.getMonth() + 1}/${d.getDate()} ${String(
+                          d.getHours()
+                        ).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                        return `（最終実行: ${stamp} · 約 ${parsed.freedMB ?? 0} MB 解放）`;
+                      } catch {
+                        return '';
+                      }
+                    })()}
                   </span>
                 </div>
                 <select

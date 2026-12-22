@@ -184,6 +184,7 @@ export interface TimelineColumn {
   readOnly: boolean;
   compactMode: boolean;
   muted?: boolean;
+  mutedUntil?: number | null;
   cleanMode?: boolean;
   mediaOnly?: boolean;
   zoomFactor?: number;

@@ -235,6 +235,14 @@ export function App() {
               window.desktop!.clearSessionCache(acc.partition).catch(() => {})
             )
           );
+          try {
+            window.localStorage.setItem(
+              'multitimeline:last-auto-cache-clean',
+              JSON.stringify({ at: Date.now(), freedMB: totalMB })
+            );
+          } catch {
+            // Ignore storage errors
+          }
           showToast(
             `合計キャッシュ (${totalMB} MB) が上限を超えたため自動クリーンしました`
           );

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
+  BellOff,
   Copy,
   Expand,
   ExternalLink,
@@ -17,6 +18,7 @@ interface ColumnHeaderMenuProps {
   x: number;
   y: number;
   readOnly: boolean;
+  isTempMuted?: boolean;
   zoomFactor: number;
   isExpanded: boolean;
   onClose: () => void;
@@ -25,6 +27,7 @@ interface ColumnHeaderMenuProps {
   onOpenFind: () => void;
   onToggleExpand: () => void;
   onToggleReadOnly: () => void;
+  onToggleTempMute?: () => void;
   onResetZoom: () => void;
   onOpenLoginWindow: () => void;
   onOpenExternal: () => void;
@@ -35,6 +38,7 @@ export function ColumnHeaderMenu({
   x,
   y,
   readOnly,
+  isTempMuted = false,
   zoomFactor,
   isExpanded,
   onClose,
@@ -43,6 +47,7 @@ export function ColumnHeaderMenu({
   onOpenFind,
   onToggleExpand,
   onToggleReadOnly,
+  onToggleTempMute,
   onResetZoom,
   onOpenLoginWindow,
   onOpenExternal,
@@ -142,6 +147,20 @@ export function ColumnHeaderMenu({
         )}
         <span>{readOnly ? '閲覧専用ロックを解除' : '閲覧専用ロックを有効化'}</span>
       </button>
+      {onToggleTempMute && (
+        <button
+          type="button"
+          className="column-context-item"
+          role="menuitem"
+          onClick={() => {
+            onClose();
+            onToggleTempMute();
+          }}
+        >
+          <BellOff size={12} strokeWidth={1.8} />
+          <span>{isTempMuted ? '一時ミュートを解除' : '30 分間一時ミュート（自動更新停止）'}</span>
+        </button>
+      )}
       <button
         type="button"
         className="column-context-item"

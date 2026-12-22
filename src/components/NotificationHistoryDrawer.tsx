@@ -219,6 +219,31 @@ export function NotificationHistoryDrawer({
     [entries]
   );
 
+  const stats24h = useMemo(() => {
+    const cutoff = nowTick - 24 * 60 * 60 * 1000;
+    const counts = { dm: 0, reply: 0, like: 0, repost: 0, follow: 0 };
+    for (const entry of entries) {
+      if (entry.timestamp < cutoff) {
+        continue;
+      }
+      if (entry.kind === 'dm') {
+        counts.dm += 1;
+      } else if (entry.category === 'reply') {
+        counts.reply += 1;
+      } else if (entry.category === 'like') {
+        counts.like += 1;
+      } else if (entry.category === 'repost') {
+        counts.repost += 1;
+      } else if (entry.category === 'follow') {
+        counts.follow += 1;
+      }
+    }
+    return counts;
+  }, [entries, nowTick]);
+
+  const has24hStats =
+    stats24h.dm + stats24h.reply + stats24h.like + stats24h.repost + stats24h.follow > 0;
+
   const filteredEntries = useMemo(() => {
     const terms = searchQuery
       .trim()
@@ -603,6 +628,17 @@ export function NotificationHistoryDrawer({
             )}
           </div>
         </div>
+
+        {has24hStats && (
+          <div className="notif-stats-bar" aria-label="過去24時間の通知集計">
+            <span className="notif-stats-label">24h</span>
+            {stats24h.dm > 0 && <span className="notif-stats-pill">DM {stats24h.dm}</span>}
+            {stats24h.reply > 0 && <span className="notif-stats-pill">返信 {stats24h.reply}</span>}
+            {stats24h.like > 0 && <span className="notif-stats-pill">いいね {stats24h.like}</span>}
+            {stats24h.repost > 0 && <span className="notif-stats-pill">RP {stats24h.repost}</span>}
+            {stats24h.follow > 0 && <span className="notif-stats-pill">フォロー {stats24h.follow}</span>}
+          </div>
+        )}
 
         <div ref={listRef} className="notif-drawer-list">
           {visibleEntries.length === 0 ? (
