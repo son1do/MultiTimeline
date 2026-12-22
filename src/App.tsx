@@ -177,6 +177,21 @@ export function App() {
   const highlightTimerRef = useRef<number | null>(null);
   const latestWorkspaceRef = useRef<WorkspaceState | null>(null);
   const hasPendingSaveRef = useRef(false);
+  const keywordAlertSeqRef = useRef(0);
+  const seenKeywordAlertKeysRef = useRef<Set<string> | null>(null);
+  if (seenKeywordAlertKeysRef.current === null) {
+    try {
+      const raw = window.localStorage.getItem('multitimeline:alerted-keyword-posts');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      seenKeywordAlertKeysRef.current = new Set(
+        Array.isArray(parsed)
+          ? parsed.filter((v): v is string => typeof v === 'string')
+          : []
+      );
+    } catch {
+      seenKeywordAlertKeysRef.current = new Set();
+    }
+  }
 
   const dndUntil = workspace?.dndUntil ?? null;
   const dndSchedule = workspace?.dndSchedule;
@@ -1702,12 +1717,31 @@ export function App() {
                   [columnId]: { loadMs, updatedAt: Date.now() },
                 }));
               }}
-              onKeywordAlert={({ account: alertAcc, keyword, snippet }) => {
+              onKeywordAlert={({ account: alertAcc, keyword, snippet, postKey }) => {
+                const dedupKey = `${alertAcc.id}:${
+                  postKey || `${keyword.toLowerCase()}:${snippet.slice(0, 48)}`
+                }`;
+                const seenKeys = seenKeywordAlertKeysRef.current;
+                if (seenKeys?.has(dedupKey)) {
+                  return;
+                }
+                if (seenKeys) {
+                  seenKeys.add(dedupKey);
+                  try {
+                    const trimmed = Array.from(seenKeys).slice(-400);
+                    window.localStorage.setItem(
+                      'multitimeline:alerted-keyword-posts',
+                      JSON.stringify(trimmed)
+                    );
+                  } catch {
+                    // Ignore storage errors
+                  }
+                }
                 const title = `キーワード検知「${keyword}」(${alertAcc.name})`;
                 const body = snippet || `「${keyword}」を含む新着ポストを検知しました`;
                 appendNotificationHistory([
                   {
-                    id: `kw-${alertAcc.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    id: `kw-${alertAcc.id}-${Date.now()}-${++keywordAlertSeqRef.current}`,
                     accountId: alertAcc.id,
                     accountName: alertAcc.name,
                     accountColor: alertAcc.color,

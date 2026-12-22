@@ -315,10 +315,14 @@ export function buildCleanFilterScript(
   if (!(window.__mtAlertedPostKeys instanceof Set)) {
     window.__mtAlertedPostKeys = new Set();
   }
+  if (typeof window.__mtAlertWarmupUntil !== 'number') {
+    window.__mtAlertWarmupUntil = Date.now() + 8000;
+  }
 
   const applyFilter = () => {
     const cfg = window.__mtCleanFilterConfig;
-    const isInitialSeed = !window.__mtAlertSeeded;
+    const isWarmupPhase =
+      !window.__mtAlertSeeded || Date.now() < window.__mtAlertWarmupUntil;
     const cells = document.querySelectorAll(cfg.cellSelector);
     for (const cell of cells) {
       if (cell.getAttribute('data-mt-filter-sig') === cfg.sig) {
@@ -459,12 +463,13 @@ export function buildCleanFilterScript(
             (matchedAlert.toLowerCase() + ':' + rawText.slice(0, 48));
           if (!window.__mtAlertedPostKeys.has(postKey)) {
             window.__mtAlertedPostKeys.add(postKey);
-            if (!isInitialSeed) {
+            if (!isWarmupPhase) {
               console.debug(
                 '__MT_KEYWORD_ALERT__:' +
                   JSON.stringify({
                     keyword: matchedAlert,
                     snippet: rawText.slice(0, 120),
+                    postKey,
                   })
               );
             }
@@ -484,7 +489,9 @@ export function buildCleanFilterScript(
         cell.setAttribute('data-mt-filter-sig', cfg.sig);
       }
     }
-    window.__mtAlertSeeded = true;
+    if (cells.length > 0) {
+      window.__mtAlertSeeded = true;
+    }
   };
 
   window.__mtRunCleanFilter = applyFilter;

@@ -167,6 +167,7 @@ interface TimelineColumnViewProps {
     column: TimelineColumn;
     keyword: string;
     snippet: string;
+    postKey?: string;
   }) => void;
   onSaveReadLater?: (payload: { url: string; title: string; snippet?: string }) => void;
   onDragStartColumn: (columnId: string) => void;
@@ -835,10 +836,13 @@ export function TimelineColumnView({
       } else if (msg === '__MT_MEDIA_LIGHTBOX__:0') {
         setLightboxExpanded(false);
       } else if (typeof msg === 'string' && msg.startsWith('__MT_KEYWORD_ALERT__:')) {
+        if (isTempMutedRef.current) {
+          return;
+        }
         try {
           const parsed = JSON.parse(
             msg.slice('__MT_KEYWORD_ALERT__:'.length)
-          ) as { keyword?: string; snippet?: string };
+          ) as { keyword?: string; snippet?: string; postKey?: string };
           if (parsed.keyword) {
             setKeywordAlertPill(parsed.keyword);
             if (keywordAlertPillTimerRef.current !== null) {
@@ -853,6 +857,7 @@ export function TimelineColumnView({
               column: columnRef.current,
               keyword: parsed.keyword,
               snippet: parsed.snippet ?? '',
+              postKey: parsed.postKey,
             });
           }
         } catch {
