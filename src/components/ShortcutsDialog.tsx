@@ -17,6 +17,7 @@ const SHORTCUT_GROUPS: Array<{
       { keys: ['Alt', '← / →'], label: 'フォーカス中カラム内で戻る／進む' },
       { keys: ['Ctrl', 'Shift', 'T'], label: '全カラムを先頭へスクロール' },
       { keys: ['Ctrl', 'Shift', 'N'], label: '通知履歴ドロワーを開閉（↑/↓・Enter・R 対応）' },
+      { keys: ['Ctrl', 'Shift', 'B'], label: '「あとで読む」ドロワーを開閉' },
       { keys: ['Ctrl', '/'], label: 'このショートカット一覧を表示' },
     ],
   },

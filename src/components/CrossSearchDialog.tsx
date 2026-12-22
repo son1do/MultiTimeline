@@ -25,6 +25,40 @@ function getDefaultCrossSearchAccountIds(accounts: AccountProfile[]): string[] {
   return picked;
 }
 
+const CROSS_SEARCH_HISTORY_KEY = 'multitimeline:cross-search-history';
+const CROSS_SEARCH_ACCOUNTS_KEY = 'multitimeline:cross-search-accounts';
+
+function loadCrossSearchHistory(): string[] {
+  try {
+    const raw = window.localStorage.getItem(CROSS_SEARCH_HISTORY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).slice(0, 8)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadSavedCrossSearchAccounts(accounts: AccountProfile[]): string[] {
+  const validIds = new Set(accounts.map((a) => a.id));
+  try {
+    const raw = window.localStorage.getItem(CROSS_SEARCH_ACCOUNTS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    if (Array.isArray(parsed)) {
+      const filtered = parsed.filter(
+        (id): id is string => typeof id === 'string' && validIds.has(id)
+      );
+      if (filtered.length > 0) {
+        return filtered;
+      }
+    }
+  } catch {
+    // Fallback to default
+  }
+  return getDefaultCrossSearchAccountIds(accounts);
+}
+
 export function CrossSearchDialog({
   open,
   accounts,
@@ -35,6 +69,9 @@ export function CrossSearchDialog({
   const prevOpenRef = useRef(false);
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [recentQueries, setRecentQueries] = useState<string[]>(() =>
+    loadCrossSearchHistory()
+  );
 
   useEffect(() => {
     const justOpened = open && !prevOpenRef.current;
@@ -44,7 +81,8 @@ export function CrossSearchDialog({
     }
     if (justOpened) {
       setQuery('');
-      setSelectedIds(getDefaultCrossSearchAccountIds(accounts));
+      setSelectedIds(loadSavedCrossSearchAccounts(accounts));
+      setRecentQueries(loadCrossSearchHistory());
       window.requestAnimationFrame(() => {
         inputRef.current?.focus();
       });
@@ -68,6 +106,23 @@ export function CrossSearchDialog({
     if (!trimmed || selectedIds.length === 0) {
       return;
     }
+    try {
+      const nextHistory = [
+        trimmed,
+        ...recentQueries.filter((item) => item !== trimmed),
+      ].slice(0, 8);
+      window.localStorage.setItem(
+        CROSS_SEARCH_HISTORY_KEY,
+        JSON.stringify(nextHistory)
+      );
+      window.localStorage.setItem(
+        CROSS_SEARCH_ACCOUNTS_KEY,
+        JSON.stringify(selectedIds)
+      );
+      setRecentQueries(nextHistory);
+    } catch {
+      // Ignore storage errors
+    }
     onSubmit({ query: trimmed, accountIds: selectedIds });
     onClose();
   };
@@ -90,6 +145,24 @@ export function CrossSearchDialog({
               placeholder="キーワード・ハッシュタグを入力（Enter で一括展開）"
               required
             />
+            {recentQueries.length > 0 && (
+              <div className="pref-actions-inline" style={{ marginTop: '6px' }}>
+                {recentQueries.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className="column-find-history-chip"
+                    onClick={() => {
+                      setQuery(item);
+                      inputRef.current?.focus();
+                    }}
+                    title={`「${item}」を入力`}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="field-group">

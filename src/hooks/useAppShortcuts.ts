@@ -93,6 +93,12 @@ export function useAppShortcuts(executeShortcut: (action: AppShortcutAction) => 
         return;
       }
 
+      if (event.shiftKey && key === 'b') {
+        event.preventDefault();
+        dispatchDeduped({ type: 'toggle-read-later' });
+        return;
+      }
+
       if (event.shiftKey && key === 't') {
         event.preventDefault();
         dispatchDeduped({ type: 'scroll-all-top' });

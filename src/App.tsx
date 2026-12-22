@@ -486,6 +486,11 @@ export function App() {
         return;
       }
 
+      if (action.type === 'toggle-read-later') {
+        setReadLaterOpen((prev) => !prev);
+        return;
+      }
+
       if (
         addColumnOpen ||
         accountManagerOpen ||

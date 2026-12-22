@@ -100,6 +100,9 @@ function matchAppShortcut(input: Electron.Input): AppShortcutAction | null {
   if (input.shift && key === 'n') {
     return { type: 'toggle-notification-history' };
   }
+  if (input.shift && key === 'b') {
+    return { type: 'toggle-read-later' };
+  }
   if (input.shift && key === 't') {
     return { type: 'scroll-all-top' };
   }

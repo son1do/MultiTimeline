@@ -137,6 +137,7 @@ export type AppShortcutAction =
   | { type: 'open-cross-search' }
   | { type: 'open-shortcuts-help' }
   | { type: 'toggle-notification-history' }
+  | { type: 'toggle-read-later' }
   | { type: 'find-in-column' }
   | { type: 'move-column'; direction: -1 | 1 }
   | { type: 'history-back' }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   Copy,
@@ -8,9 +8,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ReadLaterItem } from '../../shared/types';
+import type { ReadLaterItem, ServiceKind } from '../../shared/types';
 import { SERVICE_META } from '../../shared/types';
 import { ServiceGlyph } from './ServiceGlyph';
+
+type ServiceFilterValue = 'all' | 'web' | ServiceKind;
 
 interface ReadLaterDrawerProps {
   open: boolean;
@@ -36,8 +38,19 @@ export function ReadLaterDrawer({
   onCopyUrl,
 }: ReadLaterDrawerProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [serviceFilter, setServiceFilter] = useState<ServiceFilterValue>('all');
   const [manualUrl, setManualUrl] = useState('');
   const [manualNote, setManualNote] = useState('');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -59,17 +72,47 @@ export function ReadLaterDrawer({
     };
   }, [open, onClose, searchQuery]);
 
+  const availableFilters = useMemo<Array<{ value: ServiceFilterValue; label: string }>>(() => {
+    const seen = new Set<ServiceFilterValue>();
+    let hasWeb = false;
+    for (const item of items) {
+      if (item.service) {
+        seen.add(item.service);
+      } else {
+        hasWeb = true;
+      }
+    }
+    const tabs: Array<{ value: ServiceFilterValue; label: string }> = [
+      { value: 'all', label: 'すべて' },
+    ];
+    for (const svc of seen) {
+      if (svc !== 'all' && svc !== 'web') {
+        tabs.push({ value: svc, label: SERVICE_META[svc].shortLabel });
+      }
+    }
+    if (hasWeb) {
+      tabs.push({ value: 'web', label: 'WEB' });
+    }
+    return tabs;
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) {
-      return items;
-    }
-    return items.filter((item) =>
-      `${item.title} ${item.snippet ?? ''} ${item.note ?? ''} ${item.url}`
+    return items.filter((item) => {
+      if (serviceFilter === 'web' && item.service !== null) {
+        return false;
+      }
+      if (serviceFilter !== 'all' && serviceFilter !== 'web' && item.service !== serviceFilter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return `${item.title} ${item.snippet ?? ''} ${item.note ?? ''} ${item.url}`
         .toLowerCase()
-        .includes(q)
-    );
-  }, [items, searchQuery]);
+        .includes(q);
+    });
+  }, [items, searchQuery, serviceFilter]);
 
   if (!open) {
     return null;
@@ -153,6 +196,7 @@ export function ReadLaterDrawer({
         <div className="notif-drawer-search">
           <Search size={12} strokeWidth={1.85} className="notif-drawer-search-icon" />
           <input
+            ref={searchInputRef}
             type="text"
             className="notif-drawer-search-input"
             value={searchQuery}
@@ -164,7 +208,10 @@ export function ReadLaterDrawer({
             <button
               type="button"
               className="notif-drawer-search-clear"
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setSearchQuery('');
+                searchInputRef.current?.focus();
+              }}
               title="検索をクリア"
               aria-label="検索をクリア"
             >
@@ -172,6 +219,24 @@ export function ReadLaterDrawer({
             </button>
           )}
         </div>
+
+        {availableFilters.length > 2 && (
+          <div className="read-later-filter-bar" role="tablist" aria-label="サービスで絞り込み">
+            {availableFilters.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={serviceFilter === tab.value}
+                className="notif-filter-tab"
+                data-active={serviceFilter === tab.value}
+                onClick={() => setServiceFilter(tab.value)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="notif-drawer-list">
           {filteredItems.length === 0 ? (
