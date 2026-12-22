@@ -494,7 +494,8 @@ export function App() {
         crossSearchOpen ||
         settingsOpen ||
         shortcutsOpen ||
-        notificationHistoryOpen
+        notificationHistoryOpen ||
+        readLaterOpen
       ) {
         return;
       }
@@ -643,6 +644,7 @@ export function App() {
       mediaGallery,
       extendNotifyWarmup,
       notificationHistoryOpen,
+      readLaterOpen,
     ]
   );
 

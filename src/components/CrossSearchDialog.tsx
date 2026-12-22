@@ -124,7 +124,11 @@ export function CrossSearchDialog({
                 const svc = getAccountService(account);
                 const checked = selectedIds.includes(account.id);
                 return (
-                  <label key={account.id} className="multi-select-row">
+                  <label
+                    key={account.id}
+                    className="multi-select-row"
+                    data-selected={checked}
+                  >
                     <input
                       type="checkbox"
                       checked={checked}

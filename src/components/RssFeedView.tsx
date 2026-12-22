@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, ExternalLink, RefreshCw, Rss } from 'lucide-react';
 import type { RssFeedResult } from '../../shared/types';
 
@@ -9,7 +9,7 @@ interface RssFeedViewProps {
   onSaveReadLater?: (payload: { url: string; title: string; snippet?: string }) => void;
 }
 
-function formatPublishedLabel(raw?: string): string {
+function formatPublishedLabel(raw: string | undefined, nowMs: number): string {
   if (!raw) {
     return '';
   }
@@ -17,7 +17,7 @@ function formatPublishedLabel(raw?: string): string {
   if (!Number.isFinite(time)) {
     return raw.slice(0, 16);
   }
-  const diffMin = Math.max(0, Math.floor((Date.now() - time) / 60_000));
+  const diffMin = Math.max(0, Math.floor((nowMs - time) / 60_000));
   if (diffMin < 60) {
     return `${diffMin}分前`;
   }
@@ -39,18 +39,38 @@ export function RssFeedView({
 }: RssFeedViewProps) {
   const [data, setData] = useState<RssFeedResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const requestSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const clockTimer = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 60_000);
+    return () => {
+      mountedRef.current = false;
+      window.clearInterval(clockTimer);
+    };
+  }, []);
 
   const loadFeed = useCallback(async () => {
     if (!window.desktop) {
       setLoading(false);
       return;
     }
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const result = await window.desktop.fetchRssFeed(feedUrl);
-      setData(result);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setData(result);
+        setNowTick(Date.now());
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [feedUrl]);
 
@@ -158,7 +178,7 @@ export function RssFeedView({
               {item.summary && <p className="rss-feed-summary">{item.summary}</p>}
               {item.publishedAt && (
                 <span className="rss-feed-date">
-                  {formatPublishedLabel(item.publishedAt)}
+                  {formatPublishedLabel(item.publishedAt, nowTick)}
                 </span>
               )}
             </article>

@@ -70,7 +70,93 @@ function extractAtomLink(entryXml: string): string {
   return stripHtmlTags(extractTagContent(entryXml, ['link']));
 }
 
-export function parseRssOrAtomXml(xml: string, fallbackTitle: string): RssFeedResult {
+const MAX_RSS_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+function isBlockedRssHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd')
+  ) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function readTextWithLimit(response: Response, maxBytes: number): Promise<string> {
+  const contentLength = Number(response.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new Error('フィードサイズが上限 (2MB) を超えています');
+  }
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('フィードサイズが上限 (2MB) を超えています');
+    }
+    return text;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error('フィードサイズが上限 (2MB) を超えています');
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function resolveFeedItemUrl(rawLink: string, baseUrl?: string): string {
+  const trimmed = rawLink.trim();
+  if (!trimmed) {
+    return '';
+  }
+  try {
+    const resolved = baseUrl ? new URL(trimmed, baseUrl) : new URL(trimmed);
+    return resolved.protocol === 'https:' || resolved.protocol === 'http:'
+      ? resolved.toString()
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+export function parseRssOrAtomXml(
+  xml: string,
+  fallbackTitle: string,
+  baseUrl?: string
+): RssFeedResult {
   const isAtom = /<feed[\s>]/i.test(xml) && /<entry[\s>]/i.test(xml);
   const blockRegex = isAtom
     ? /<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi
@@ -85,9 +171,10 @@ export function parseRssOrAtomXml(xml: string, fallbackTitle: string): RssFeedRe
   while ((match = blockRegex.exec(xml)) !== null && items.length < 50) {
     const block = match[1];
     const title = stripHtmlTags(extractTagContent(block, ['title'])) || '(無題)';
-    const link = isAtom
+    const rawLink = isAtom
       ? extractAtomLink(block)
       : stripHtmlTags(extractTagContent(block, ['link', 'guid']));
+    const link = resolveFeedItemUrl(rawLink, baseUrl);
     const publishedAt = stripHtmlTags(
       extractTagContent(block, ['pubDate', 'published', 'updated', 'dc:date'])
     );
@@ -99,7 +186,7 @@ export function parseRssOrAtomXml(xml: string, fallbackTitle: string): RssFeedRe
     ]);
     const summary = stripHtmlTags(rawSummary).slice(0, 180);
 
-    if (link && /^https?:\/\//i.test(link)) {
+    if (link) {
       items.push({
         title,
         link,
@@ -123,12 +210,18 @@ export async function fetchRssFeedFromUrl(rawUrl: string): Promise<RssFeedResult
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       throw new Error('Unsupported protocol');
     }
-  } catch {
+    if (isBlockedRssHost(parsed.hostname)) {
+      throw new Error('ローカルまたはプライベートアドレスは取得できません');
+    }
+  } catch (err) {
     return {
       feedTitle: rawUrl,
       items: [],
       fetchedAt: Date.now(),
-      error: '有効な RSS / Atom URL ではありません',
+      error:
+        err instanceof Error && err.message.includes('ローカル')
+          ? err.message
+          : '有効な RSS / Atom URL ではありません',
     };
   }
 
@@ -145,8 +238,20 @@ export async function fetchRssFeedFromUrl(rawUrl: string): Promise<RssFeedResult
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    const xml = await response.text();
-    return parseRssOrAtomXml(xml, parsed.hostname);
+    if (response.url) {
+      try {
+        const finalUrl = new URL(response.url);
+        if (isBlockedRssHost(finalUrl.hostname)) {
+          throw new Error('リダイレクト先がローカルまたはプライベートアドレスのため中止しました');
+        }
+      } catch (redirectErr) {
+        if (redirectErr instanceof Error && redirectErr.message.includes('リダイレクト')) {
+          throw redirectErr;
+        }
+      }
+    }
+    const xml = await readTextWithLimit(response, MAX_RSS_RESPONSE_BYTES);
+    return parseRssOrAtomXml(xml, parsed.hostname, response.url || parsed.toString());
   } catch (err) {
     return {
       feedTitle: parsed.hostname,

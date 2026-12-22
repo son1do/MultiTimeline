@@ -46,14 +46,18 @@ export function ReadLaterDrawer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        if (searchQuery) {
+          setSearchQuery('');
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, searchQuery]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -156,6 +160,17 @@ export function ReadLaterDrawer({
             placeholder="タイトル・メモ・URL で絞り込み…"
             aria-label="あとで読むを絞り込み"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              className="notif-drawer-search-clear"
+              onClick={() => setSearchQuery('')}
+              title="検索をクリア"
+              aria-label="検索をクリア"
+            >
+              <X size={12} strokeWidth={1.9} />
+            </button>
+          )}
         </div>
 
         <div className="notif-drawer-list">
