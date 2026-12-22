@@ -87,9 +87,14 @@ export function createColumn(params: {
   compactMode?: boolean;
 }): TimelineColumn {
   const service = getAccountService(params.account);
-  const preset = getServiceViewPresets(service, params.account.instanceUrl)[
-    params.viewKind
-  ];
+  const accountHandleHint =
+    params.account.handle?.trim() ||
+    (params.account.name.trim().startsWith('@') ? params.account.name.trim() : '');
+  const preset = getServiceViewPresets(
+    service,
+    params.account.instanceUrl,
+    accountHandleHint
+  )[params.viewKind];
   const trimmedLabel = params.customLabel?.trim().slice(0, 40) || undefined;
   return {
     id: createId('col'),

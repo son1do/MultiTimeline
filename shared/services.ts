@@ -230,16 +230,26 @@ export function getServiceSearchUrl(
 
 export function getServiceViewPresets(
   service: ServiceKind,
-  instanceUrl?: string
+  instanceUrl?: string,
+  handle?: string
 ): Record<ColumnViewKind, { label: string; defaultUrl: string }> {
   const origin = normalizeInstanceOrigin(service, instanceUrl);
+  const cleanXHandle =
+    typeof handle === 'string'
+      ? handle.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '')
+      : '';
   switch (service) {
     case 'x':
       return {
         home: { label: 'ホーム', defaultUrl: 'https://x.com/home' },
         notifications: { label: '通知', defaultUrl: 'https://x.com/notifications' },
         search: { label: '検索', defaultUrl: 'https://x.com/explore' },
-        lists: { label: 'リスト', defaultUrl: 'https://x.com/i/lists' },
+        lists: {
+          label: 'リスト',
+          defaultUrl: cleanXHandle
+            ? `https://x.com/${cleanXHandle}/lists`
+            : 'https://x.com/i/lists',
+        },
         bookmarks: { label: 'ブックマーク', defaultUrl: 'https://x.com/i/bookmarks' },
         messages: { label: 'DM', defaultUrl: 'https://x.com/messages' },
         custom: { label: 'カスタムURL', defaultUrl: 'https://x.com/home' },

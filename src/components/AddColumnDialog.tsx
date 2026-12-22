@@ -55,9 +55,13 @@ export function AddColumnDialog({
 
   const selectedAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const selectedService = getAccountService(selectedAccount);
+  const selectedHandleHint =
+    selectedAccount?.handle?.trim() ||
+    (selectedAccount?.name.trim().startsWith('@') ? selectedAccount.name.trim() : '');
   const servicePresets = getServiceViewPresets(
     selectedService,
-    selectedAccount?.instanceUrl
+    selectedAccount?.instanceUrl,
+    selectedHandleHint
   );
 
   useEffect(() => {
@@ -99,7 +103,12 @@ export function AddColumnDialog({
       const nextService = getAccountService(matched);
       if (viewKind !== 'custom') {
         setCustomUrl(
-          getServiceViewPresets(nextService, matched.instanceUrl)[viewKind].defaultUrl
+          getServiceViewPresets(
+          nextService,
+          matched.instanceUrl,
+          matched.handle?.trim() ||
+            (matched.name.trim().startsWith('@') ? matched.name.trim() : '')
+        )[viewKind].defaultUrl
         );
       }
     }

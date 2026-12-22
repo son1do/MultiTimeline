@@ -403,7 +403,14 @@ export function TimelineColumnView({
   prevSuspendedRef.current = shouldSuspendWebview;
   const accent = ACCENT_COLORS[account.color];
   const service = getAccountService(account);
-  const servicePresets = getServiceViewPresets(service, account.instanceUrl);
+  const accountHandleHint =
+    account.handle?.trim() ||
+    (account.name.trim().startsWith('@') ? account.name.trim() : '');
+  const servicePresets = getServiceViewPresets(
+    service,
+    account.instanceUrl,
+    accountHandleHint
+  );
 
   const enqueueStyleSync = (
     webview: ElectronWebViewElement,
@@ -534,6 +541,26 @@ export function TimelineColumnView({
       if (service === 'x') {
         try {
           await webview.executeJavaScript(X_VIEW_COUNT_ENHANCER_SCRIPT);
+          const currentUrl = webview.getURL() || '';
+          if (/^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/i\/lists\/?(?:[?#].*)?$/i.test(currentUrl)) {
+            const resolvedListsUrl = (await webview.executeJavaScript(`(() => {
+              const listLink = document.querySelector('a[href$="/lists"]:not([href*="/i/lists"])');
+              if (listLink instanceof HTMLAnchorElement && listLink.href && !/\\/i\\/lists/i.test(listLink.href)) {
+                return listLink.href;
+              }
+              const profileLink = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+              if (profileLink instanceof HTMLAnchorElement) {
+                const seg = new URL(profileLink.href).pathname.replace(/^\\/+|\\/+$/g, '');
+                if (seg && /^[a-zA-Z0-9_]+$/.test(seg) && seg.toLowerCase() !== 'i') {
+                  return 'https://x.com/' + seg + '/lists';
+                }
+              }
+              return '';
+            })();`)) as string;
+            if (resolvedListsUrl) {
+              void webview.loadURL(resolvedListsUrl).catch(() => {});
+            }
+          }
         } catch {
           // Ignore transient script errors during navigation
         }
