@@ -566,11 +566,20 @@ label.multi-select-row {
   width: 100%;
 }
 
-.status-toast {
+.status-toast-stack {
   position: fixed;
   right: 14px;
   bottom: 22px;
   z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.status-toast {
+  position: relative;
   pointer-events: none;
   display: inline-flex;
   align-items: center;

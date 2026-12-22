@@ -27,10 +27,12 @@ export function MediaGalleryOverlay({
   onNotify,
 }: MediaGalleryOverlayProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const thumbsRef = useRef<HTMLDivElement | null>(null);
   const pannedRef = useRef(false);
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [isPanning, setIsPanning] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
   const [usingFallbackByIdx, setUsingFallbackByIdx] = useState<Record<number, boolean>>({});
@@ -55,6 +57,17 @@ export function MediaGalleryOverlay({
   useEffect(() => {
     setNaturalSize(null);
     setBaseDisplayWidth(null);
+    setImageLoading(true);
+    window.requestAnimationFrame(() => {
+      const activeThumb = thumbsRef.current?.querySelector(
+        '.media-gallery-thumb[data-active="true"]'
+      );
+      activeThumb?.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    });
   }, [index]);
 
   useEffect(() => {
@@ -331,7 +344,11 @@ export function MediaGalleryOverlay({
           </button>
         )}
 
-        <div className="media-gallery-image-wrap" data-zoomed={zoom > 1}>
+        <div
+          className="media-gallery-image-wrap"
+          data-zoomed={zoom > 1}
+          data-loading={imageLoading}
+        >
           <img
             key={currentUrl}
             src={currentUrl}
@@ -340,6 +357,7 @@ export function MediaGalleryOverlay({
             style={zoomedImageStyle}
             draggable={false}
             onLoad={(event) => {
+              setImageLoading(false);
               const img = event.currentTarget;
               if (img.naturalWidth > 0 && img.naturalHeight > 0) {
                 setNaturalSize({
@@ -357,6 +375,8 @@ export function MediaGalleryOverlay({
             onError={() => {
               if (!usingFallbackByIdx[index] && fallbackUrl && fallbackUrl !== primaryUrl) {
                 setUsingFallbackByIdx((prev) => ({ ...prev, [index]: true }));
+              } else {
+                setImageLoading(false);
               }
             }}
             onClick={cycleClickZoom}
@@ -380,7 +400,12 @@ export function MediaGalleryOverlay({
       </div>
 
       {total > 1 && (
-        <div className="media-gallery-thumbs" role="tablist" aria-label="画像一覧">
+        <div
+          ref={thumbsRef}
+          className="media-gallery-thumbs"
+          role="tablist"
+          aria-label="画像一覧"
+        >
           {gallery.images.map((url, idx) => {
             const thumbSrc =
               usingFallbackByIdx[idx] && gallery.fallbackImages?.[idx]

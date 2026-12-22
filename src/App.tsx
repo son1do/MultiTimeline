@@ -129,7 +129,7 @@ export function App() {
     }
     setStartupMs(Math.max(1, Math.round(performance.now())));
   }, [workspace, startupMs]);
-  const { toastState, showToast, dismissToast } = useToast();
+  const { toasts, showToast, dismissToast, pauseToast, resumeToast } = useToast();
   const { isOffline, onlineRecoverSignal } = useNetworkStatus(showToast);
   const openSettingsForUpdate = useCallback(() => {
     setSettingsOpen(true);
@@ -724,7 +724,16 @@ export function App() {
   });
 
   if (!workspace) {
-    return <div className="app-shell" />;
+    return (
+      <div className="app-shell app-boot-skeleton" aria-busy="true" aria-label="読み込み中">
+        <div className="boot-skeleton-topbar" />
+        <div className="boot-skeleton-deck">
+          <div className="boot-skeleton-column" />
+          <div className="boot-skeleton-column" />
+          <div className="boot-skeleton-column" />
+        </div>
+      </div>
+    );
   }
 
   const handleJumpToAccountUnread = (accountId: string) => {
@@ -2224,51 +2233,59 @@ export function App() {
       )}
       </Suspense>
 
-      <div
-        className="status-toast"
-        data-visible={Boolean(toastState)}
-        data-interactive={Boolean(toastState?.actionLabel)}
-        data-tone={toastState?.tone ?? 'info'}
-        role="status"
-        aria-live="polite"
-        onClick={(event) => {
-          if ((event.target as HTMLElement | null)?.closest('button')) {
-            return;
-          }
-          dismissToast();
-        }}
-        title="クリックして閉じる"
-      >
-        {toastState && (
-          <span className="status-toast-icon" aria-hidden="true">
-            {toastState.tone === 'warning' ? (
-              <AlertTriangle size={13} strokeWidth={2} />
-            ) : toastState.tone === 'success' ? (
-              <CheckCircle2 size={13} strokeWidth={2} />
-            ) : (
-              <Info size={13} strokeWidth={2} />
-            )}
-          </span>
-        )}
-        <span>{toastState?.message ?? ''}</span>
-        {toastState?.actionLabel && toastState.onAction && (
-          <button
-            type="button"
-            className="status-toast-action"
-            onClick={toastState.onAction}
-          >
-            {toastState.actionLabel}
-          </button>
-        )}
-        {toastState && (
-          <span
-            key={toastState.id}
-            className="status-toast-progress"
-            style={{ animationDuration: `${toastState.durationMs}ms` }}
-            aria-hidden="true"
-          />
-        )}
-      </div>
+      {toasts.length > 0 && (
+        <div className="status-toast-stack" role="region" aria-label="ステータス通知">
+          {toasts.map((item) => (
+            <div
+              key={item.id}
+              className="status-toast"
+              data-visible="true"
+              data-interactive={Boolean(item.actionLabel)}
+              data-tone={item.tone}
+              data-paused={Boolean(item.paused)}
+              role="status"
+              aria-live="polite"
+              onMouseEnter={() => pauseToast(item.id)}
+              onMouseLeave={() => resumeToast(item.id)}
+              onClick={(event) => {
+                if ((event.target as HTMLElement | null)?.closest('button')) {
+                  return;
+                }
+                dismissToast(item.id);
+              }}
+              title="クリックして閉じる（ホバーで一時停止）"
+            >
+              <span className="status-toast-icon" aria-hidden="true">
+                {item.tone === 'warning' ? (
+                  <AlertTriangle size={13} strokeWidth={2} />
+                ) : item.tone === 'success' ? (
+                  <CheckCircle2 size={13} strokeWidth={2} />
+                ) : (
+                  <Info size={13} strokeWidth={2} />
+                )}
+              </span>
+              <span>{item.message}</span>
+              {item.actionLabel && item.onAction && (
+                <button
+                  type="button"
+                  className="status-toast-action"
+                  onClick={() => {
+                    item.onAction?.();
+                    dismissToast(item.id);
+                  }}
+                >
+                  {item.actionLabel}
+                </button>
+              )}
+              <span
+                className="status-toast-progress"
+                style={{ animationDuration: `${item.durationMs}ms` }}
+                aria-hidden="true"
+              />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
