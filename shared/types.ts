@@ -161,6 +161,7 @@ export interface RssFeedItem {
   link: string;
   publishedAt?: string;
   summary?: string;
+  thumbnailUrl?: string;
 }
 
 export interface RssFeedResult {

@@ -1,6 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bookmark, ExternalLink, RefreshCw, Rss } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, CheckCheck, ExternalLink, RefreshCw, Rss } from 'lucide-react';
 import type { RssFeedResult } from '../../shared/types';
+
+const RSS_READ_LINKS_KEY = 'multitimeline:rss-read-links';
+const MAX_RSS_READ_LINKS = 500;
+
+function loadReadLinks(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(RSS_READ_LINKS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((v): v is string => typeof v === 'string'));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return new Set();
+}
+
+function saveReadLinks(links: Set<string>): void {
+  try {
+    const trimmed = Array.from(links).slice(-MAX_RSS_READ_LINKS);
+    window.localStorage.setItem(RSS_READ_LINKS_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 interface RssFeedViewProps {
   feedUrl: string;
@@ -40,8 +65,42 @@ export function RssFeedView({
   const [data, setData] = useState<RssFeedResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [readLinks, setReadLinks] = useState<Set<string>>(() => loadReadLinks());
   const requestSeqRef = useRef(0);
   const mountedRef = useRef(true);
+
+  const unreadCount = useMemo(() => {
+    if (!data?.items.length) {
+      return 0;
+    }
+    return data.items.reduce((sum, item) => sum + (readLinks.has(item.link) ? 0 : 1), 0);
+  }, [data, readLinks]);
+
+  const markLinkRead = (link: string) => {
+    setReadLinks((prev) => {
+      if (prev.has(link)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(link);
+      saveReadLinks(next);
+      return next;
+    });
+  };
+
+  const markAllRead = () => {
+    if (!data?.items.length) {
+      return;
+    }
+    setReadLinks((prev) => {
+      const next = new Set(prev);
+      for (const item of data.items) {
+        next.add(item.link);
+      }
+      saveReadLinks(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -93,6 +152,7 @@ export function RssFeedView({
   }, [autoRefreshSec, loadFeed]);
 
   const openLink = (url: string) => {
+    markLinkRead(url);
     if (window.desktop) {
       void window.desktop.openExternal(url);
     } else {
@@ -106,17 +166,35 @@ export function RssFeedView({
         <span className="rss-feed-title" title={feedUrl}>
           <Rss size={12} strokeWidth={1.9} />
           <span>{data?.feedTitle || feedUrl}</span>
+          {unreadCount > 0 && (
+            <span className="rss-unread-badge" title={`未読 ${unreadCount} 件`}>
+              {unreadCount}
+            </span>
+          )}
         </span>
-        <button
-          type="button"
-          className="icon-btn"
-          disabled={loading}
-          onClick={() => void loadFeed()}
-          title="フィードを再取得"
-          aria-label="フィードを再取得"
-        >
-          <RefreshCw size={12} strokeWidth={1.85} />
-        </button>
+        <div className="rss-feed-card-actions">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={markAllRead}
+              title="表示中の記事をすべて既読にする"
+              aria-label="表示中の記事をすべて既読にする"
+            >
+              <CheckCheck size={12} strokeWidth={1.85} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={loading}
+            onClick={() => void loadFeed()}
+            title="フィードを再取得"
+            aria-label="フィードを再取得"
+          >
+            <RefreshCw size={12} strokeWidth={1.85} />
+          </button>
+        </div>
       </div>
 
       {data?.error ? (
@@ -136,53 +214,75 @@ export function RssFeedView({
         </div>
       ) : (
         <div className="rss-feed-list">
-          {data!.items.map((item, idx) => (
-            <article key={`${item.link}-${idx}`} className="rss-feed-card">
-              <div className="rss-feed-card-top">
-                <button
-                  type="button"
-                  className="rss-feed-item-title"
-                  onClick={() => openLink(item.link)}
-                >
-                  {item.title}
-                </button>
-                <div className="rss-feed-card-actions">
-                  {onSaveReadLater && (
+          {data!.items.map((item, idx) => {
+            const isRead = readLinks.has(item.link);
+            return (
+            <article
+              key={`${item.link}-${idx}`}
+              className="rss-feed-card"
+              data-read={isRead}
+            >
+              <div className="rss-feed-card-body">
+                {item.thumbnailUrl && (
+                  <img
+                    src={item.thumbnailUrl}
+                    alt=""
+                    className="rss-feed-thumb"
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                )}
+                <div className="rss-feed-card-main">
+                  <div className="rss-feed-card-top">
                     <button
                       type="button"
-                      className="icon-btn"
-                      onClick={() =>
-                        onSaveReadLater({
-                          url: item.link,
-                          title: item.title,
-                          snippet: item.summary,
-                        })
-                      }
-                      title="あとで読むに保存"
-                      aria-label="あとで読むに保存"
+                      className="rss-feed-item-title"
+                      onClick={() => openLink(item.link)}
                     >
-                      <Bookmark size={12} strokeWidth={1.75} />
+                      {item.title}
                     </button>
+                    <div className="rss-feed-card-actions">
+                      {onSaveReadLater && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() =>
+                            onSaveReadLater({
+                              url: item.link,
+                              title: item.title,
+                              snippet: item.summary,
+                            })
+                          }
+                          title="あとで読むに保存"
+                          aria-label="あとで読むに保存"
+                        >
+                          <Bookmark size={12} strokeWidth={1.75} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => openLink(item.link)}
+                        title="外部ブラウザで開く"
+                        aria-label="外部ブラウザで開く"
+                      >
+                        <ExternalLink size={12} strokeWidth={1.75} />
+                      </button>
+                    </div>
+                  </div>
+                  {item.summary && <p className="rss-feed-summary">{item.summary}</p>}
+                  {item.publishedAt && (
+                    <span className="rss-feed-date">
+                      {formatPublishedLabel(item.publishedAt, nowTick)}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => openLink(item.link)}
-                    title="外部ブラウザで開く"
-                    aria-label="外部ブラウザで開く"
-                  >
-                    <ExternalLink size={12} strokeWidth={1.75} />
-                  </button>
                 </div>
               </div>
-              {item.summary && <p className="rss-feed-summary">{item.summary}</p>}
-              {item.publishedAt && (
-                <span className="rss-feed-date">
-                  {formatPublishedLabel(item.publishedAt, nowTick)}
-                </span>
-              )}
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

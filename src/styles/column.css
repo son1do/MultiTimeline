@@ -1457,6 +1457,51 @@
   background: var(--bg-hover);
 }
 
+.rss-feed-card[data-read='true'] {
+  opacity: 0.62;
+}
+
+.rss-feed-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rss-feed-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rss-feed-thumb {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.rss-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--focus-ring) 22%, transparent);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
 .rss-feed-card-top {
   display: flex;
   align-items: flex-start;

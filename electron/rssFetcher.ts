@@ -152,6 +152,57 @@ function resolveFeedItemUrl(rawLink: string, baseUrl?: string): string {
   }
 }
 
+function extractItemThumbnail(
+  block: string,
+  rawSummary: string,
+  baseUrl?: string
+): string | undefined {
+  const candidates = [
+    /<media:thumbnail[^>]*url=["']([^"']+)["'][^>]*\/?>/i.exec(block)?.[1],
+    /<media:content[^>]*url=["']([^"']+)["'][^>]*(?:medium=["']image["']|type=["']image\/[^"']+["'])[^>]*\/?>/i.exec(
+      block
+    )?.[1],
+    /<enclosure[^>]*url=["']([^"']+)["'][^>]*type=["']image\/[^"']+["'][^>]*\/?>/i.exec(
+      block
+    )?.[1],
+    /<enclosure[^>]*type=["']image\/[^"']+["'][^>]*url=["']([^"']+)["'][^>]*\/?>/i.exec(
+      block
+    )?.[1],
+    /<img[^>]*src=["']([^"']+)["'][^>]*>/i.exec(decodeXmlEntities(rawSummary))?.[1],
+  ];
+  for (const raw of candidates) {
+    if (!raw) {
+      continue;
+    }
+    const resolved = resolveFeedItemUrl(decodeXmlEntities(raw), baseUrl);
+    if (resolved) {
+      return resolved;
+    }
+  }
+  return undefined;
+}
+
+function discoverFeedUrlFromHtml(html: string, baseUrl: string): string | null {
+  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
+  for (const tag of linkTags) {
+    if (!/\brel=["'][^"']*alternate[^"']*["']/i.test(tag)) {
+      continue;
+    }
+    if (!/\btype=["']application\/(?:rss\+xml|atom\+xml|feed\+json|xml)["']/i.test(tag)) {
+      continue;
+    }
+    const hrefMatch = /\bhref=["']([^"']+)["']/i.exec(tag);
+    if (!hrefMatch?.[1]) {
+      continue;
+    }
+    const resolved = resolveFeedItemUrl(decodeXmlEntities(hrefMatch[1]), baseUrl);
+    if (resolved) {
+      return resolved;
+    }
+  }
+  return null;
+}
+
 export function parseRssOrAtomXml(
   xml: string,
   fallbackTitle: string,
@@ -185,6 +236,7 @@ export function parseRssOrAtomXml(
       'content',
     ]);
     const summary = stripHtmlTags(rawSummary).slice(0, 180);
+    const thumbnailUrl = extractItemThumbnail(block, rawSummary, baseUrl);
 
     if (link) {
       items.push({
@@ -192,6 +244,7 @@ export function parseRssOrAtomXml(
         link,
         publishedAt: publishedAt || undefined,
         summary: summary || undefined,
+        ...(thumbnailUrl ? { thumbnailUrl } : {}),
       });
     }
   }
@@ -251,7 +304,34 @@ export async function fetchRssFeedFromUrl(rawUrl: string): Promise<RssFeedResult
       }
     }
     const xml = await readTextWithLimit(response, MAX_RSS_RESPONSE_BYTES);
-    return parseRssOrAtomXml(xml, parsed.hostname, response.url || parsed.toString());
+    const finalBaseUrl = response.url || parsed.toString();
+    const initialParsed = parseRssOrAtomXml(xml, parsed.hostname, finalBaseUrl);
+    if (initialParsed.items.length > 0) {
+      return initialParsed;
+    }
+
+    // Auto-discover RSS / Atom link when user passes a blog or site homepage HTML URL
+    const discoveredUrl = discoverFeedUrlFromHtml(xml, finalBaseUrl);
+    if (discoveredUrl && discoveredUrl !== finalBaseUrl) {
+      const discoveredParsed = new URL(discoveredUrl);
+      if (!isBlockedRssHost(discoveredParsed.hostname)) {
+        const feedRes = await fetch(discoveredUrl, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'MultiTimeline/RSS (+https://github.com/son1do/MultiTimeline)',
+            Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+          },
+        });
+        if (feedRes.ok) {
+          const feedFinalUrl = feedRes.url || discoveredUrl;
+          if (!isBlockedRssHost(new URL(feedFinalUrl).hostname)) {
+            const feedXml = await readTextWithLimit(feedRes, MAX_RSS_RESPONSE_BYTES);
+            return parseRssOrAtomXml(feedXml, discoveredParsed.hostname, feedFinalUrl);
+          }
+        }
+      }
+    }
+    return initialParsed;
   } catch (err) {
     return {
       feedTitle: parsed.hostname,
