@@ -51,6 +51,10 @@ import {
 } from './composeWindow';
 import { registerWorkspaceIpc } from './workspaceIpc';
 import { fetchRssFeedFromUrl } from './rssFetcher';
+import {
+  resolveFeedbackEndpoint,
+  submitFeedbackToWorker,
+} from './feedbackClient';
 
 const WORKSPACE_FILE_NAME = 'workspace.json';
 const APP_USER_MODEL_ID = 'com.multitimeline.app';
@@ -788,6 +792,17 @@ ipcMain.handle(
 ipcMain.handle(
   'rss:fetch',
   async (_event, url: string) => fetchRssFeedFromUrl(url)
+);
+
+ipcMain.handle('feedback:isConfigured', async () => Boolean(resolveFeedbackEndpoint()));
+
+ipcMain.handle(
+  'feedback:submit',
+  async (_event, payload: import('../shared/types').FeedbackSubmissionPayload) =>
+    submitFeedbackToWorker(payload, {
+      appVersion: app.getVersion(),
+      platform: process.platform,
+    })
 );
 
 ipcMain.handle(

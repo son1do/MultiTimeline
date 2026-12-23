@@ -157,6 +157,22 @@ export function clampColumnZoom(value?: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+export type FeedbackCategory = 'bug' | 'feature' | 'other';
+
+export interface FeedbackSubmissionPayload {
+  category: FeedbackCategory;
+  title: string;
+  description: string;
+  contact?: string;
+  diagnostics?: string;
+}
+
+export interface FeedbackSubmissionResult {
+  ok: boolean;
+  error?: string;
+  notConfigured?: boolean;
+}
+
 export interface RssFeedItem {
   title: string;
   link: string;
@@ -335,6 +351,10 @@ export interface DesktopBridge {
     webContentsId?: number | null
   ) => Promise<boolean>;
   fetchRssFeed: (url: string) => Promise<RssFeedResult>;
+  isFeedbackConfigured: () => Promise<boolean>;
+  submitFeedback: (
+    payload: FeedbackSubmissionPayload
+  ) => Promise<FeedbackSubmissionResult>;
   checkAppUpdate: () => Promise<AppUpdateInfo>;
   downloadAndInstallUpdate: (
     downloadUrl: string,

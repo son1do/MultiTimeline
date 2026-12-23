@@ -79,6 +79,11 @@ const ReadLaterDrawer = lazy(() =>
     default: m.ReadLaterDrawer,
   }))
 );
+const FeedbackDialog = lazy(() =>
+  import('./components/FeedbackDialog').then((m) => ({
+    default: m.FeedbackDialog,
+  }))
+);
 import { useToast } from './hooks/useToast';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -115,6 +120,7 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
   const [readLaterOpen, setReadLaterOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [mediaGallery, setMediaGallery] = useState<MediaGalleryPayload | null>(null);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
   const [dndClockTick, setDndClockTick] = useState<number>(() => Date.now());
@@ -523,7 +529,8 @@ export function App() {
         settingsOpen ||
         shortcutsOpen ||
         notificationHistoryOpen ||
-        readLaterOpen
+        readLaterOpen ||
+        feedbackOpen
       ) {
         return;
       }
@@ -673,6 +680,7 @@ export function App() {
       extendNotifyWarmup,
       notificationHistoryOpen,
       readLaterOpen,
+      feedbackOpen,
     ]
   );
 
@@ -2153,6 +2161,19 @@ export function App() {
           })}
         onCheckUpdate={() => handleCheckUpdate(true)}
         onOpenUpdateRelease={handleOpenUpdateRelease}
+        onOpenFeedback={() => setFeedbackOpen(true)}
+      />
+      )}
+
+      {feedbackOpen && (
+      <FeedbackDialog
+        open={feedbackOpen}
+        appVersion={updateInfo?.currentVersion}
+        accountCount={workspace.accounts.length}
+        columnCount={workspace.columns.length}
+        startupMs={startupMs}
+        onClose={() => setFeedbackOpen(false)}
+        onNotify={(message, tone) => showToast(message, undefined, tone)}
       />
       )}
 

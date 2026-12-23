@@ -9,6 +9,7 @@ import {
   HardDrive,
   History,
   Lock,
+  MessageSquare,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -92,6 +93,7 @@ interface SettingsDialogProps {
   columnCount: number;
   onCheckUpdate: () => Promise<void>;
   onOpenUpdateRelease: (url: string) => void;
+  onOpenFeedback?: () => void;
 }
 
 export function SettingsDialog({
@@ -139,6 +141,7 @@ export function SettingsDialog({
   columnCount,
   onCheckUpdate,
   onOpenUpdateRelease,
+  onOpenFeedback,
 }: SettingsDialogProps) {
   const prevOpenRef = useRef(false);
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
@@ -1518,7 +1521,22 @@ export function SettingsDialog({
         </div>
       </div>
 
-      <div className="modal-footer">
+      <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+        {onOpenFeedback ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              onClose();
+              onOpenFeedback();
+            }}
+          >
+            <MessageSquare size={12} strokeWidth={1.85} />
+            <span>バグ報告・機能要望</span>
+          </button>
+        ) : (
+          <span />
+        )}
         <button type="button" className="btn" onClick={onClose}>
           閉じる
         </button>

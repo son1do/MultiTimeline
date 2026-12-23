@@ -3,6 +3,7 @@ import type {
   AppShortcutAction,
   DesktopBridge,
   DesktopNotificationPayload,
+  FeedbackSubmissionPayload,
   MediaGalleryPayload,
   NotificationClickPayload,
   OpenUrlInAccountPayload,
@@ -175,6 +176,9 @@ const desktopBridge: DesktopBridge = {
   copyImageFromUrl: (url: string, webContentsId?: number | null) =>
     ipcRenderer.invoke('media:copyImage', url, webContentsId ?? null),
   fetchRssFeed: (url: string) => ipcRenderer.invoke('rss:fetch', url),
+  isFeedbackConfigured: () => ipcRenderer.invoke('feedback:isConfigured'),
+  submitFeedback: (payload: FeedbackSubmissionPayload) =>
+    ipcRenderer.invoke('feedback:submit', payload),
   checkAppUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   downloadAndInstallUpdate: (downloadUrl: string, assetName?: string) =>
     ipcRenderer.invoke('app:downloadAndInstallUpdate', downloadUrl, assetName),
