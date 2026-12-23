@@ -103,13 +103,18 @@ export default {
       );
     }
 
+    const MAX_PAYLOAD_BYTES = 32 * 1024;
     let payload: IncomingFeedback;
     try {
       const contentLength = Number(request.headers.get('content-length') ?? '0');
-      if (Number.isFinite(contentLength) && contentLength > 32 * 1024) {
+      if (Number.isFinite(contentLength) && contentLength > MAX_PAYLOAD_BYTES) {
         return jsonResponse({ ok: false, error: '送信データが大きすぎます。' }, 413);
       }
-      payload = (await request.json()) as IncomingFeedback;
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_PAYLOAD_BYTES) {
+        return jsonResponse({ ok: false, error: '送信データが大きすぎます。' }, 413);
+      }
+      payload = JSON.parse(rawBody) as IncomingFeedback;
     } catch {
       return jsonResponse({ ok: false, error: '不正な JSON 形式です。' }, 400);
     }

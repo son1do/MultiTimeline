@@ -138,11 +138,17 @@ function isAllowedReleaseAssetUrl(rawUrl: string): boolean {
   }
 }
 
+let activeDownloadPromise: Promise<UpdateDownloadProgress> | null = null;
+
 export async function downloadAndLaunchUpdate(
   downloadUrl: string,
   assetName: string | undefined,
   onProgress: (progress: UpdateDownloadProgress) => void
 ): Promise<UpdateDownloadProgress> {
+  if (activeDownloadPromise) {
+    return activeDownloadPromise;
+  }
+
   if (!isAllowedReleaseAssetUrl(downloadUrl)) {
     const errProgress: UpdateDownloadProgress = {
       status: 'error',
@@ -154,6 +160,8 @@ export async function downloadAndLaunchUpdate(
     onProgress(errProgress);
     return errProgress;
   }
+
+  const downloadTask = (async (): Promise<UpdateDownloadProgress> => {
 
   const rawSafeName = (assetName || 'MultiTimeline-Update.exe')
     .replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -329,5 +337,15 @@ export async function downloadAndLaunchUpdate(
     };
     onProgress(errProgress);
     return errProgress;
+  }
+  })();
+
+  activeDownloadPromise = downloadTask;
+  try {
+    return await downloadTask;
+  } finally {
+    if (activeDownloadPromise === downloadTask) {
+      activeDownloadPromise = null;
+    }
   }
 }
