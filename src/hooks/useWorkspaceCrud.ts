@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useRef, type Dispatch, type SetStateAction } from 'react';
 import type {
   AccentColorId,
   AccountProfile,
@@ -695,7 +695,14 @@ export function useWorkspaceCrud({
     });
   };
 
+  const prevHiddenBeforeSoloRef = useRef<{
+    presetId: string;
+    accountId: string;
+    hiddenIds: string[];
+  } | null>(null);
+
   const handleToggleAccountVisibility = (accountId: string) => {
+    prevHiddenBeforeSoloRef.current = null;
     setWorkspace((prev) => {
       if (!prev) {
         return prev;
@@ -709,7 +716,57 @@ export function useWorkspaceCrud({
     });
   };
 
+  const handleSoloAccount = (accountId: string) => {
+    if (!workspace) {
+      return;
+    }
+    const targetAccount = workspace.accounts.find((a) => a.id === accountId);
+    if (!targetAccount || workspace.accounts.length <= 1) {
+      return;
+    }
+    const otherAccountIds = workspace.accounts
+      .map((a) => a.id)
+      .filter((id) => id !== accountId);
+    const active = (workspace.presets ?? []).find(
+      (p) => p.id === workspace.activePresetId
+    );
+    const currentHidden = active?.hiddenAccountIds ?? [];
+    const isAlreadySolo =
+      otherAccountIds.length > 0 &&
+      !currentHidden.includes(accountId) &&
+      otherAccountIds.every((id) => currentHidden.includes(id));
+
+    if (isAlreadySolo) {
+      const saved = prevHiddenBeforeSoloRef.current;
+      const restoreIds =
+        saved &&
+        saved.presetId === (workspace.activePresetId ?? '') &&
+        saved.accountId === accountId
+          ? saved.hiddenIds.filter((id) =>
+              workspace.accounts.some((a) => a.id === id)
+            )
+          : [];
+      prevHiddenBeforeSoloRef.current = null;
+      setWorkspace((prev) =>
+        prev ? withUpdatedHiddenAccounts(prev, restoreIds) : prev
+      );
+      showToast('アカウント表示フィルタを元に戻しました');
+      return;
+    }
+
+    prevHiddenBeforeSoloRef.current = {
+      presetId: workspace.activePresetId ?? '',
+      accountId,
+      hiddenIds: [...currentHidden],
+    };
+    setWorkspace((prev) =>
+      prev ? withUpdatedHiddenAccounts(prev, otherAccountIds) : prev
+    );
+    showToast(`${targetAccount.name} のみ単独表示（再右クリックで元に戻す）`);
+  };
+
   const handleShowAllAccounts = () => {
+    prevHiddenBeforeSoloRef.current = null;
     setWorkspace((prev) => (prev ? withUpdatedHiddenAccounts(prev, []) : prev));
   };
 
@@ -736,6 +793,7 @@ export function useWorkspaceCrud({
     handleToggleAccountNotifications,
     handleToggleAccountDmNotifications,
     handleToggleAccountVisibility,
+    handleSoloAccount,
     handleShowAllAccounts,
   };
 }

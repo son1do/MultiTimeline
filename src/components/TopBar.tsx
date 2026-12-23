@@ -49,6 +49,7 @@ interface TopBarProps {
   onSelectPreset: (presetId: string) => void;
   onOpenPresetManager: () => void;
   onToggleAccountVisibility: (accountId: string) => void;
+  onSoloAccount: (accountId: string) => void;
   onShowAllAccounts: () => void;
   onJumpToAccountUnread: (accountId: string) => void;
   onReloadAll: () => void;
@@ -88,6 +89,7 @@ export function TopBar({
   onSelectPreset,
   onOpenPresetManager,
   onToggleAccountVisibility,
+  onSoloAccount,
   onShowAllAccounts,
   onJumpToAccountUnread,
   onReloadAll,
@@ -431,27 +433,49 @@ export function TopBar({
             }
             const unreadTooltip = `${account.name}: ${unreadDetailParts.join(' / ')} — クリックで該当カラムへ移動`;
 
+            const isSolo =
+              accounts.length > 1 &&
+              isVisible &&
+              hiddenAccountIds.length === accounts.length - 1;
+
             return (
               <div
                 key={account.id}
                 className="account-chip-group"
                 data-active={isVisible}
                 data-hidden-account={!isVisible}
+                data-solo={isSolo || undefined}
               >
                 <button
                   type="button"
                   className="account-pill"
                   data-active={isVisible}
+                  data-solo={isSolo || undefined}
                   aria-pressed={isVisible}
-                  onClick={() => {
+                  onClick={(e) => {
                     clearAccountPopover();
-                    onToggleAccountVisibility(account.id);
+                    if (e.altKey) {
+                      onSoloAccount(account.id);
+                    } else {
+                      onToggleAccountVisibility(account.id);
+                    }
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    clearAccountPopover();
+                    onSoloAccount(account.id);
                   }}
                   onMouseEnter={(e) =>
                     scheduleAccountPopover(e, account, unread, isVisible)
                   }
                   onMouseLeave={clearAccountPopover}
-                  aria-label={isVisible ? `${accountTitle} を非表示にする` : `${accountTitle} を表示する`}
+                  aria-label={
+                    isSolo
+                      ? `${accountTitle} を単独表示中（右クリックまたは Alt+クリックで元に戻す）`
+                      : isVisible
+                        ? `${accountTitle} を非表示にする（右クリックまたは Alt+クリックで単独表示）`
+                        : `${accountTitle} を表示する（右クリックまたは Alt+クリックで単独表示）`
+                  }
                 >
                   <span
                     className="color-dot"

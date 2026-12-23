@@ -725,6 +725,7 @@ export function App() {
     handleToggleAccountNotifications,
     handleToggleAccountDmNotifications,
     handleToggleAccountVisibility,
+    handleSoloAccount,
     handleShowAllAccounts,
   } = useWorkspaceCrud({
     workspace,
@@ -946,6 +947,40 @@ export function App() {
       const [moved] = nextAccounts.splice(idx, 1);
       nextAccounts.splice(targetIdx, 0, moved);
       return { ...prev, accounts: nextAccounts };
+    });
+  };
+
+  const handleReorderAccount = (sourceId: string, targetId: string) => {
+    setWorkspace((prev) => {
+      if (!prev || sourceId === targetId) {
+        return prev;
+      }
+      const fromIdx = prev.accounts.findIndex((a) => a.id === sourceId);
+      const toIdx = prev.accounts.findIndex((a) => a.id === targetId);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
+        return prev;
+      }
+      const nextAccounts = [...prev.accounts];
+      const [moved] = nextAccounts.splice(fromIdx, 1);
+      nextAccounts.splice(toIdx, 0, moved);
+      return { ...prev, accounts: nextAccounts };
+    });
+  };
+
+  const handleReorderPreset = (sourceId: string, targetId: string) => {
+    setWorkspace((prev) => {
+      if (!prev || !Array.isArray(prev.presets) || sourceId === targetId) {
+        return prev;
+      }
+      const fromIdx = prev.presets.findIndex((p) => p.id === sourceId);
+      const toIdx = prev.presets.findIndex((p) => p.id === targetId);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
+        return prev;
+      }
+      const nextPresets = [...prev.presets];
+      const [moved] = nextPresets.splice(fromIdx, 1);
+      nextPresets.splice(toIdx, 0, moved);
+      return { ...prev, presets: nextPresets };
     });
   };
 
@@ -1196,6 +1231,7 @@ export function App() {
         onSelectPreset={handleSelectPreset}
         onOpenPresetManager={() => setPresetManagerOpen(true)}
         onToggleAccountVisibility={handleToggleAccountVisibility}
+        onSoloAccount={handleSoloAccount}
         onShowAllAccounts={handleShowAllAccounts}
         onJumpToAccountUnread={handleJumpToAccountUnread}
         onReloadAll={() => {
@@ -1944,6 +1980,7 @@ export function App() {
         onToggleNotifications={handleToggleAccountNotifications}
         onToggleDmNotifications={handleToggleAccountDmNotifications}
         onMoveAccount={handleMoveAccount}
+        onReorderAccount={handleReorderAccount}
         onOpenLoginWindow={(acc) => handleOpenAccountLoginWindow(acc)}
         onResetSession={handleResetSession}
         onDeleteAccount={(id) => void handleDeleteAccount(id)}
@@ -1976,6 +2013,7 @@ export function App() {
             return { ...prev, presets: nextPresets };
           });
         }}
+        onReorderPreset={handleReorderPreset}
         onDeletePreset={handleDeletePreset}
       />
       )}

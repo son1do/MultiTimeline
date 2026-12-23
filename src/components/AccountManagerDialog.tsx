@@ -6,6 +6,7 @@ import {
   BellOff,
   Check,
   Eraser,
+  GripVertical,
   LogIn,
   LogOut,
   Mail,
@@ -54,6 +55,7 @@ interface AccountManagerDialogProps {
   onToggleNotifications: (accountId: string) => void;
   onToggleDmNotifications: (accountId: string) => void;
   onMoveAccount: (accountId: string, direction: -1 | 1) => void;
+  onReorderAccount: (sourceId: string, targetId: string) => void;
   onOpenLoginWindow: (account: AccountProfile) => Promise<void>;
   onResetSession: (account: AccountProfile) => Promise<void>;
   onDeleteAccount: (accountId: string) => void;
@@ -69,6 +71,7 @@ export function AccountManagerDialog({
   onToggleNotifications,
   onToggleDmNotifications,
   onMoveAccount,
+  onReorderAccount,
   onOpenLoginWindow,
   onResetSession,
   onDeleteAccount,
@@ -118,6 +121,8 @@ export function AccountManagerDialog({
   }, [open, accounts]);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
+  const [draggingAccountId, setDraggingAccountId] = useState<string | null>(null);
+  const [dragOverAccountId, setDragOverAccountId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editingHandle, setEditingHandle] = useState('');
   const [editingInstanceUrl, setEditingInstanceUrl] = useState('');
@@ -340,9 +345,69 @@ export function AccountManagerDialog({
                 const accountService = getAccountService(account);
                 const notifOn = account.notificationsEnabled !== false;
                 const dmOn = (account.dmNotificationsEnabled ?? account.notificationsEnabled) !== false;
+                const canDrag =
+                  accounts.length > 1 && confirmingDeleteId !== account.id;
                 return (
-                  <div key={account.id} className="account-row">
+                  <div
+                    key={account.id}
+                    className="account-row"
+                    draggable={canDrag}
+                    data-dragging={draggingAccountId === account.id || undefined}
+                    data-drag-over={
+                      (dragOverAccountId === account.id &&
+                        draggingAccountId !== null &&
+                        draggingAccountId !== account.id) ||
+                      undefined
+                    }
+                    onDragStart={(e) => {
+                      if (!canDrag) {
+                        e.preventDefault();
+                        return;
+                      }
+                      setDraggingAccountId(account.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', account.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!draggingAccountId || draggingAccountId === account.id) {
+                        return;
+                      }
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverAccountId !== account.id) {
+                        setDragOverAccountId(account.id);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverAccountId === account.id) {
+                        setDragOverAccountId(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const sourceId =
+                        draggingAccountId || e.dataTransfer.getData('text/plain');
+                      if (sourceId && sourceId !== account.id) {
+                        onReorderAccount(sourceId, account.id);
+                      }
+                      setDraggingAccountId(null);
+                      setDragOverAccountId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingAccountId(null);
+                      setDragOverAccountId(null);
+                    }}
+                  >
                     <div className="account-row-main">
+                      {accounts.length > 1 && (
+                        <span
+                          className="row-drag-handle"
+                          title="ドラッグして並び替え"
+                          aria-hidden="true"
+                        >
+                          <GripVertical size={13} strokeWidth={1.75} />
+                        </span>
+                      )}
                       <span
                         className="color-dot"
                         style={{ backgroundColor: ACCENT_COLORS[account.color].hex }}

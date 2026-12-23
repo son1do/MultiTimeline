@@ -252,6 +252,10 @@
   border-color: transparent;
 }
 
+.account-chip-group[data-solo='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent, #3b82f6);
+}
+
 .color-dot {
   width: 7px;
   height: 7px;

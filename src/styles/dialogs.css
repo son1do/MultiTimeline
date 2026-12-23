@@ -1141,6 +1141,35 @@ label.multi-select-row {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
 }
 
+.account-row[data-dragging='true'] {
+  opacity: 0.45;
+}
+
+.account-row[data-drag-over='true'] {
+  border-color: var(--accent, #3b82f6);
+  box-shadow: 0 -2px 0 0 var(--accent, #3b82f6);
+}
+
+.row-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
+
+.account-row:hover .row-drag-handle {
+  opacity: 1;
+  color: var(--text-secondary);
+}
+
+.account-row[data-dragging='true'] .row-drag-handle {
+  cursor: grabbing;
+}
+
 
 /* Settings Quick Search Bar & Animated Active Nav Bar */
 .settings-search-bar {

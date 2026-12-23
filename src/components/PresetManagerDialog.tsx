@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Check,
   Copy,
+  GripVertical,
   Pencil,
   Plus,
   Trash2,
@@ -22,6 +23,7 @@ interface PresetManagerDialogProps {
   onRenamePreset: (presetId: string, nextName: string) => void;
   onDuplicatePreset: (presetId: string) => void;
   onMovePreset: (presetId: string, direction: -1 | 1) => void;
+  onReorderPreset: (sourceId: string, targetId: string) => void;
   onDeletePreset: (presetId: string) => void;
 }
 
@@ -35,6 +37,7 @@ export function PresetManagerDialog({
   onRenamePreset,
   onDuplicatePreset,
   onMovePreset,
+  onReorderPreset,
   onDeletePreset,
 }: PresetManagerDialogProps) {
   const [newName, setNewName] = useState('');
@@ -42,6 +45,8 @@ export function PresetManagerDialog({
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [draggingPresetId, setDraggingPresetId] = useState<string | null>(null);
+  const [dragOverPresetId, setDragOverPresetId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -104,10 +109,70 @@ export function PresetManagerDialog({
               const isEditDuplicate =
                 isEditing && isDuplicateName(editingName, preset.id);
               const isConfirmingDelete = confirmDeleteId === preset.id;
+              const canDrag =
+                presets.length > 1 && !isEditing && !isConfirmingDelete;
 
               return (
-                <div key={preset.id} className="account-row">
+                <div
+                  key={preset.id}
+                  className="account-row"
+                  draggable={canDrag}
+                  data-dragging={draggingPresetId === preset.id || undefined}
+                  data-drag-over={
+                    (dragOverPresetId === preset.id &&
+                      draggingPresetId !== null &&
+                      draggingPresetId !== preset.id) ||
+                    undefined
+                  }
+                  onDragStart={(e) => {
+                    if (!canDrag) {
+                      e.preventDefault();
+                      return;
+                    }
+                    setDraggingPresetId(preset.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', preset.id);
+                  }}
+                  onDragOver={(e) => {
+                    if (!draggingPresetId || draggingPresetId === preset.id) {
+                      return;
+                    }
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dragOverPresetId !== preset.id) {
+                      setDragOverPresetId(preset.id);
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverPresetId === preset.id) {
+                      setDragOverPresetId(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const sourceId =
+                      draggingPresetId || e.dataTransfer.getData('text/plain');
+                    if (sourceId && sourceId !== preset.id) {
+                      onReorderPreset(sourceId, preset.id);
+                    }
+                    setDraggingPresetId(null);
+                    setDragOverPresetId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingPresetId(null);
+                    setDragOverPresetId(null);
+                  }}
+                >
                   <div className="account-row-main">
+                    {presets.length > 1 && !isEditing && (
+                      <span
+                        className="row-drag-handle"
+                        title="ドラッグして並び替え"
+                        aria-hidden="true"
+                      >
+                        <GripVertical size={13} strokeWidth={1.75} />
+                      </span>
+                    )}
                     {isEditing ? (
                       <form
                         className="account-rename-form"
