@@ -5,7 +5,8 @@ import type {
 
 // Cloudflare Workers デプロイ後にここへ公開エンドポイント URL を設定してください
 // 例: 'https://multitimeline-feedback-worker.<your-subdomain>.workers.dev/api/feedback'
-export const DEFAULT_FEEDBACK_ENDPOINT = '';
+export const DEFAULT_FEEDBACK_ENDPOINT =
+  'https://multitimeline-feedback-worker.mktsonido.workers.dev/api/feedback';
 
 export function resolveFeedbackEndpoint(): string | null {
   const raw =
