@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bug,
   Copy,
@@ -23,6 +23,38 @@ interface FeedbackDialogProps {
 }
 
 const GITHUB_ISSUES_NEW_URL = 'https://github.com/son1do/MultiTimeline/issues/new';
+const FEEDBACK_DRAFT_STORAGE_KEY = 'multitimeline:feedback-draft';
+
+interface FeedbackDraft {
+  category: FeedbackCategory;
+  title: string;
+  description: string;
+  contact: string;
+}
+
+function loadFeedbackDraft(): FeedbackDraft {
+  try {
+    const raw = window.localStorage.getItem(FEEDBACK_DRAFT_STORAGE_KEY);
+    if (!raw) {
+      return { category: 'bug', title: '', description: '', contact: '' };
+    }
+    const parsed = JSON.parse(raw) as Partial<FeedbackDraft>;
+    const category: FeedbackCategory =
+      parsed.category === 'bug' ||
+      parsed.category === 'feature' ||
+      parsed.category === 'other'
+        ? parsed.category
+        : 'bug';
+    return {
+      category,
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      description: typeof parsed.description === 'string' ? parsed.description : '',
+      contact: typeof parsed.contact === 'string' ? parsed.contact : '',
+    };
+  } catch {
+    return { category: 'bug', title: '', description: '', contact: '' };
+  }
+}
 
 const CATEGORY_OPTIONS: Array<{
   value: FeedbackCategory;
@@ -55,20 +87,45 @@ export function FeedbackDialog({
   onClose,
   onNotify,
 }: FeedbackDialogProps) {
-  const [category, setCategory] = useState<FeedbackCategory>('bug');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [contact, setContact] = useState('');
+  const initialDraftRef = useRef<FeedbackDraft | null>(null);
+  if (initialDraftRef.current === null) {
+    initialDraftRef.current = loadFeedbackDraft();
+  }
+  const [category, setCategory] = useState<FeedbackCategory>(
+    initialDraftRef.current.category
+  );
+  const [title, setTitle] = useState(initialDraftRef.current.title);
+  const [description, setDescription] = useState(initialDraftRef.current.description);
+  const [contact, setContact] = useState(initialDraftRef.current.contact);
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [workerConfigured, setWorkerConfigured] = useState<boolean | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    try {
+      if (!title && !description && !contact && category === 'bug') {
+        window.localStorage.removeItem(FEEDBACK_DRAFT_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(
+          FEEDBACK_DRAFT_STORAGE_KEY,
+          JSON.stringify({ category, title, description, contact })
+        );
+      }
+    } catch {
+      // Ignore storage quota or access errors
+    }
+  }, [category, title, description, contact]);
 
   useEffect(() => {
     if (!open) {
       return;
     }
     setErrorMessage(null);
+    const frameId = window.requestAnimationFrame(() => {
+      titleInputRef.current?.focus();
+    });
     if (window.desktop) {
       void window.desktop
         .isFeedbackConfigured()
@@ -77,6 +134,9 @@ export function FeedbackDialog({
     } else {
       setWorkerConfigured(false);
     }
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
   }, [open]);
 
   const buildDiagnosticsText = (): string => {
@@ -159,6 +219,11 @@ export function FeedbackDialog({
         setTitle('');
         setDescription('');
         setContact('');
+        try {
+          window.localStorage.removeItem(FEEDBACK_DRAFT_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
         onNotify('フィードバックを送信しました。ありがとうございます！', 'success');
         onClose();
       } else {
@@ -208,6 +273,7 @@ export function FeedbackDialog({
               タイトル（必須）
             </label>
             <input
+              ref={titleInputRef}
               id="feedback-title"
               type="text"
               className="text-input"

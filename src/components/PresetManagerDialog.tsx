@@ -130,8 +130,18 @@ export function PresetManagerDialog({
                             }
                           }}
                           aria-label="プリセット名を変更"
+                          aria-invalid={isEditDuplicate || undefined}
                           autoFocus
                         />
+                        {isEditDuplicate && (
+                          <span
+                            className="field-hint"
+                            role="alert"
+                            style={{ color: 'var(--danger, #f87171)' }}
+                          >
+                            同名のプリセットが既に存在します
+                          </span>
+                        )}
                       </form>
                     ) : (
                       <button

@@ -1169,6 +1169,24 @@ export function TimelineColumnView({
   const isTempMutedRef = useRef(isTempMuted);
   isTempMutedRef.current = isTempMuted;
 
+  useEffect(() => {
+    if (typeof column.mutedUntil !== 'number') {
+      return;
+    }
+    const remainingMs = column.mutedUntil - Date.now();
+    if (remainingMs <= 0) {
+      onUpdateColumnRef.current(column.id, { mutedUntil: null });
+      return;
+    }
+    const delayMs = Math.min(remainingMs, 2_147_483_647);
+    const timer = window.setTimeout(() => {
+      onUpdateColumnRef.current(column.id, { mutedUntil: null });
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [column.id, column.mutedUntil]);
+
   const runSafeAutoRefresh = () => {
     if (
       !isElectronRuntime ||

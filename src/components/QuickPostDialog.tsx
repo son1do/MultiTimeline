@@ -120,6 +120,9 @@ export function QuickPostDialog({
   const selectedServices = Array.from(
     new Set<ServiceKind>(selectedAccounts.map((a) => getAccountService(a)))
   );
+  const overLimitCount = selectedServices.filter(
+    (svc) => countServiceChars(svc, draftText) > SERVICE_CHAR_LIMITS[svc]
+  ).length;
   const charLength = Array.from(draftText).length;
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -278,6 +281,7 @@ export function QuickPostDialog({
               {selectedAccounts.length <= 1
                 ? '投稿画面を開く'
                 : `${selectedAccounts.length} 件の投稿画面を一括で開く`}
+              {overLimitCount > 0 ? `（${overLimitCount}件上限超過）` : ''}
             </span>
           </button>
         </div>
