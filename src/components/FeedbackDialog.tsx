@@ -132,12 +132,12 @@ export function FeedbackDialog({
     event.preventDefault();
     const trimmedTitle = title.trim();
     const trimmedDesc = description.trim();
-    if (trimmedTitle.length < 2) {
-      setErrorMessage('タイトルを 2 文字以上で入力してください。');
+    if (!trimmedTitle) {
+      setErrorMessage('タイトルを入力してください。');
       return;
     }
-    if (trimmedDesc.length < 5) {
-      setErrorMessage('内容を 5 文字以上で入力してください。');
+    if (!trimmedDesc) {
+      setErrorMessage('詳細・内容を入力してください。');
       return;
     }
     if (!window.desktop) {
@@ -301,7 +301,7 @@ export function FeedbackDialog({
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={submitting || title.trim().length < 2 || description.trim().length < 5}
+              disabled={submitting}
             >
               <Send size={12} strokeWidth={1.85} />
               <span>{submitting ? '送信中…' : '送信する'}</span>

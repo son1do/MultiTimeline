@@ -132,11 +132,11 @@ export default {
     const platform = readString(payload.platform, 32) || 'unknown';
     const diagnostics = readString(payload.diagnostics, 1500);
 
-    if (title.length < 2) {
-      return jsonResponse({ ok: false, error: 'タイトルを 2 文字以上で入力してください。' }, 400);
+    if (!title) {
+      return jsonResponse({ ok: false, error: 'タイトルを入力してください。' }, 400);
     }
-    if (description.length < 5) {
-      return jsonResponse({ ok: false, error: '内容を 5 文字以上で入力してください。' }, 400);
+    if (!description) {
+      return jsonResponse({ ok: false, error: '内容を入力してください。' }, 400);
     }
 
     const meta = CATEGORY_META[category];

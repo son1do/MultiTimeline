@@ -44,10 +44,10 @@ export async function submitFeedbackToWorker(
 
   const title = (payload.title ?? '').trim().slice(0, 100);
   const description = (payload.description ?? '').trim().slice(0, 2000);
-  if (title.length < 2 || description.length < 5) {
+  if (!title || !description) {
     return {
       ok: false,
-      error: 'タイトル（2文字以上）と内容（5文字以上）を入力してください。',
+      error: 'タイトルと内容を入力してください。',
     };
   }
 
