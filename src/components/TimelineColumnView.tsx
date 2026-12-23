@@ -75,7 +75,8 @@ import {
   normalizeServiceUrl,
 } from '../lib/columnUrlHelpers';
 import { useColumnResize } from '../hooks/useColumnResize';
-import { recordDiagnosticEvent } from '../lib/diagnosticsLog';
+import { recordWebviewError } from '../lib/diagnosticsLog';
+import { acquireWebviewLoadSlot } from '../lib/webviewLoadQueue';
 
 const SERVICE_REFRESH_MIN_GAP_MS = 12_000;
 const IDLE_SLOWDOWN_THRESHOLD_MS = 5 * 60 * 1000;
@@ -277,7 +278,16 @@ export function TimelineColumnView({
   const [loadDoneFlash, setLoadDoneFlash] = useState(false);
   const loadFlashTimerRef = useRef<number | null>(null);
   const wasLoadingRef = useRef(false);
-  const [staggerReady, setStaggerReady] = useState(() => index < 2);
+  const [staggerReady, setStaggerReady] = useState(false);
+  const releaseLoadSlotRef = useRef<(() => void) | null>(null);
+  const releaseLoadSlot = () => {
+    if (releaseLoadSlotRef.current) {
+      const release = releaseLoadSlotRef.current;
+      releaseLoadSlotRef.current = null;
+      release();
+    }
+  };
+  useEffect(() => () => releaseLoadSlot(), []);
   const [isSurfaceReady, setIsSurfaceReady] = useState(false);
   const [zoomHudVisible, setZoomHudVisible] = useState(false);
   const [roFlash, setRoFlash] = useState(false);
@@ -386,9 +396,8 @@ export function TimelineColumnView({
 
   const isElectronRuntime = Boolean(window.desktop);
   const isRssColumn = Boolean(column.rssFeedUrl);
-  const effectiveStaggerReady = staggerReady || viewportPriorityReady;
   const shouldSuspendWebview =
-    isRssColumn || (isHidden && sleepWhenHidden) || !effectiveStaggerReady;
+    isRssColumn || (isHidden && sleepWhenHidden) || !staggerReady;
   const isHiddenRef = useRef(isHidden);
   const isOfflineRef = useRef(isOffline);
   const shouldSuspendRef = useRef(shouldSuspendWebview);
@@ -589,17 +598,28 @@ export function TimelineColumnView({
   const loadStartedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (isRssColumn || (isHidden && sleepWhenHidden)) {
+      releaseLoadSlot();
+      return;
+    }
     if (staggerReady) {
       return;
     }
-    const delayMs = Math.min(1200, Math.max(120, (index - 1) * 150));
-    const timer = window.setTimeout(() => {
-      setStaggerReady(true);
-    }, delayMs);
+    let cancelled = false;
+    const priority = viewportPriorityReady ? index : 1000 + index;
+    const release = acquireWebviewLoadSlot(column.id, priority, () => {
+      if (!cancelled) {
+        setStaggerReady(true);
+      }
+    });
+    releaseLoadSlotRef.current = release;
     return () => {
-      window.clearTimeout(timer);
+      cancelled = true;
+      if (!staggerReady) {
+        releaseLoadSlot();
+      }
     };
-  }, [staggerReady, index]);
+  }, [column.id, staggerReady, isRssColumn, isHidden, sleepWhenHidden, viewportPriorityReady, index]);
 
   useEffect(() => {
     if (!settingsOpen) {
@@ -710,6 +730,7 @@ export function TimelineColumnView({
       extendWarmupRef.current?.();
     };
     const handleStopLoading = () => {
+      releaseLoadSlot();
       setIsLoading(false);
       if (loadStartedAtRef.current !== null) {
         const elapsed = Math.max(1, Math.round(performance.now() - loadStartedAtRef.current));
@@ -748,15 +769,18 @@ export function TimelineColumnView({
       if (failEvent.isMainFrame === false || failEvent.errorCode === -3) {
         return;
       }
+      releaseLoadSlot();
       setIsLoading(false);
       setIsSurfaceReady(true);
       const description =
         failEvent.errorDescription || 'ページの読み込みに失敗しました';
-      recordDiagnosticEvent(
-        'error',
+      recordWebviewError({
+        kind: 'load-fail',
         service,
-        `did-fail-load (${failEvent.errorCode ?? -1}): ${description}`
-      );
+        columnTitle: columnRef.current.title || account.name,
+        code: failEvent.errorCode ?? -1,
+        reason: description,
+      });
       setLoadError({
         code: failEvent.errorCode ?? -1,
         description,
@@ -788,6 +812,7 @@ export function TimelineColumnView({
     };
 
     const handleDomReady = () => {
+      releaseLoadSlot();
       isDomReadyRef.current = true;
       compactCssKeyRef.current = null;
       readOnlyCssKeyRef.current = null;
@@ -910,10 +935,17 @@ export function TimelineColumnView({
       if (reason === 'clean-exit') {
         return;
       }
+      releaseLoadSlot();
       isDomReadyRef.current = false;
       setIsLoading(false);
       setIsSurfaceReady(true);
-      recordDiagnosticEvent('error', service, `render-process-gone (${reason})`);
+      recordWebviewError({
+        kind: 'crash',
+        service,
+        columnTitle: columnRef.current.title || account.name,
+        code: goneEvent.details?.exitCode,
+        reason: `render-process-gone (${reason})`,
+      });
 
       const now = Date.now();
       if (now - lastCrashAutoReloadAtRef.current > 60_000) {
