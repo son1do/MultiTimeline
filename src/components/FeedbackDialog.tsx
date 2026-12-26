@@ -294,8 +294,8 @@ export function FeedbackDialog({
             </div>
             <textarea
               id="feedback-description"
-              className="text-input"
-              style={{ minHeight: '112px', padding: '8px', resize: 'vertical', lineHeight: 1.5 }}
+              className="textarea-input"
+              style={{ minHeight: '112px', lineHeight: 1.5 }}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={2000}
@@ -336,7 +336,19 @@ export function FeedbackDialog({
             </div>
           )}
 
-          {errorMessage && <div className="settings-status">{errorMessage}</div>}
+          {errorMessage && (
+            <div
+              className="settings-status"
+              role="alert"
+              style={{
+                color: 'var(--danger-text)',
+                background: 'var(--danger-bg)',
+                borderColor: 'var(--danger-border)',
+              }}
+            >
+              {errorMessage}
+            </div>
+          )}
         </div>
 
         <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>

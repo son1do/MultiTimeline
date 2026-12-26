@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import type { AccountProfile, UnreadCounts } from '../../shared/types';
 import { ACCENT_COLORS, getAccountService, SERVICE_META } from '../../shared/types';
 import { ServiceGlyph } from './ServiceGlyph';
@@ -22,7 +23,7 @@ export function AccountHoverPopover({
   const totalUnread = unread.notifications + unread.dm;
   const clampedTop = Math.min(Math.max(8, y), Math.max(8, window.innerHeight - 108));
 
-  return (
+  return createPortal(
     <div
       className="account-hover-popover"
       style={{ left: `${x}px`, top: `${clampedTop}px` }}
@@ -47,6 +48,7 @@ export function AccountHoverPopover({
         </span>
         <span>{statusLabel}</span>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   CheckCheck,
@@ -714,7 +714,7 @@ export function NotificationHistoryDrawer({
               const showDateHeader = dateLabel !== prevDateLabel;
 
               return (
-                <div key={entry.id}>
+                <Fragment key={entry.id}>
                   {showDateHeader && (
                     <div className="notif-date-separator" role="separator">
                       <span>{dateLabel}</span>
@@ -764,7 +764,7 @@ export function NotificationHistoryDrawer({
                     </div>
                     <div className="notif-history-body">{entry.body}</div>
                   </button>
-                </div>
+                </Fragment>
               );
             })
           )}

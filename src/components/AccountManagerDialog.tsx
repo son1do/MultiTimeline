@@ -422,8 +422,10 @@ export function AccountManagerDialog({
                           >
                             <ServiceGlyph service={accountService} size={11} />
                           </span>
-                          {account.name}
-                          {account.handle ? ` (@${account.handle})` : ''}
+                          <span className="account-row-name-text">
+                            {account.name}
+                            {account.handle ? ` (@${account.handle})` : ''}
+                          </span>
                         </span>
                         <span className="account-row-sub">
                           {count} col

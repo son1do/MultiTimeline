@@ -202,7 +202,7 @@ export function PresetManagerDialog({
                           <span
                             className="field-hint"
                             role="alert"
-                            style={{ color: 'var(--danger, #f87171)' }}
+                            style={{ color: 'var(--danger-text)' }}
                           >
                             同名のプリセットが既に存在します
                           </span>
@@ -215,7 +215,7 @@ export function PresetManagerDialog({
                         onClick={() => onSelectPreset(preset.id)}
                       >
                         <span className="account-row-name">
-                          {preset.name}
+                          <span className="account-row-name-text">{preset.name}</span>
                           {isActive && <span className="preset-active-badge">使用中</span>}
                         </span>
                         <span className="account-row-sub">

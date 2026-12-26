@@ -223,7 +223,11 @@ export function QuickPostDialog({
                 const svc = getAccountService(account);
                 const checked = selectedIds.includes(account.id);
                 return (
-                  <div key={account.id} className="multi-select-row">
+                  <div
+                    key={account.id}
+                    className="multi-select-row"
+                    data-selected={checked}
+                  >
                     <label className="multi-select-label">
                       <input
                         type="checkbox"
@@ -243,8 +247,10 @@ export function QuickPostDialog({
                         <ServiceGlyph service={svc} size={11} />
                       </span>
                       <span className="account-row-name">
-                        {account.name}
-                        {account.handle ? ` (@${account.handle})` : ''}
+                        <span className="account-row-name-text">
+                          {account.name}
+                          {account.handle ? ` (@${account.handle})` : ''}
+                        </span>
                       </span>
                     </label>
                     <button
