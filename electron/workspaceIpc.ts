@@ -327,6 +327,10 @@ async function buildWorkspaceDiffDetail(
         }
         ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
         ctx.setCachedAccounts(parsed.accounts);
+        ctx.setCachedPresets(
+          (parsed.presets ?? []).map((p) => ({ id: p.id, name: p.name })),
+          parsed.activePresetId ?? parsed.presets?.[0]?.id ?? null
+        );
         ctx.refreshTrayMenu();
         return parsed;
       }
@@ -373,6 +377,10 @@ async function buildWorkspaceDiffDetail(
       }
       ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
       ctx.setCachedAccounts(parsed.accounts);
+      ctx.setCachedPresets(
+        (parsed.presets ?? []).map((p) => ({ id: p.id, name: p.name })),
+        parsed.activePresetId ?? parsed.presets?.[0]?.id ?? null
+      );
       ctx.refreshTrayMenu();
       return parsed;
     }
@@ -461,6 +469,10 @@ async function buildWorkspaceDiffDetail(
         }
         ctx.setMinimizeToTray(Boolean(parsed.minimizeToTray));
         ctx.setCachedAccounts(parsed.accounts);
+        ctx.setCachedPresets(
+          (parsed.presets ?? []).map((p) => ({ id: p.id, name: p.name })),
+          parsed.activePresetId ?? parsed.presets?.[0]?.id ?? null
+        );
         ctx.refreshTrayMenu();
         skipNextAutoBackup = true;
         return parsed;

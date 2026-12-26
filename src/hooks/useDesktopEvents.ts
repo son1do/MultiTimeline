@@ -45,6 +45,7 @@ interface UseDesktopEventsParams {
   hasPendingSaveRef: MutableRefObject<boolean>;
   highlightTimerRef: MutableRefObject<number | null>;
   extendNotifyWarmup: (durationMs?: number) => void;
+  resetAllUnread: (clearHistory?: boolean) => void;
   setSafeReloadSignal: Dispatch<SetStateAction<number>>;
   setReloadSignal: Dispatch<SetStateAction<number>>;
   setQuickPostOpen: Dispatch<SetStateAction<boolean>>;
@@ -64,6 +65,7 @@ export function useDesktopEvents({
   hasPendingSaveRef,
   highlightTimerRef,
   extendNotifyWarmup,
+  resetAllUnread,
   setSafeReloadSignal,
   setReloadSignal,
   setQuickPostOpen,
@@ -193,22 +195,29 @@ export function useDesktopEvents({
         action !== null &&
         action.type === 'switch-preset'
       ) {
-        extendNotifyWarmup(6000);
-        setWorkspace((prev) => {
-          if (!prev) {
-            return prev;
-          }
-          const target = (prev.presets ?? []).find((p) => p.id === action.presetId);
-          if (!target || target.id === prev.activePresetId) {
-            return prev;
-          }
+        const current = latestWorkspaceRef.current;
+        const target = (current?.presets ?? []).find((p) => p.id === action.presetId);
+        if (current && target && target.id !== current.activePresetId) {
+          resetAllUnread(false);
+          extendNotifyWarmup(6000);
           setActiveColumnId(target.columns[0]?.id ?? null);
-          return {
-            ...prev,
-            activePresetId: target.id,
-            columns: target.columns,
-          };
-        });
+          setWorkspace((prev) => {
+            if (!prev) {
+              return prev;
+            }
+            const latestTarget = (prev.presets ?? []).find(
+              (p) => p.id === action.presetId
+            );
+            if (!latestTarget || latestTarget.id === prev.activePresetId) {
+              return prev;
+            }
+            return {
+              ...prev,
+              activePresetId: latestTarget.id,
+              columns: latestTarget.columns,
+            };
+          });
+        }
       } else if (action === 'toggle-dnd') {
         const now = Date.now();
         setDndClockTick(now);

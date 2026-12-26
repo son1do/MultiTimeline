@@ -222,15 +222,23 @@ export function App() {
   }, [dndSchedule?.enabled, dndSchedule?.startTime, dndSchedule?.endTime]);
 
   const autoCleanCacheLimitMB = workspace?.autoCleanCacheLimitMB ?? 0;
+  const hasWorkspaceAccounts = Boolean(workspace && workspace.accounts.length > 0);
   const didRunAutoCacheCleanRef = useRef(false);
+  const minimapDragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      minimapDragCleanupRef.current?.();
+      minimapDragCleanupRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (
       !window.desktop ||
       autoCleanCacheLimitMB <= 0 ||
       didRunAutoCacheCleanRef.current ||
-      !workspace ||
-      workspace.accounts.length === 0
+      !hasWorkspaceAccounts
     ) {
       return;
     }
@@ -273,7 +281,7 @@ export function App() {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [autoCleanCacheLimitMB, workspace, showToast]);
+  }, [autoCleanCacheLimitMB, hasWorkspaceAccounts, showToast]);
 
   const lastMemoryGuardAtRef = useRef<number>(0);
   const memoryLimitMB = workspace?.memoryLimitMB ?? 0;
@@ -450,6 +458,7 @@ export function App() {
     hasPendingSaveRef,
     highlightTimerRef,
     extendNotifyWarmup,
+    resetAllUnread,
     setSafeReloadSignal,
     setReloadSignal,
     setQuickPostOpen,
@@ -596,25 +605,29 @@ export function App() {
             visibleColumns.find((col) => col.id === activeColumnId) ??
             visibleColumns[0];
           if (targetCol) {
-            setWorkspace((prev) => {
-              if (!prev) {
-                return prev;
-              }
-              const idx = prev.columns.findIndex((c) => c.id === targetCol.id);
-              const nextIdx = idx + action.direction;
-              if (idx < 0 || nextIdx < 0 || nextIdx >= prev.columns.length) {
-                return prev;
-              }
-              const nextCols = [...prev.columns];
-              const [moved] = nextCols.splice(idx, 1);
-              nextCols.splice(nextIdx, 0, moved);
-              return withUpdatedColumns(prev, nextCols);
-            });
-            window.requestAnimationFrame(() => {
-              document
-                .querySelector(`[data-column-id="${targetCol.id}"]`)
-                ?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-            });
+            const vIdx = visibleColumns.findIndex((c) => c.id === targetCol.id);
+            const neighbor = visibleColumns[vIdx + action.direction];
+            if (neighbor) {
+              setWorkspace((prev) => {
+                if (!prev) {
+                  return prev;
+                }
+                const fromIdx = prev.columns.findIndex((c) => c.id === targetCol.id);
+                const toIdx = prev.columns.findIndex((c) => c.id === neighbor.id);
+                if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
+                  return prev;
+                }
+                const nextCols = [...prev.columns];
+                const [moved] = nextCols.splice(fromIdx, 1);
+                nextCols.splice(toIdx, 0, moved);
+                return withUpdatedColumns(prev, nextCols);
+              });
+              window.requestAnimationFrame(() => {
+                document
+                  .querySelector(`[data-column-id="${targetCol.id}"]`)
+                  ?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+              });
+            }
           }
           break;
         }
@@ -639,6 +652,7 @@ export function App() {
           const allPresets = workspace?.presets ?? [];
           const targetPreset = allPresets[action.index];
           if (targetPreset && targetPreset.id !== workspace?.activePresetId) {
+            resetAllUnread(false);
             extendNotifyWarmup(6000);
             setWorkspace((prev) =>
               prev
@@ -1885,19 +1899,29 @@ export function App() {
                   scrollToPointer(moveEvent.clientX);
                 }
               };
-              const onUp = () => {
+              const cleanup = () => {
                 window.removeEventListener('pointermove', onMove);
                 window.removeEventListener('pointerup', onUp);
                 window.removeEventListener('pointercancel', onUp);
+                window.removeEventListener('blur', onUp);
+                if (minimapDragCleanupRef.current === cleanup) {
+                  minimapDragCleanupRef.current = null;
+                }
+              };
+              const onUp = () => {
+                cleanup();
                 if (minimapDraggedRef.current) {
                   window.setTimeout(() => {
                     minimapDraggedRef.current = false;
                   }, 0);
                 }
               };
+              minimapDragCleanupRef.current?.();
+              minimapDragCleanupRef.current = cleanup;
               window.addEventListener('pointermove', onMove);
               window.addEventListener('pointerup', onUp);
               window.addEventListener('pointercancel', onUp);
+              window.addEventListener('blur', onUp);
             }}
           >
             {visibleColumns.map((col) => {

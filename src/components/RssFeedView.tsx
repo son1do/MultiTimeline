@@ -77,38 +77,41 @@ export function RssFeedView({
   }, [data, readLinks]);
 
   const markLinkRead = (link: string) => {
-    setReadLinks((prev) => {
-      if (prev.has(link)) {
-        return prev;
-      }
-      const next = new Set(prev);
-      next.add(link);
-      saveReadLinks(next);
-      return next;
-    });
+    const merged = loadReadLinks();
+    if (merged.has(link) && readLinks.has(link)) {
+      return;
+    }
+    merged.add(link);
+    saveReadLinks(merged);
+    setReadLinks(merged);
+    window.dispatchEvent(new CustomEvent('multitimeline:rss-read-updated'));
   };
 
   const markAllRead = () => {
     if (!data?.items.length) {
       return;
     }
-    setReadLinks((prev) => {
-      const next = new Set(prev);
-      for (const item of data.items) {
-        next.add(item.link);
-      }
-      saveReadLinks(next);
-      return next;
-    });
+    const merged = loadReadLinks();
+    for (const item of data.items) {
+      merged.add(item.link);
+    }
+    saveReadLinks(merged);
+    setReadLinks(merged);
+    window.dispatchEvent(new CustomEvent('multitimeline:rss-read-updated'));
   };
 
   useEffect(() => {
     mountedRef.current = true;
+    const handleSyncReadLinks = () => {
+      setReadLinks(loadReadLinks());
+    };
+    window.addEventListener('multitimeline:rss-read-updated', handleSyncReadLinks);
     const clockTimer = window.setInterval(() => {
       setNowTick(Date.now());
     }, 60_000);
     return () => {
       mountedRef.current = false;
+      window.removeEventListener('multitimeline:rss-read-updated', handleSyncReadLinks);
       window.clearInterval(clockTimer);
     };
   }, []);

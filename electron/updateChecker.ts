@@ -302,6 +302,7 @@ export async function downloadAndLaunchUpdate(
     } catch (err) {
       await reader.cancel().catch(() => {});
       writer.destroy();
+      await writerClosed.catch(() => {});
       await fs.promises.unlink(partPath).catch(() => {});
       throw err;
     }

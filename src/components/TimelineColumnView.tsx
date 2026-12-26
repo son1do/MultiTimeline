@@ -262,6 +262,8 @@ export function TimelineColumnView({
   const unifyBackgroundThemeRef = useRef(unifyBackgroundTheme);
   const zoomFactor = clampColumnZoom(column.zoomFactor);
   const zoomFactorRef = useRef(zoomFactor);
+  const indexRef = useRef(index);
+  indexRef.current = index;
   const zoomHudTimerRef = useRef<number | null>(null);
   const onUpdateColumnRef = useRef(onUpdateColumn);
   const styleSyncChainRef = useRef<Promise<void>>(Promise.resolve());
@@ -290,6 +292,7 @@ export function TimelineColumnView({
   const loadFlashTimerRef = useRef<number | null>(null);
   const wasLoadingRef = useRef(false);
   const [staggerReady, setStaggerReady] = useState(false);
+  const staggerGrantedRef = useRef(false);
   const releaseLoadSlotRef = useRef<(() => void) | null>(null);
   const releaseLoadSlot = () => {
     if (releaseLoadSlotRef.current) {
@@ -613,24 +616,25 @@ export function TimelineColumnView({
       releaseLoadSlot();
       return;
     }
-    if (staggerReady) {
+    if (staggerGrantedRef.current) {
       return;
     }
     let cancelled = false;
-    const priority = viewportPriorityReady ? index : 1000 + index;
+    const priority = viewportPriorityReady ? indexRef.current : 1000 + indexRef.current;
     const release = acquireWebviewLoadSlot(column.id, priority, () => {
       if (!cancelled) {
+        staggerGrantedRef.current = true;
         setStaggerReady(true);
       }
     });
     releaseLoadSlotRef.current = release;
     return () => {
       cancelled = true;
-      if (!staggerReady) {
+      if (!staggerGrantedRef.current) {
         releaseLoadSlot();
       }
     };
-  }, [column.id, staggerReady, isRssColumn, isHidden, sleepWhenHidden, viewportPriorityReady, index]);
+  }, [column.id, isRssColumn, isHidden, sleepWhenHidden, viewportPriorityReady]);
 
   useEffect(() => {
     if (!settingsOpen) {
@@ -1169,7 +1173,7 @@ export function TimelineColumnView({
     if (onlineRecoverSignal === 0 || !isElectronRuntime || !loadErrorRef.current) {
       return;
     }
-    const delayMs = Math.min(4500, index * 500);
+    const delayMs = Math.min(4500, indexRef.current * 500);
     const timer = window.setTimeout(() => {
       const webview = webviewRef.current;
       if (!webview || !loadErrorRef.current) {
@@ -1186,7 +1190,7 @@ export function TimelineColumnView({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [onlineRecoverSignal, isElectronRuntime, index]);
+  }, [onlineRecoverSignal, isElectronRuntime]);
 
   const autoRefreshSecRef = useRef(column.autoRefreshSec);
   autoRefreshSecRef.current = column.autoRefreshSec;
@@ -1312,7 +1316,7 @@ export function TimelineColumnView({
     );
     const initialStaggerMs = Math.min(
       baseIntervalMs,
-      (index % 6) * SERVICE_REFRESH_MIN_GAP_MS + Math.round(Math.random() * 4_000)
+      (indexRef.current % 6) * SERVICE_REFRESH_MIN_GAP_MS + Math.round(Math.random() * 4_000)
     );
     const firstDelayMs = Math.max(20_000, initialJitterMs + initialStaggerMs);
     nextAutoRefreshAtRef.current = Date.now() + firstDelayMs;
@@ -1324,7 +1328,7 @@ export function TimelineColumnView({
         const targetAt = nextAutoRefreshAtRef.current;
         const maxForegroundRemainingMs = Math.max(20_000, column.autoRefreshSec * 1000);
         if (targetAt !== null && targetAt <= Date.now()) {
-          const staggerMs = Math.min(30_000, Math.max(2_000, (index + 1) * 4_000));
+          const staggerMs = Math.min(30_000, Math.max(2_000, (indexRef.current + 1) * 4_000));
           nextAutoRefreshAtRef.current = Date.now() + staggerMs;
           setAutoRefreshRemainingSec(Math.ceil(staggerMs / 1000));
         } else if (
@@ -1383,7 +1387,7 @@ export function TimelineColumnView({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [column.autoRefreshSec, column.rssFeedUrl, isElectronRuntime, service, index]);
+  }, [column.autoRefreshSec, column.rssFeedUrl, isElectronRuntime, service]);
 
   const navigateTo = (targetUrl: string, viewKind?: ColumnViewKind) => {
     const normalized = normalizeServiceUrl(targetUrl, service, account.instanceUrl);
