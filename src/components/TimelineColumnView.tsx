@@ -105,9 +105,16 @@ function getIdleMultiplier(): number {
     : 1;
 }
 
-function computeJitteredIntervalMs(baseSec: number, backoffFactor: number): number {
+function computeJitteredIntervalMs(
+  baseSec: number,
+  backoffFactor: number,
+  isBackgroundHidden = false
+): number {
+  const idleOrBgMultiplier = isBackgroundHidden
+    ? Math.max(2, getIdleMultiplier())
+    : getIdleMultiplier();
   const scaledMs =
-    baseSec * 1000 * Math.max(1, Math.min(4, backoffFactor)) * getIdleMultiplier();
+    baseSec * 1000 * Math.max(1, Math.min(4, backoffFactor)) * idleOrBgMultiplier;
   // Apply +/-18% natural jitter to avoid robotic fixed-interval access patterns
   const jitterMultiplier = 0.82 + Math.random() * 0.36;
   return Math.max(20_000, Math.round(scaledMs * jitterMultiplier));
@@ -128,6 +135,7 @@ interface TimelineColumnViewProps {
   isHidden: boolean;
   sleepWhenHidden: boolean;
   xPassiveRefreshOnly?: boolean;
+  backgroundAutoRefresh?: boolean;
   isActive: boolean;
   isHighlighted: boolean;
   isRemoving: boolean;
@@ -192,6 +200,7 @@ export function TimelineColumnView({
   isHidden,
   sleepWhenHidden,
   xPassiveRefreshOnly = false,
+  backgroundAutoRefresh = true,
   isActive,
   isHighlighted,
   isRemoving,
@@ -242,6 +251,7 @@ export function TimelineColumnView({
   const cleanModeRef = useRef(Boolean(column.cleanMode));
   const mediaOnlyRef = useRef(Boolean(column.mediaOnly));
   const xPassiveRefreshOnlyRef = useRef(Boolean(xPassiveRefreshOnly));
+  const backgroundAutoRefreshRef = useRef(backgroundAutoRefresh !== false);
   const mutedKeywordsRef = useRef(mutedKeywords);
   const alertKeywordsRef = useRef(alertKeywords);
   const onKeywordAlertRef = useRef(onKeywordAlert);
@@ -262,6 +272,7 @@ export function TimelineColumnView({
   cleanModeRef.current = Boolean(column.cleanMode);
   mediaOnlyRef.current = Boolean(column.mediaOnly);
   xPassiveRefreshOnlyRef.current = Boolean(xPassiveRefreshOnly);
+  backgroundAutoRefreshRef.current = backgroundAutoRefresh !== false;
   mutedKeywordsRef.current = mutedKeywords;
   alertKeywordsRef.current = alertKeywords;
   onKeywordAlertRef.current = onKeywordAlert;
@@ -1222,7 +1233,7 @@ export function TimelineColumnView({
   const runSafeAutoRefresh = () => {
     if (
       !isElectronRuntime ||
-      document.hidden ||
+      (document.hidden && !backgroundAutoRefreshRef.current) ||
       isHiddenRef.current ||
       shouldSuspendRef.current ||
       isOfflineRef.current ||
@@ -1311,10 +1322,17 @@ export function TimelineColumnView({
     const handleVisibilityChange = () => {
       if (wasDocHidden && !document.hidden) {
         const targetAt = nextAutoRefreshAtRef.current;
+        const maxForegroundRemainingMs = Math.max(20_000, column.autoRefreshSec * 1000);
         if (targetAt !== null && targetAt <= Date.now()) {
           const staggerMs = Math.min(30_000, Math.max(2_000, (index + 1) * 4_000));
           nextAutoRefreshAtRef.current = Date.now() + staggerMs;
           setAutoRefreshRemainingSec(Math.ceil(staggerMs / 1000));
+        } else if (
+          targetAt !== null &&
+          targetAt - Date.now() > maxForegroundRemainingMs
+        ) {
+          nextAutoRefreshAtRef.current = Date.now() + maxForegroundRemainingMs;
+          setAutoRefreshRemainingSec(Math.ceil(maxForegroundRemainingMs / 1000));
         }
       }
       wasDocHidden = document.hidden;
@@ -1326,7 +1344,7 @@ export function TimelineColumnView({
       if (targetAt === null) {
         return;
       }
-      if (document.hidden) {
+      if (document.hidden && !backgroundAutoRefreshRef.current) {
         wasDocHidden = true;
         return;
       }
@@ -1352,7 +1370,8 @@ export function TimelineColumnView({
 
       const nextIntervalMs = computeJitteredIntervalMs(
         column.autoRefreshSec,
-        autoRefreshBackoffRef.current
+        autoRefreshBackoffRef.current,
+        document.hidden
       );
       nextAutoRefreshAtRef.current = now + nextIntervalMs;
       setAutoRefreshRemainingSec(Math.ceil(nextIntervalMs / 1000));

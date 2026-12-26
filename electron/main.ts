@@ -506,6 +506,7 @@ async function createMainWindow(): Promise<BrowserWindow> {
       contextIsolation: true,
       nodeIntegration: false,
       webviewTag: true,
+      backgroundThrottling: false,
     },
   });
 
@@ -611,6 +612,7 @@ app.on('web-contents-created', (_event, contents) => {
 
   const cleanUa = getCleanChromeUserAgent(contents.getUserAgent());
   contents.setUserAgent(cleanUa);
+  contents.setBackgroundThrottling(false);
 
   contents.on('before-input-event', (event, input) => {
     const action = matchAppShortcut(input);

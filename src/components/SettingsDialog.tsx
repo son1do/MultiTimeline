@@ -57,6 +57,7 @@ interface SettingsDialogProps {
   quietColumnHeaders: boolean;
   sleepHiddenColumns: boolean;
   xPassiveRefreshOnly: boolean;
+  backgroundAutoRefresh: boolean;
   memoryLimitMB: number;
   autoCleanCacheLimitMB: number;
   dndSchedule: DndSchedule;
@@ -74,6 +75,7 @@ interface SettingsDialogProps {
   onToggleQuietColumnHeaders: () => void;
   onToggleSleepHiddenColumns: () => void;
   onToggleXPassiveRefreshOnly: () => void;
+  onToggleBackgroundAutoRefresh: () => void;
   onChangeMemoryLimitMB: (limitMB: number) => void;
   onChangeAutoCleanCacheLimitMB: (limitMB: number) => void;
   onUpdateDndSchedule: (schedule: DndSchedule) => void;
@@ -105,6 +107,7 @@ export function SettingsDialog({
   quietColumnHeaders,
   sleepHiddenColumns,
   xPassiveRefreshOnly,
+  backgroundAutoRefresh,
   memoryLimitMB,
   autoCleanCacheLimitMB,
   dndSchedule,
@@ -122,6 +125,7 @@ export function SettingsDialog({
   onToggleQuietColumnHeaders,
   onToggleSleepHiddenColumns,
   onToggleXPassiveRefreshOnly,
+  onToggleBackgroundAutoRefresh,
   onChangeMemoryLimitMB,
   onChangeAutoCleanCacheLimitMB,
   onUpdateDndSchedule,
@@ -547,6 +551,15 @@ export function SettingsDialog({
                 onChange={onToggleXPassiveRefreshOnly}
               />
               <span>X の自動更新を「新着バナー待機のみ」にして通信負荷を最小化する</span>
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={backgroundAutoRefresh}
+                onChange={onToggleBackgroundAutoRefresh}
+              />
+              <span>最小化・トレイ格納中も自動更新を低頻度（2倍間隔）で継続し、キーワード通知を反応させる</span>
             </label>
 
             {window.desktop && (

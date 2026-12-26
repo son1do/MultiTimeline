@@ -253,6 +253,7 @@ export interface WorkspaceState {
   quietColumnHeaders?: boolean;
   sleepHiddenColumns?: boolean;
   xPassiveRefreshOnly?: boolean;
+  backgroundAutoRefresh?: boolean;
   memoryLimitMB?: number;
   autoCleanCacheLimitMB?: number;
   minimizeToTray?: boolean;

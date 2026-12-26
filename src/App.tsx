@@ -1717,6 +1717,7 @@ export function App() {
               isHidden={isHidden}
               sleepWhenHidden={Boolean(workspace.sleepHiddenColumns)}
               xPassiveRefreshOnly={Boolean(workspace.xPassiveRefreshOnly)}
+              backgroundAutoRefresh={workspace.backgroundAutoRefresh !== false}
               isActive={
                 isNarrowWindow && visibleColumns.length > 1
                   ? (visibleColumns.some((c) => c.id === activeColumnId)
@@ -2048,6 +2049,7 @@ export function App() {
         quietColumnHeaders={Boolean(workspace.quietColumnHeaders)}
         sleepHiddenColumns={Boolean(workspace.sleepHiddenColumns)}
         xPassiveRefreshOnly={Boolean(workspace.xPassiveRefreshOnly)}
+        backgroundAutoRefresh={workspace.backgroundAutoRefresh !== false}
         memoryLimitMB={workspace.memoryLimitMB ?? 0}
         autoCleanCacheLimitMB={workspace.autoCleanCacheLimitMB ?? 0}
         dndSchedule={
@@ -2135,6 +2137,17 @@ export function App() {
             next
               ? 'X の自動更新を「新着バナー待機のみ」に切り替えました'
               : 'X の自動更新を通常ソフト更新へ戻しました'
+          );
+        }}
+        onToggleBackgroundAutoRefresh={() => {
+          const next = workspace.backgroundAutoRefresh === false;
+          setWorkspace((prev) =>
+            prev ? { ...prev, backgroundAutoRefresh: next } : prev
+          );
+          showToast(
+            next
+              ? '最小化・トレイ格納中の低頻度自動更新をオンにしました'
+              : '最小化・トレイ格納中の自動更新を一時停止する設定にしました'
           );
         }}
         onChangeMemoryLimitMB={(limitMB) => {
